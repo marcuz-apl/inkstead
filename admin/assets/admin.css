@@ -6,8 +6,8 @@
   --quiet: light-dark(#5b6671, #98a3ae);
   --line: light-dark(#d9dee3, #323941);
   --edge: light-dark(#87929d, #6c7783);
-  --accent: light-dark(#c70f58, #ff6fa6);
-  --on-accent: light-dark(#ffffff, #1b0610);
+  --accent: light-dark(#1f4e8c, #8fbcf0);
+  --on-accent: light-dark(#ffffff, #0a1726);
   --bad: light-dark(#b3261e, #ff9a90);
   --good: light-dark(#1a6b3c, #86cf9f);
   --warn: light-dark(#8a5a00, #e8b04a);

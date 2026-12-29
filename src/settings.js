@@ -64,7 +64,7 @@ export function saveSettings(input) {
     const [item] = menuItems(line);
     if (!item || !/^(\/|#|https?:|mailto:)/i.test(item.url)) throw new UserError(`Menu line "${line}" should look like: About | /about/`);
   }
-  if (s.accent && !/^#[0-9a-f]{6}$/i.test(s.accent)) throw new UserError("The accent colour must look like #c70f58.");
+  if (s.accent && !/^#[0-9a-f]{6}$/i.test(s.accent)) throw new UserError("The accent colour must look like #1f4e8c.");
   if ("home" in s && !["list", "cards"].includes(s.home)) throw new UserError("Choose how the home page looks.");
   for (const key of ["icon", "logo", "authorImage", "shareImage"]) if (s[key] && !/^(\/(?!\/)|https:\/\/)/i.test(s[key])) throw new UserError("An image address must start with / or https://");
   transaction(() => {
