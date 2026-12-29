@@ -47,6 +47,7 @@ nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
 nav a { color: var(--quiet); text-decoration: none; }
 nav a:hover, nav a[aria-current] { color: var(--accent); }
 .site-title img { display: block; width: 2rem; height: 2rem; object-fit: contain; }
+.site-title .mark { fill: var(--accent); }
 .site-title .logo { width: auto; height: auto; max-height: 2.75rem; max-width: 14rem; }
 .announcement { margin: 0; padding: .6rem 1rem; text-align: center; background: var(--panel); }
 .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; margin-top: 4rem; padding-block: 1.5rem 3rem; box-shadow: 0 1px var(--line) inset; color: var(--quiet); font-size: .9rem; }
