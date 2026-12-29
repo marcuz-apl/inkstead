@@ -45,6 +45,13 @@ test("the search window finds live posts only", async () => {
   const all = await (await blog.get("/search.json?q=e")).json();
   for (const r of all) assert.equal((await blog.get(r.url)).status, 200, r.url);
 });
+test("the RSS link opens a page people can read, and the feed holds full addresses", async () => {
+  assert.match(await (await blog.get("/")).text(), /href="\/follow\/">RSS/);
+  assert.match(await (await blog.get("/follow/")).text(), /value="https:\/\/notes\.alfazen\.org\/feed\.xml"/);
+  const feed = await (await blog.get("/feed.xml")).text();
+  assert.match(feed, /<link>https:\/\/notes\.alfazen\.org\/first\/<\/link>/);
+  assert.doesNotMatch(feed, /secretword/);
+});
 test("search finds text and survives odd input", async () => {
   assert.match(await (await blog.get("/search/?q=zeb")).text(), /<mark>zebra<\/mark>/);
   for (const q of ['"', "* OR", "NEAR(", "<script>alert(1)</script>"]) {

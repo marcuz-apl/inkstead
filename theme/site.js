@@ -34,3 +34,14 @@ if (opener && box?.showModal) {
   });
   addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); open(); } });
 }
+
+// "Copy" beside an address
+for (const b of document.querySelectorAll("[data-copy-from]")) {
+  const from = document.getElementById(b.dataset.copyFrom);
+  b.hidden = false;
+  b.addEventListener("click", async () => {
+    from.select();
+    try { await navigator.clipboard.writeText(from.value); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 2000); }
+    catch { /* the address is selected, so Ctrl+C works */ }
+  });
+}

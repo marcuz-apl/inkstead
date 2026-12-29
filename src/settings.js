@@ -22,7 +22,7 @@ export const defaults = {
   headerName: "Inkstead", // empty: the blog's name
   menu: "Home | /\nAbout | /about/",
   footer: "",
-  footerMenu: "RSS | /feed.xml",
+  footerMenu: "RSS | /follow/",
   customCss: "",
   codeHead: "",
   codeFoot: "",

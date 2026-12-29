@@ -79,6 +79,8 @@ export const publicRoutes = [
       ...search(query).slice(0, 8).map((e) => ({ title: e.title, about: e.found.replace(/[\x01\x02]/g, ""), url: e.url }))];
     send(ctx, 200, "application/json", JSON.stringify(found), fresh());
   }],
+  // What the RSS link opens: the feed itself is only readable for programs
+  ["GET", /^\/follow\/$/, (ctx) => send(ctx, 200, html, keep("follow", () => page("follow.njk", { title: "Follow this blog", path: "/follow/", posts: livePosts().slice(0, 5) })), fresh())],
   ["GET", /^\/(feed\.xml|rss\/)$/, (ctx) => send(ctx, 200, xml, keep("feed", () => theme("feed.njk", { posts: livePosts().slice(0, 15) })), fresh())],
   ["GET", /^\/sitemap\.xml$/, (ctx) => send(ctx, 200, xml, keep("sitemap", () => {
     const posts = livePosts();

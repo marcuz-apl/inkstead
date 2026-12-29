@@ -1,0 +1,16 @@
+{% extends "base.njk" %}
+{% block content %}
+<h1 class="intro">Follow this blog</h1>
+<p>Get every new post without checking back, and without giving anyone your email address. You need a feed reader, a free app that collects new posts from the sites you choose. Feedly, Inoreader and Thunderbird are well-known ones.</p>
+<ol class="steps">
+  <li>Copy this address:
+    <span class="copy"><input id="feed-address" value="{{ site.url }}/feed.xml" readonly aria-label="Feed address"><button type="button" data-copy-from="feed-address" hidden>Copy</button></span>
+  </li>
+  <li>In your feed reader, choose “Add feed” or “Follow”, and paste it.</li>
+</ol>
+<p>That's all. New posts then appear in your reader. The technical name for this is RSS, and you can <a href="/feed.xml">see the feed itself</a>.</p>
+{%- if posts.length %}
+<h2>Newest posts in the feed</h2>
+<ul>{% for post in posts %}<li><a href="{{ post.url }}">{{ post.title }}</a></li>{% endfor %}</ul>
+{%- endif %}
+{% endblock %}

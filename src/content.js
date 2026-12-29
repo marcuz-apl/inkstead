@@ -16,7 +16,7 @@ const sha = (text) => createHash("sha256").update(text).digest("hex");
 
 export const slugify = (text) => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}\s_-]/gu, " ").trim().replace(/[\s_-]+/g, "-").slice(0, 100).replace(/^-+|-+$/g, "");
 // Addresses the blog itself uses, plus file names Windows doesn't allow.
-const reserved = /^(admin|author|content|feed|health|page|robots|rss|search|sitemap|tag|theme|con|prn|aux|nul|com\d|lpt\d)$/;
+const reserved = /^(admin|author|content|feed|follow|health|page|robots|rss|search|sitemap|tag|theme|con|prn|aux|nul|com\d|lpt\d)$/;
 
 // ---- Files ----------------------------------------------------------------
 
