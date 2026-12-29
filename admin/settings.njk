@@ -1,8 +1,12 @@
 {% extends "base.njk" %}
+{% import "parts.njk" as parts %}
 {% block content %}
 <h1>Settings</h1>
-<form method="post" action="/admin/settings" class="stack wide">
-  <h2>Blog</h2>
+<nav class="tabs" aria-label="Settings">
+  {%- for g in groups %}<a href="/admin/settings/{{ g[0] }}"{% if g[0] == group %} aria-current="page"{% endif %}>{{ g[1].title }}</a>{% endfor %}
+</nav>
+<form method="post" action="/admin/settings/{{ group }}" class="stack wide">
+  {%- if group == "general" %}
   <label>Name <input name="title" value="{{ form.title }}" required></label>
   <label>Tagline <input name="description" value="{{ form.description }}"></label>
   <label>Web address <input name="url" type="url" value="{{ form.url }}" required aria-describedby="url-hint"></label>
@@ -11,17 +15,45 @@
     <label>Language <input name="language" value="{{ form.language }}" required></label>
     <label>Time zone <input name="timeZone" value="{{ form.timeZone }}" list="zones" required><datalist id="zones"></datalist></label>
   </div>
-  <label>Footer <input name="footer" value="{{ form.footer }}" placeholder="Empty: the tagline"></label>
   <h2>Author</h2>
   <div class="pair">
     <label>Name shown on posts <input name="authorName" value="{{ form.authorName }}"></label>
     <label>Address: /author/… <input name="authorSlug" value="{{ form.authorSlug }}" required></label>
   </div>
-  <h2>Menu</h2>
-  <label>One item per line: Label | address <textarea name="menu" rows="5" class="mono">{{ form.menu }}</textarea></label>
-  <h2>Look</h2>
-  <label>Extra CSS <textarea name="customCss" rows="8" class="mono" spellcheck="false" placeholder=":root { --accent: #0b6bcb; }">{{ form.customCss }}</textarea></label>
-  <p class="hint">Added after the theme's own style. For bigger changes, edit the files in the <code>theme</code> folder; they show at the next page load.</p>
-  <div class="actions"><button class="main">Save settings</button></div>
+  <label>About the author <textarea name="authorBio" rows="3" placeholder="Shown under every post. Leave empty to show nothing.">{{ form.authorBio }}</textarea></label>
+  {{ parts.imageField("authorImage", form.authorImage, "Author picture") }}
+  {%- elif group == "design" %}
+  <fieldset>
+    <legend>Home page</legend>
+    <label class="check"><input type="radio" name="home" value="list"{% if form.home != "cards" %} checked{% endif %}> A short list by year</label>
+    <label class="check"><input type="radio" name="home" value="cards"{% if form.home == "cards" %} checked{% endif %}> Images with a summary</label>
+  </fieldset>
+  <label>Accent colour <span class="colour"><input name="accent" id="accent" value="{{ form.accent }}" placeholder="#c70f58" pattern="#[0-9a-fA-F]{6}" title="A colour such as #c70f58"><input type="color" id="accent-pick" value="{{ form.accent or '#c70f58' }}" aria-label="Pick the accent colour"></span></label>
+  <p class="hint">Used for links and buttons. Leave empty for the standard colour.</p>
+  {{ parts.imageField("logo", form.logo, "Logo", "Replaces the blog's name at the top of each page.") }}
+  {{ parts.imageField("icon", form.icon, "Icon", "The small picture on the browser tab. Square, 60 pixels or more.") }}
+  <label>Announcement <input name="announcement" value="{{ form.announcement }}" placeholder="New: [read this](/my-post/)"></label>
+  <p class="hint">A line at the top of every page. Links work as in a post. Leave empty to hide it.</p>
+  <label>Footer <input name="footer" value="{{ form.footer }}" placeholder="Empty: the tagline"></label>
+  <label>Extra CSS <textarea name="customCss" rows="8" class="mono" spellcheck="false">{{ form.customCss }}</textarea></label>
+  <p class="hint">Added after the theme's own style. For bigger changes, edit the files in the <code>theme</code> folder.</p>
+  {%- elif group == "navigation" %}
+  {%- for m in [["menu", "Main menu"], ["footerMenu", "Footer menu"]] %}
+  <h2 id="{{ m[0] }}-title">{{ m[1] }}</h2>
+  <label data-menu aria-labelledby="{{ m[0] }}-title">One item per line: Label | address <textarea name="{{ m[0] }}" rows="5" class="mono">{{ form[m[0]] }}</textarea></label>
+  {%- endfor %}
+  <p class="hint">Use the footer menu for smaller links, such as your GitHub page.</p>
+  {%- elif group == "sharing" %}
+  <p class="hint first">How the home page looks in search results and when someone shares it. Each post and page has its own version of this in the editor.</p>
+  <label>Title <input name="seoTitle" value="{{ form.seoTitle }}" placeholder="{{ form.title }}" maxlength="120"></label>
+  <label>Description <textarea name="seoDescription" rows="3" placeholder="{{ form.description }}">{{ form.seoDescription }}</textarea></label>
+  {{ parts.imageField("shareImage", form.shareImage, "Image", "Also used for posts that have no image of their own.") }}
+  {%- else %}
+  <p class="hint first">Added to every public page, for example for a statistics service. Anything pasted here can do whatever you can do on this blog, so only use code you trust.</p>
+  <label>In the head <textarea name="codeHead" rows="8" class="mono" spellcheck="false">{{ form.codeHead }}</textarea></label>
+  <label>At the end of the page <textarea name="codeFoot" rows="8" class="mono" spellcheck="false">{{ form.codeFoot }}</textarea></label>
+  {%- endif %}
+  <div class="actions"><button class="main">Save</button></div>
 </form>
+{{ parts.picker(version) }}
 {% endblock %}

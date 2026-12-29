@@ -1,0 +1,48 @@
+{% extends "base.njk" %}
+{% block content %}
+<div class="head"><h1>Overview</h1><a class="button main" href="/admin/posts/new">New post</a></div>
+{%- for e in broken %}
+<p class="notice bad">“{{ e.title }}” has a mistake at the top of its file: {{ e.error }} <a href="/admin/{{ e.kind }}s/edit/{{ e.slug | urlencode }}">Open it</a></p>
+{%- endfor %}
+<section class="panel">
+  <dl class="numbers">
+    <div><dt>Views today</dt><dd>{{ report.today }}</dd></div>
+    <div><dt>Last 7 days</dt><dd>{{ report.week }}</dd></div>
+    <div><dt>Last 30 days</dt><dd>{{ report.total }}</dd></div>
+  </dl>
+  <svg class="chart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Page views per day over the last 30 days, {{ report.total }} in total">
+    {%- for d in report.counts %}
+    {%- set h = 116 * d.n / report.max %}
+    <g><title>{{ d.day | shortDay }}: {{ d.n }}</title><rect class="hit" x="{{ loop.index0 * 20 }}" y="0" width="20" height="120"/><rect class="mark" x="{{ loop.index0 * 20 + 2 }}" y="{{ 118 - h if d.n else 118 }}" width="16" height="{{ h + 2 if d.n else 2 }}"/></g>
+    {%- endfor %}
+  </svg>
+  <p class="hint ends"><span>{{ (report.counts | first).day | shortDay }}</span><span>{{ (report.counts | last).day | shortDay }}</span></p>
+  <p class="hint">Counted without cookies. Known bots are left out; your own visits are included.</p>
+</section>
+<div class="columns">
+  <section>
+    <h2>Most viewed in 30 days</h2>
+    <ul class="rows">
+      {%- for t in report.top %}
+      <li><a class="grow row-title" href="/admin/{{ t.entry.kind }}s/edit/{{ t.slug | urlencode }}">{{ t.entry.title }}</a><span class="hint">{{ t.n }}</span></li>
+      {%- else %}<li class="empty">No views yet.</li>{% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h2>Drafts to finish</h2>
+    <ul class="rows">
+      {%- for e in drafts %}
+      <li><a class="grow row-title" href="/admin/{{ e.kind }}s/edit/{{ e.slug | urlencode }}">{{ e.title }}</a><span class="hint">{{ e.mtime | dateTime }}</span></li>
+      {%- else %}<li class="empty">No drafts.</li>{% endfor %}
+    </ul>
+    {%- if scheduled.length %}
+    <h2>Scheduled</h2>
+    <ul class="rows">
+      {%- for e in scheduled %}
+      <li><a class="grow row-title" href="/admin/{{ e.kind }}s/edit/{{ e.slug | urlencode }}">{{ e.title }}</a><span class="hint">{{ e.date | dateTime }}</span></li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+  </section>
+</div>
+{% endblock %}

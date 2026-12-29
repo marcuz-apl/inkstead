@@ -9,9 +9,23 @@ export const defaults = {
   timeZone: "UTC",
   authorName: "alfazen canusine",
   authorSlug: "zen",
+  authorBio: "",
+  authorImage: "",
+  icon: "",
+  logo: "",
+  accent: "",
+  home: "list",
+  announcement: "",
+  seoTitle: "",
+  seoDescription: "",
+  shareImage: "",
   menu: "Home | /\nAbout | /about/\nSearch | /search/\nRSS | /feed.xml",
   footer: "",
+  footerMenu: "",
   customCss: "",
+  codeHead: "",
+  codeFoot: "",
+  tagInfo: "{}", // descriptions and images of tags, as JSON
 };
 
 let cached;
@@ -45,13 +59,25 @@ export function saveSettings(input) {
   }
   if ("language" in s && !/^[a-z]{2,3}(-[a-z0-9]+)*$/i.test(s.language)) throw new UserError("The language must be a code such as en or zh-CN.");
   if ("authorSlug" in s && !/^[\p{L}\p{N}_-]+$/u.test(s.authorSlug)) throw new UserError("The author address can only hold letters, numbers and hyphens.");
-  if ("menu" in s) for (const line of s.menu.split("\n").filter((l) => l.trim())) {
+  for (const key of ["menu", "footerMenu"]) if (key in s) for (const line of s[key].split("\n").filter((l) => l.trim())) {
     const [item] = menuItems(line);
     if (!item || !/^(\/|#|https?:|mailto:)/i.test(item.url)) throw new UserError(`Menu line "${line}" should look like: About | /about/`);
   }
+  if (s.accent && !/^#[0-9a-f]{6}$/i.test(s.accent)) throw new UserError("The accent colour must look like #c70f58.");
+  if ("home" in s && !["list", "cards"].includes(s.home)) throw new UserError("Choose how the home page looks.");
+  for (const key of ["icon", "logo", "authorImage", "shareImage"]) if (s[key] && !/^(\/(?!\/)|https:\/\/)/i.test(s[key])) throw new UserError("An image address must start with / or https://");
   transaction(() => {
     for (const [key, value] of Object.entries(s)) run("INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value);
   });
   cached = undefined;
   settingsVersion.n++;
+}
+
+// ---- Tags -----------------------------------------------------------------
+export const tagInfo = (slug) => { const all = JSON.parse(getSettings().tagInfo); return Object.hasOwn(all, slug) ? all[slug] : { description: "", image: "" }; };
+export function saveTagInfo(oldSlug, slug, info) {
+  const all = JSON.parse(getSettings().tagInfo);
+  delete all[oldSlug];
+  if (slug && (info.description || info.image)) all[slug] = { description: info.description, image: info.image };
+  saveSettings({ tagInfo: JSON.stringify(all) });
 }

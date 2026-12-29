@@ -11,7 +11,7 @@ const sameAs = { sh: "bash", shell: "bash", console: "bash", cmd: "batch", bat: 
 
 export const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const entities = { amp: "&", lt: "<", gt: ">", quot: '"' };
-export const plainText = (html) => html.replace(/<[^>]+>/g, " ").replace(/&(amp|lt|gt|quot);/g, (_, n) => entities[n]).replace(/\s+/g, " ").trim();
+export const plainText = (html) => html.replace(/<\/?(?:a|b|code|em|i|mark|s|span|strong|sub|sup|u)\b[^>]*>/gi, "").replace(/<[^>]+>/g, " ").replace(/&(amp|lt|gt|quot);/g, (_, n) => entities[n]).replace(/\s+/g, " ").trim();
 
 function highlight(code, lang = "") {
   const name = lang.toLowerCase();
@@ -56,6 +56,8 @@ md.core.ruler.before("inline", "callouts", (state) => {
   }
 });
 
+export const minutes = (html) => Math.max(1, Math.round((plainText(html).match(/[\p{L}\p{N}]+/gu) || []).length / 230));
+export const renderInline = (markdown) => md.renderInline(markdown);
 export const render = (markdown) => md.render(markdown);
 
 export function summary(html) {

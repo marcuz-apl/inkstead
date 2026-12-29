@@ -22,12 +22,12 @@ test("setup needs the code, works once, and leaves no code behind", async () => 
 test("every admin address needs a session", async () => {
   await blog.setup();
   blog.cookie = "";
-  for (const path of ["/admin", "/admin/posts", "/admin/posts/new", "/admin/media", "/admin/settings", "/admin/account", "/admin/backup", "/admin/trash", "/admin/tags", "/admin/zzz"]) {
+  for (const path of ["/admin", "/admin/posts", "/admin/posts/new", "/admin/media", "/admin/settings/general", "/admin/account", "/admin/backup", "/admin/trash", "/admin/tags", "/admin/zzz"]) {
     assert.match((await blog.get(path)).headers.get("location") || "", /^\/admin\/login/, path);
   }
   for (const path of ["/admin/api/media", "/admin/api/versions/post/x", "/admin/api/version/1"]) assert.equal((await blog.get(path)).status, 401, path);
   for (const path of ["/admin/api/save/post", "/admin/api/render", "/admin/api/upload?name=x.png"]) assert.equal((await blog.post(path, "{}")).status, 401, path);
-  for (const path of ["/admin/settings", "/admin/tags", "/admin/media/trash", "/admin/trash/delete/1", "/admin/account/password", "/admin/posts/trash/x"]) {
+  for (const path of ["/admin/settings/general", "/admin/tags/x", "/admin/posts/bulk", "/admin/media/trash", "/admin/trash/delete/1", "/admin/account/password", "/admin/posts/trash/x"]) {
     assert.match((await blog.form(path, {})).headers.get("location") || "", /^\/admin\/login/, path);
   }
 });
@@ -47,7 +47,7 @@ test("requests from other sites are refused", async () => {
   assert.equal((await login(password, { origin: "null" })).status, 403);
   assert.equal((await login(password, { "sec-fetch-site": "cross-site" })).status, 403);
   assert.equal((await login(password, { "sec-fetch-site": "same-site" })).status, 403);
-  assert.equal((await blog.form("/admin/settings", { title: "Hacked" }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await blog.form("/admin/settings/general", { title: "Hacked" }, { origin: "https://evil.example" })).status, 403);
   assert.equal((await blog.post("/admin/api/save/post", '{"title":"x"}', { origin: "https://evil.example" })).status, 403);
 });
 test("guessing is slowed down per visitor, also when tries arrive together", async () => {

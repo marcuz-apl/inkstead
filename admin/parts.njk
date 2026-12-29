@@ -1,0 +1,18 @@
+{% macro imageField(name, value, label, hint) %}
+<div class="image-field" data-image-field>
+  <label>{{ label }} <input name="{{ name }}" value="{{ value }}" placeholder="/content/images/…"></label>
+  {%- if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+  <img alt="" src="{{ value }}"{% if not value %} hidden{% endif %}>
+  <div class="actions"><button type="button" data-choose>Choose image</button><button type="button" data-remove{% if not value %} hidden{% endif %}>Remove</button></div>
+</div>
+{% endmacro %}
+
+{% macro picker(version) %}
+<dialog id="picker" aria-labelledby="picker-title">
+  <div class="head"><h2 id="picker-title">Choose an image</h2><button type="button" data-close>Close</button></div>
+  <div class="filters"><input type="search" id="picker-search" placeholder="Search by name" aria-label="Search by name"><label class="button main">Upload<input type="file" id="picker-file" class="unseen" multiple></label></div>
+  <p class="hint bad-text" id="picker-error" role="alert"></p>
+  <ul class="grid" id="picker-list"></ul>
+</dialog>
+<script src="/admin/assets/picker.js?v={{ version }}" defer></script>
+{% endmacro %}

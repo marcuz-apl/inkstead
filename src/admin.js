@@ -8,19 +8,20 @@ import { UserError } from "./errors.js";
 import { adminHeaders, clientOf, cookies, fromOwnPage, readBody, readForm, readJson, redirect, send, sendFile } from "./http.js";
 import { render } from "./markdown.js";
 import { postPage } from "./public.js";
-import { getSettings, saveSettings } from "./settings.js";
+import { getSettings, saveSettings, saveTagInfo, tagInfo } from "./settings.js";
 import { adminPage } from "./templates.js";
+import { viewReport, viewsBySlug } from "./views.js";
 import { zip } from "./zip.js";
 
 const started = Date.now().toString(36);
 const show = (ctx, name, data = {}, status = 200) =>
-  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, done: messages[ctx.url.searchParams.get("done")], ...data }), adminHeaders);
+  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, done: messages[ctx.url.searchParams.get("done")], counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
 const json = (ctx, value, status = 200) => send(ctx, status, "application/json", JSON.stringify(value), adminHeaders);
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
 
 const messages = {
   settings: "Settings saved.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
-  trashed: "Moved to the trash.", restored: "Restored.", deleted: "Deleted for good.", tag: "Tag updated.",
+  trashed: "Moved to the trash.", restored: "Restored.", deleted: "Deleted for good.", tag: "Tag updated.", bulk: "Done.",
 };
 
 // ---- Session cookie -------------------------------------------------------
@@ -82,27 +83,48 @@ const open = (name, title, work) => async (ctx) => {
 
 const kindOf = { posts: "post", pages: "page" };
 
+const stateOf = (e) => (e.draft ? "draft" : e.scheduled ? "scheduled" : "published");
+const states = ["draft", "scheduled", "published"];
+const countStates = (items) => Object.fromEntries(states.map((s) => [s, items.filter((e) => stateOf(e) === s).length]));
+
+function overviewPage(ctx) {
+  const every = [...content.entries("post"), ...content.entries("page")];
+  const bySlug = new Map(every.map((e) => [e.slug, e]));
+  const report = viewReport();
+  report.top = report.top.map((t) => ({ ...t, entry: bySlug.get(t.slug) })).filter((t) => t.entry);
+  show(ctx, "overview.njk", { title: "Overview", section: "overview", report,
+    drafts: every.filter((e) => e.draft).sort((a, b) => b.mtime - a.mtime).slice(0, 5), scheduled: every.filter((e) => e.scheduled).sort((a, b) => a.date - b.date),
+    broken: every.filter((e) => e.error), latest: content.livePosts()[0] });
+}
+
+const sorts = { newest: "Newest first", oldest: "Oldest first", changed: "Recently changed", title: "Title", views: "Most viewed" };
+
 function listPage(ctx, section) {
   const kind = kindOf[section];
   const every = content.entries(kind);
-  const query = (ctx.url.searchParams.get("q") || "").trim();
-  const status = ctx.url.searchParams.get("status") || "";
-  const tag = ctx.url.searchParams.get("tag") || "";
-  const state = (e) => (e.draft ? "draft" : e.scheduled ? "scheduled" : "published");
+  const param = (name) => (ctx.url.searchParams.get(name) || "").trim();
+  const query = param("q"), status = param("status"), tag = param("tag"), featured = param("featured") === "yes";
+  const sort = Object.hasOwn(sorts, param("sort")) ? param("sort") : "";
+  const views = viewsBySlug();
   let items = query ? content.search(query, { onlyLive: false }).filter((e) => e.kind === kind) : every;
-  items = items.map((e) => ({ ...e, state: state(e) }));
+  items = items.map((e) => ({ ...e, about: e.about, state: stateOf(e), views: views.get(e.slug) || 0 }));
   if (status) items = items.filter((e) => e.state === status);
   if (tag) items = items.filter((e) => e.tags.some((t) => content.slugify(t) === tag));
-  const count = Object.fromEntries(["published", "draft", "scheduled"].map((s) => [s, every.filter((e) => state(e) === s).length]));
-  show(ctx, "list.njk", { title: kind === "post" ? "Posts" : "Pages", section, kind, items, query, status, tag, tags: content.tagsOf(every), count, total: every.length });
+  if (featured) items = items.filter((e) => e.featured);
+  const order = { newest: (a, b) => b.date - a.date, oldest: (a, b) => a.date - b.date, changed: (a, b) => b.mtime - a.mtime, title: (a, b) => a.title.localeCompare(b.title), views: (a, b) => b.views - a.views }[sort];
+  if (order) items.sort(order); // a search without a chosen order stays sorted by how well it matches
+  show(ctx, "list.njk", { title: kind === "post" ? "Posts" : "Pages", section, kind, items, query, status, tag, featured, sort, sorts: Object.entries(sorts), tags: content.tagsOf(every), count: countStates(every), total: every.length, here: ctx.url.search });
 }
 
 function editPage(ctx, kind, slug) {
   const e = slug && content.entry(kind, slug);
   if (slug && !e) throw new UserError(`This ${kind} no longer exists.`, 404);
   const state = e
-    ? { kind, slug: e.slug, hash: e.hash, title: e.title === e.slug && e.error ? "" : e.title, date: e.dated ? e.date : null, tags: e.tags, image: e.image, imageAlt: e.imageAlt, description: e.description, draft: e.draft, body: e.body }
-    : { kind, slug: "", hash: "", title: "", date: null, tags: [], image: "", imageAlt: "", description: "", draft: true, body: "" };
+    ? { kind, slug: e.slug, hash: e.hash, title: e.title === e.slug && e.error ? "" : e.title, date: e.dated ? e.date : null, tags: e.tags, image: e.image, imageAlt: e.imageAlt, description: e.description, draft: e.draft, body: e.body,
+      featured: e.featured, hideHeader: e.hideHeader, imageCaption: e.imageCaption, seoTitle: e.seoTitle, seoDescription: e.seoDescription, canonical: e.canonical,
+      autoSlug: e.draft && e.slug === content.slugify(e.title) }
+    : { kind, slug: "", hash: "", title: "", date: null, tags: [], image: "", imageAlt: "", description: "", draft: true, body: "",
+      featured: false, hideHeader: false, imageCaption: "", seoTitle: "", seoDescription: "", canonical: "", autoSlug: true };
   if (e?.error && !e.body) state.body = readFileSync(join(config.contentDir, content.kinds[kind], `${slug}.md`), "utf8");
   show(ctx, "edit.njk", { title: e ? e.title : `New ${kind}`, section: content.kinds[kind], kind, fileError: e?.error, state, tagNames: content.tagsOf(content.entries("post")).map((t) => t.name) });
 }
@@ -144,7 +166,7 @@ export const adminRoutes = [
   ["POST", /^\/admin\/logout$/, page((ctx) => { auth.endSession(ctx.session.id); go(ctx, "/admin/login", { "set-cookie": cookie(ctx.req, "", 0) }); })],
 
   // Posts and pages
-  ["GET", /^\/admin\/?$/, page((ctx) => listPage(ctx, "posts"))],
+  ["GET", /^\/admin\/?$/, page(overviewPage)],
   ["GET", /^\/admin\/(posts|pages)\/?$/, page((ctx, section) => listPage(ctx, section))],
   ["GET", /^\/admin\/(posts|pages)\/new$/, page((ctx, section) => editPage(ctx, kindOf[section]))],
   ["GET", /^\/admin\/(posts|pages)\/edit\/([^/]+)$/, page((ctx, section, slug) => editPage(ctx, kindOf[section], slug))],
@@ -155,6 +177,23 @@ export const adminRoutes = [
   })],
   ["POST", /^\/admin\/(posts|pages)\/trash\/([^/]+)$/, page((ctx, section, slug) => { content.trashEntry(kindOf[section], slug); go(ctx, `/admin/${section}?done=trashed`); })],
 
+  ["POST", /^\/admin\/(posts|pages)\/bulk$/, page(async (ctx, section) => {
+    const form = new URLSearchParams((await readBody(ctx.req, 1024 * 1024)).toString("utf8"));
+    content.bulk(kindOf[section], form.getAll("slug"), form.get("action") || "", form.get("value") || "");
+    const back = new URLSearchParams(form.get("here") || "");
+    back.set("done", form.get("action") === "trash" ? "trashed" : "bulk");
+    go(ctx, `/admin/${section}?${back}`);
+  })],
+
+  // The whole page as visitors would see it, with changes that aren't saved yet
+  ["POST", /^\/admin\/api\/preview\/(post|page)$/, api(async (ctx, kind) => ({ html: postPage(content.unsaved(kind, await readJson(ctx.req))) }))],
+  ["GET", /^\/admin\/api\/find$/, api((ctx) => {
+    const q = (ctx.url.searchParams.get("q") || "").trim();
+    const found = q ? content.search(q, { onlyLive: false }) : [...content.entries("post"), ...content.entries("page")].sort((a, b) => b.mtime - a.mtime);
+    const tags = q ? content.tagsOf(content.entries("post")).filter((t) => t.name.toLowerCase().includes(q.toLowerCase())) : [];
+    return [...found.slice(0, 8).map((e) => ({ title: e.title, note: `${e.kind}, ${stateOf(e)}`, url: `/admin/${content.kinds[e.kind]}/edit/${encodeURIComponent(e.slug)}` })),
+      ...tags.slice(0, 4).map((t) => ({ title: t.name, note: "tag", url: `/admin/tags/${encodeURIComponent(t.slug)}` }))];
+  })],
   ["POST", /^\/admin\/api\/save\/(post|page)$/, api(async (ctx, kind) => {
     const e = content.save(kind, await readJson(ctx.req));
     return { slug: e.slug, hash: e.hash, draft: e.draft, date: e.date, live: e.live, scheduled: e.scheduled, url: e.url };
@@ -170,11 +209,22 @@ export const adminRoutes = [
   ["POST", /^\/admin\/media\/trash$/, page(async (ctx) => { content.trashMedia((await readForm(ctx.req)).url || ""); go(ctx, "/admin/media?done=trashed"); })],
 
   // Tags
-  ["GET", /^\/admin\/tags\/?$/, page((ctx) => show(ctx, "tags.njk", { title: "Tags", section: "tags", tags: content.tagsOf(content.entries("post")) }))],
-  ["POST", /^\/admin\/tags$/, page(async (ctx) => {
+  ["GET", /^\/admin\/tags\/?$/, page((ctx) => show(ctx, "tags.njk", { title: "Tags", section: "tags", tags: content.tagsOf(content.entries("post")).map((t) => ({ ...t, info: tagInfo(t.slug) })) }))],
+  ["GET", /^\/admin\/tags\/([^/]+)$/, page((ctx, slug) => {
+    const tag = content.tagsOf(content.entries("post")).find((t) => t.slug === slug);
+    if (!tag) throw new UserError("No post has this tag any more.", 404);
+    show(ctx, "tag.njk", { title: tag.name, section: "tags", tag, info: tagInfo(slug) });
+  })],
+  ["POST", /^\/admin\/tags\/([^/]+)$/, page(async (ctx, slug) => {
     const form = await readForm(ctx.req);
-    if (form.action !== "remove" && !form.name?.trim()) throw new UserError("Type the new name for the tag.");
-    content.changeTag(form.tag || "", form.action === "remove" ? "" : form.name);
+    const remove = form.action === "remove", name = (form.name || "").trim();
+    if (!remove && !name) throw new UserError("Type a name for the tag.");
+    const image = (form.image || "").trim();
+    if (image && !/^(\/(?!\/)|https:\/\/)/i.test(image)) throw new UserError("The image address must start with / or https://");
+    const tag = content.tagsOf(content.entries("post")).find((t) => t.slug === slug);
+    if (!tag) throw new UserError("No post has this tag any more.", 404);
+    if (remove || name !== tag.name || tag.posts.some((p) => !p.tags.includes(name))) content.changeTag(slug, remove ? "" : name);
+    saveTagInfo(slug, remove ? "" : content.slugify(name), { description: (form.description || "").trim(), image });
     go(ctx, "/admin/tags?done=tag");
   })],
 
@@ -186,14 +236,16 @@ export const adminRoutes = [
   })],
 
   // Settings, account and backup
-  ["GET", /^\/admin\/settings\/?$/, page((ctx) => show(ctx, "settings.njk", { title: "Settings", section: "settings", form: getSettings() }))],
-  ["POST", /^\/admin\/settings$/, page(async (ctx) => {
-    const form = await readForm(ctx.req);
+  ["GET", /^\/admin\/settings\/?$/, page((ctx) => go(ctx, "/admin/settings/general"))],
+  ["GET", /^\/admin\/settings\/([a-z]+)$/, page((ctx, group) => settingsPage(ctx, group))],
+  ["POST", /^\/admin\/settings\/([a-z]+)$/, page(async (ctx, group) => {
+    const all = await readForm(ctx.req);
+    const form = Object.fromEntries((settingsGroups[group]?.keys || []).filter((k) => k in all).map((k) => [k, all[k]]));
     try { saveSettings(form); } catch (e) {
       if (!(e instanceof UserError)) throw e;
-      return show(ctx, "settings.njk", { title: "Settings", section: "settings", form: { ...getSettings(), ...form }, error: e.message }, 400);
+      return settingsPage(ctx, group, form, e);
     }
-    go(ctx, "/admin/settings?done=settings");
+    go(ctx, `/admin/settings/${group}?done=settings`);
   })],
   ["GET", /^\/admin\/account\/?$/, page((ctx) => accountPage(ctx))],
   ["POST", /^\/admin\/account\/password$/, page(async (ctx) => {
@@ -216,4 +268,16 @@ export const adminRoutes = [
 function accountPage(ctx, error) {
   const devices = auth.sessions(ctx.session.userId).map((s) => ({ name: deviceName(s.device), at: s.created_at, current: s.token_hash === ctx.session.id }));
   show(ctx, "account.njk", { title: "Account and backup", section: "account", devices, error: error?.message }, error?.status || 200);
+}
+
+const settingsGroups = {
+  general: { title: "General", keys: ["title", "description", "url", "language", "timeZone", "authorName", "authorSlug", "authorBio", "authorImage"] },
+  design: { title: "Design", keys: ["home", "accent", "logo", "icon", "announcement", "footer", "customCss"] },
+  navigation: { title: "Navigation", keys: ["menu", "footerMenu"] },
+  sharing: { title: "Search and sharing", keys: ["seoTitle", "seoDescription", "shareImage"] },
+  code: { title: "Code", keys: ["codeHead", "codeFoot"] },
+};
+function settingsPage(ctx, group, form = {}, error) {
+  if (!Object.hasOwn(settingsGroups, group)) throw new UserError("There is no such page in the admin panel.", 404);
+  show(ctx, "settings.njk", { title: settingsGroups[group].title, section: "settings", group, groups: Object.entries(settingsGroups), form: { ...getSettings(), ...form }, error: error?.message }, error?.status || 200);
 }

@@ -1,13 +1,12 @@
 {% extends "base.njk" %}
 {% block content %}
 <h1>Tags</h1>
-<p class="hint">New tags are made in the editor. To merge two tags, give one the name of the other.</p>
+<p class="hint">New tags are made in the editor. Open one to rename it, merge it or describe it.</p>
 <ul class="rows">
   {%- for t in tags %}
   <li>
-    <a class="grow row-title" href="/admin/posts?tag={{ t.slug | urlencode }}">{{ t.name }} <span class="hint">{{ t.posts.length }} post{{ "" if t.posts.length == 1 else "s" }}</span></a>
-    <form method="post" action="/admin/tags" class="inline"><input type="hidden" name="tag" value="{{ t.name }}"><input name="name" value="{{ t.name }}" aria-label="New name for {{ t.name }}" required><button name="action" value="rename">Rename</button></form>
-    <form method="post" action="/admin/tags" data-confirm="Remove the tag {{ t.name }} from {{ t.posts.length }} post{{ '' if t.posts.length == 1 else 's' }}? The posts stay."><input type="hidden" name="tag" value="{{ t.name }}"><button name="action" value="remove" class="danger">Remove</button></form>
+    <div class="grow"><a class="row-title" href="/admin/tags/{{ t.slug | urlencode }}">{{ t.name }}</a>{% if t.info.description %}<p class="hint">{{ t.info.description }}</p>{% endif %}</div>
+    <a href="/admin/posts?tag={{ t.slug | urlencode }}">{{ t.posts.length }} post{{ "" if t.posts.length == 1 else "s" }}</a>
   </li>
   {%- else %}<li class="empty">No tags yet.</li>
   {%- endfor %}

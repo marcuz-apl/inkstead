@@ -1,4 +1,5 @@
 // Small helpers used on every admin page.
+const $ = (id) => document.getElementById(id);
 async function request(url, options = {}) {
   let res;
   try { res = await fetch(url, options); } catch { throw new Error("The blog can't be reached. Check your connection."); }
@@ -45,3 +46,88 @@ if (upload) {
   addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
   addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("dropping"); if (e.dataTransfer.files.length) send([...e.dataTransfer.files]); });
 }
+
+// Small screens: the menu folds away.
+$("menu-button")?.addEventListener("click", () => $("menu-button").setAttribute("aria-expanded", $("side-bar").classList.toggle("open")));
+
+// Ctrl+K: jump to anything.
+const finder = $("finder");
+if (finder) {
+  const places = [["New post", "/admin/posts/new"], ["New page", "/admin/pages/new"], ["Overview", "/admin"], ["Posts", "/admin/posts"], ["Pages", "/admin/pages"], ["Tags", "/admin/tags"], ["Media: images and files", "/admin/media"], ["Trash", "/admin/trash"],
+    ["Settings: name, language, time zone, author", "/admin/settings/general"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
+    ["Account, password, devices", "/admin/account"], ["Download a backup", "/admin/account"]];
+  let turn = 0, at = 0;
+  const links = () => [...$("finder-list").querySelectorAll("a")];
+  const mark = (n) => { const all = links(); if (!all.length) return; at = (n + all.length) % all.length; all.forEach((l, i) => l.classList.toggle("on", i === at)); all[at].scrollIntoView({ block: "nearest" }); };
+  const look = async () => {
+    const mine = ++turn, q = $("finder-text").value.trim();
+    let found = [];
+    try { found = await request(`/admin/api/find?q=${encodeURIComponent(q)}`); } catch { /* the places below still work */ }
+    if (mine !== turn) return;
+    const words = q.toLowerCase().split(/\s+/);
+    const all = [...found, ...places.filter(([name]) => words.every((w) => name.toLowerCase().includes(w))).map(([title, url]) => ({ title, url, note: "" }))];
+    $("finder-list").replaceChildren(...all.map((f) => {
+      const li = document.createElement("li"), a = document.createElement("a"), note = document.createElement("span");
+      a.href = f.url; a.textContent = f.title; note.className = "hint"; note.textContent = f.note;
+      a.append(note); li.append(a);
+      return li;
+    }));
+    if (!all.length) $("finder-list").textContent = "Nothing found.";
+    mark(0);
+  };
+  const openFinder = () => { if (document.querySelector("dialog[open]")) return; $("finder-text").value = ""; finder.showModal(); look(); };
+  document.querySelector("[data-find]")?.addEventListener("click", openFinder);
+  $("finder-text").addEventListener("input", look);
+  $("finder-text").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); mark(at + (e.key === "ArrowDown" ? 1 : -1)); }
+    if (e.key === "Enter") { e.preventDefault(); links()[at]?.click(); }
+  });
+  finder.addEventListener("click", (e) => { if (e.target === finder) finder.close(); });
+  // In the editor's text, Ctrl+K makes a link instead.
+  addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "k" && document.activeElement?.id !== "body") { e.preventDefault(); openFinder(); } });
+}
+
+// Lists: choose several and do one thing with them.
+const bulk = $("bulk-bar");
+if (bulk) {
+  const boxes = [...document.querySelectorAll("#bulk [name=slug]")];
+  const show = () => {
+    const n = boxes.filter((b) => b.checked).length;
+    bulk.classList.toggle("on", n > 0);
+    $("picked").textContent = n ? `${n} selected` : "Select all";
+    $("pick-all").checked = n === boxes.length;
+    $("pick-all").indeterminate = n > 0 && n < boxes.length;
+    $("bulk-tag").hidden = $("bulk-action").value !== "tag";
+  };
+  $("pick-all").onchange = () => { for (const b of boxes) b.checked = $("pick-all").checked; show(); };
+  $("bulk").addEventListener("change", (e) => { if (e.target.id !== "pick-all") show(); });
+  $("bulk").addEventListener("submit", (e) => {
+    const n = boxes.filter((b) => b.checked).length, action = $("bulk-action").value;
+    if (!n || !action) return e.preventDefault();
+    const ask = { trash: `Move ${n} to the trash? You can restore them from there.`, draft: `Take ${n} off the blog and keep them as drafts?`, publish: `Publish ${n} now?` }[action];
+    if (ask && !confirm(ask)) e.preventDefault();
+  });
+  show();
+}
+
+// Settings: menus as rows instead of plain text, and the colour picker.
+for (const box of document.querySelectorAll("[data-menu]")) {
+  const area = box.querySelector("textarea"), rows = document.createElement("div"), add = document.createElement("button");
+  const write = () => { area.value = [...rows.children].map((r) => [...r.querySelectorAll("input")].map((i) => i.value.trim())).filter(([l, u]) => l || u).map(([l, u]) => `${l} | ${u}`).join("\n"); };
+  const button = (text, label, run) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.setAttribute("aria-label", label); b.title = label; b.onclick = () => { run(); write(); }; return b; };
+  const row = (label = "", url = "") => {
+    const r = document.createElement("div"), name = document.createElement("input"), to = document.createElement("input");
+    r.className = "menu-row";
+    name.value = label; name.placeholder = "Label"; name.setAttribute("aria-label", "Label");
+    to.value = url; to.placeholder = "/about/ or https://…"; to.setAttribute("aria-label", "Address");
+    r.append(name, to, button("↑", "Move up", () => r.previousElementSibling?.before(r)), button("↓", "Move down", () => r.nextElementSibling?.after(r)), button("Remove", "Remove", () => r.remove()));
+    rows.append(r);
+    return name;
+  };
+  for (const line of area.value.split("\n").filter((l) => l.trim())) { const [l, ...u] = line.split("|"); row(l.trim(), u.join("|").trim()); }
+  rows.oninput = write;
+  add.type = "button"; add.textContent = "Add item"; add.onclick = () => row().focus();
+  box.hidden = true;
+  box.after(rows, add);
+}
+if ($("accent-pick")) { $("accent-pick").oninput = () => ($("accent").value = $("accent-pick").value); $("accent").oninput = () => { if (/^#[0-9a-f]{6}$/i.test($("accent").value)) $("accent-pick").value = $("accent").value; }; }

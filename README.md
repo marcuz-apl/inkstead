@@ -28,6 +28,12 @@ image: /content/images/2026/12/photo.png
 imageAlt: What the image shows
 description: One sentence for search engines
 draft: true                     # remove this line to publish
+featured: true                  # shown at the top of the home page
+imageCaption: Text under the main image
+seoTitle: Another title for search engines
+seoDescription: Another description for search engines
+canonical: https://example.org/first    # where the text first appeared
+hideHeader: true                # pages only: no title or main image
 ---
 
 Text in Markdown.
@@ -35,12 +41,21 @@ Text in Markdown.
 
 Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNING]` becomes a box. HTML works too.
 
+## The panel
+
+- Drafts save by themselves while you write. A published post changes only when you press Update.
+- Publish asks "now or later". A scheduled post appears by itself while the blog is running.
+- Ctrl+K finds any post, page, tag or setting. Inside the text it makes a link. Ctrl+S saves.
+- In a list, tick several posts to publish, feature, tag, duplicate or trash them together.
+- History shows how each earlier version looked before you bring it back.
+- Overview counts page views per day without cookies. Known bots are left out.
+
 ## Where things are
 
 | What | Where |
 | --- | --- |
 | Posts, pages, images, files, trash | `content/` |
-| Sign-in, settings, earlier versions, search index | `data/anotes.db` (SQLite) |
+| Sign-in, settings, tag descriptions, page views, earlier versions, search index | `data/anotes.db` (SQLite) |
 | Look of the blog: HTML and CSS | `theme/` (shows at the next page load) |
 | Look of the admin panel | `admin/` |
 | Markdown, code colours, boxes | `src/markdown.js` |
@@ -48,7 +63,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 | Admin addresses | `src/admin.js` |
 | Sign-in and passwords | `src/auth.js` |
 
-To back up everything, stop the blog and copy `content/` and `data/`. The backup button in the panel holds `content/` and the settings, but not the sign-in or earlier versions.
+To back up everything, stop the blog and copy `content/` and `data/`. The backup button in the panel holds `content/` and the settings, but not the sign-in, page views or earlier versions.
 
 ## Options
 

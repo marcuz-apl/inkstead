@@ -8,10 +8,10 @@
       {%- if preview and not entry.live %} <strong>{{ "Draft" if entry.draft else "Scheduled" }}</strong>{% endif %}
     </p>
     <h1>{{ entry.title }}</h1>
-    <p class="meta">by <a href="/author/{{ site.authorSlug }}/">{{ site.authorName }}</a></p>
+    <p class="meta">by <a href="/author/{{ site.authorSlug }}/">{{ site.authorName }}</a> · {{ minutes }} min read</p>
   </header>
   {%- if entry.image %}
-  <img class="lead" src="{{ entry.image }}" alt="{{ entry.imageAlt }}">
+  <figure class="lead"><img src="{{ entry.image }}" alt="{{ entry.imageAlt }}">{% if entry.imageCaption %}<figcaption>{{ entry.imageCaption }}</figcaption>{% endif %}</figure>
   {%- endif %}
   {%- if sections.length > 3 %}
   <details class="toc">
@@ -22,5 +22,17 @@
   <div class="prose">
     {{ entry.html | safe }}
   </div>
+  {%- if site.authorBio %}
+  <aside class="author">
+    {%- if site.authorImage %}<img src="{{ site.authorImage }}" alt="">{% endif %}
+    <div><strong>{{ site.authorName }}</strong><p>{{ site.authorBio }}</p></div>
+  </aside>
+  {%- endif %}
 </article>
+{%- if newer or older %}
+<nav class="around" aria-label="More posts">
+  {%- if older %}<a href="{{ older.url }}"><small>Older</small>{{ older.title }}</a>{% endif %}
+  {%- if newer %}<a class="newer" href="{{ newer.url }}"><small>Newer</small>{{ newer.title }}</a>{% endif %}
+</nav>
+{%- endif %}
 {% endblock %}

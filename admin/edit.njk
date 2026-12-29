@@ -1,12 +1,35 @@
 {% extends "base.njk" %}
+{% import "parts.njk" as parts %}
 {% set bodyClass = "editing" %}
 {% block content %}
 <h1 class="unseen">{{ title }}</h1>
-{%- if fileError %}<p class="notice bad" role="alert">There is a mistake at the top of this file: {{ fileError }}. The blog keeps showing the last good copy. Correct the file by hand, or save here to write a clean one.</p>{% endif %}
-<p class="notice" id="banner" role="alert" hidden></p>
 <form id="editor" class="editor" autocomplete="off">
+  <header class="top">
+    <a href="/admin/{{ section }}" class="top-back">← {{ "Posts" if kind == "post" else "Pages" }}</a>
+    <p id="state" class="hint"></p>
+    <p id="saved" class="hint" role="status"></p>
+    <div class="actions">
+      <button type="button" id="unpublish" hidden>Unpublish</button>
+      <button type="button" id="save">Save draft</button>
+      <button type="button" id="see">Preview</button>
+      <a class="button" id="view" target="_blank" hidden>View</a>
+      <button type="button" class="main" id="publish">Publish</button>
+      <button type="button" id="settings" aria-expanded="true" aria-controls="side">Settings</button>
+    </div>
+  </header>
   <div class="write">
-    <input id="title" class="title" aria-label="Title" placeholder="Title" maxlength="300">
+    {%- if fileError %}<p class="notice bad" role="alert">There is a mistake at the top of this file: {{ fileError }}. The blog keeps showing the last good copy. Correct the file by hand, or save here to write a clean one.</p>{% endif %}
+    <p class="notice" id="banner" role="alert" hidden></p>
+    <div class="cover">
+      <button type="button" class="plain" id="image-pick">Add a main image</button>
+      <img id="image-shown" alt="" hidden>
+      <div id="image-more" hidden>
+        <input id="imageCaption" placeholder="Caption (optional)" aria-label="Caption of the main image">
+        <input id="imageAlt" placeholder="What it shows, for people who can't see it" aria-label="Description of the main image">
+        <div class="actions"><button type="button" id="image-swap">Change image</button><button type="button" id="image-clear">Remove image</button></div>
+      </div>
+    </div>
+    <input id="title" class="title" aria-label="Title" placeholder="{{ 'Post' if kind == 'post' else 'Page' }} title" maxlength="300">
     <div class="tools">
       <div role="toolbar" aria-label="Formatting">
         <button type="button" data-do="bold" title="Bold (Ctrl+B)"><b>B</b></button>
@@ -20,60 +43,83 @@
         <button type="button" data-do="quote" title="Quote">Quote</button>
         <button type="button" data-do="note" title="Note box">Note</button>
         <button type="button" data-do="table" title="Table">Table</button>
+        <button type="button" data-do="video" title="YouTube or Vimeo video">Video</button>
+        <button type="button" data-do="line" title="Dividing line">Line</button>
       </div>
       <div class="views" role="group" aria-label="View">
         <button type="button" data-view="write">Write</button>
-        <button type="button" data-view="split">Both</button>
-        <button type="button" data-view="preview">Preview</button>
+        <button type="button" data-view="split">Side by side</button>
       </div>
     </div>
     <div class="panes" id="panes">
-      <textarea id="body" aria-label="Text, in Markdown" placeholder="Write in Markdown. Paste or drop images straight into the text." spellcheck="true"></textarea>
-      <iframe id="preview" title="Preview" sandbox="allow-same-origin"></iframe>
+      <textarea id="body" aria-label="Text, in Markdown" placeholder="Begin writing, in Markdown. Paste or drop images straight into the text." spellcheck="true"></textarea>
+      <iframe id="preview" title="Text as it will look" sandbox="allow-same-origin"></iframe>
     </div>
-    <p class="hint status"><span id="words"></span><span id="saved" role="status"></span></p>
+    <p class="hint status" id="words"></p>
   </div>
-  <aside class="side">
-    <div class="actions">
-      <button type="button" class="main" id="publish">Publish</button>
-      <button type="button" id="save">Save draft</button>
-      <a class="button" id="view" target="_blank" hidden>View</a>
-    </div>
-    <p id="state" class="hint"></p>
+  <aside class="side" id="side" aria-label="{{ kind | capitalize }} settings">
     <label>Address <input id="slug" placeholder="Made from the title" spellcheck="false"></label>
+    <p class="hint" id="slug-shown"></p>
     {%- if kind == "post" %}
     <label>Date <input id="date" type="datetime-local"></label>
-    <p class="hint">Leave empty to use the moment you publish. A later date schedules the post.</p>
     <label>Tags <input id="tags" placeholder="Linux, Windows"></label>
     <div class="chips" id="chips">{% for t in tagNames %}<button type="button" aria-pressed="false">{{ t }}</button>{% endfor %}</div>
     {%- endif %}
-    <fieldset>
-      <legend>Main image</legend>
-      <img id="image-shown" alt="" hidden>
-      <div class="actions"><button type="button" id="image-pick">Choose</button><button type="button" id="image-clear" hidden>Remove</button></div>
-      <label id="alt-row" hidden>What it shows <input id="imageAlt" placeholder="For people who can't see it"></label>
-    </fieldset>
-    <label>Summary <textarea id="description" rows="3" placeholder="For search engines. Empty: the first lines are used."></textarea></label>
+    <label>Summary <textarea id="description" rows="3" placeholder="Shown on the home page and in search results. Empty: the first lines are used."></textarea></label>
+    {%- if kind == "post" %}
+    <label class="check"><input type="checkbox" id="featured"> Feature this post at the top of the home page</label>
+    {%- else %}
+    <label class="check"><input type="checkbox" id="hideHeader"> Hide the title and main image</label>
+    {%- endif %}
+    <details id="sharing">
+      <summary>Search and sharing</summary>
+      <div class="result" aria-hidden="true"><span id="result-url"></span><strong id="result-title"></strong><span id="result-text"></span></div>
+      <label>Title for search engines <input id="seoTitle" maxlength="200"></label>
+      <p class="hint" id="seoTitle-count"></p>
+      <label>Description for search engines <textarea id="seoDescription" rows="3"></textarea></label>
+      <p class="hint" id="seoDescription-count"></p>
+      <label>Original address <input id="canonical" type="url" placeholder="Only if this first appeared elsewhere"></label>
+    </details>
     <div class="actions quiet">
-      <button type="button" id="history">Earlier versions</button>
-      <button type="button" id="unpublish" hidden>Turn into draft</button>
+      <button type="button" id="history" hidden>History</button>
       <button type="button" id="trash" class="danger" hidden>Move to trash</button>
     </div>
   </aside>
 </form>
 <form id="trash-form" method="post" hidden></form>
-<dialog id="picker" aria-labelledby="picker-title">
-  <div class="head"><h2 id="picker-title">Choose an image</h2><button type="button" data-close>Close</button></div>
-  <div class="filters"><input type="search" id="picker-search" placeholder="Search by name" aria-label="Search by name"><label class="button main">Upload<input type="file" id="picker-file" class="unseen" multiple></label></div>
-  <p class="hint bad-text" id="picker-error" role="alert"></p>
-  <ul class="grid" id="picker-list"></ul>
+{{ parts.picker(version) }}
+<dialog id="ready" class="ready" aria-labelledby="ready-title">
+  <h2 id="ready-title">Ready to publish?</h2>
+  <p id="ready-what"></p>
+  <ul id="ready-notes" class="hint"></ul>
+  {%- if kind == "post" %}
+  <fieldset>
+    <legend class="unseen">When</legend>
+    <label class="check"><input type="radio" name="when" value="now" checked> Right now</label>
+    <label class="check"><input type="radio" name="when" value="later"> Schedule it for later</label>
+    <input type="datetime-local" id="ready-date" aria-label="Publish at" hidden>
+  </fieldset>
+  {%- endif %}
+  <p class="hint bad-text" id="ready-error" role="alert"></p>
+  <div class="actions"><button type="button" class="main" id="ready-go">Publish now</button><button type="button" data-close>Keep editing</button></div>
 </dialog>
-<dialog id="versions" aria-labelledby="versions-title">
-  <div class="head"><h2 id="versions-title">Earlier versions</h2><button type="button" data-close>Close</button></div>
-  <p class="hint">A version is kept each time you save, up to 50. Using one puts it in the editor; nothing changes on the blog until you save.</p>
-  <ul class="rows" id="versions-list"></ul>
+<dialog id="published" class="ready" aria-labelledby="published-title">
+  <h2 id="published-title"></h2>
+  <p id="published-what"></p>
+  <div class="actions"><a class="button main" id="published-view" target="_blank">View it</a><button type="button" id="published-copy" data-copy="">Copy link</button><button type="button" data-close>Close</button></div>
+</dialog>
+<dialog id="full" class="full" aria-labelledby="full-title">
+  <div class="head"><h2 id="full-title">Preview</h2><div class="actions"><button type="button" data-width="" aria-pressed="true">Computer</button><button type="button" data-width="390px" aria-pressed="false">Phone</button><button type="button" data-close>Close</button></div></div>
+  <iframe id="full-frame" title="Preview of the whole page" sandbox="allow-same-origin"></iframe>
+</dialog>
+<dialog id="versions" class="full" aria-labelledby="versions-title">
+  <div class="head"><h2 id="versions-title">History</h2><button type="button" data-close>Close</button></div>
+  <div class="compare">
+    <ul id="versions-list"></ul>
+    <div><div class="actions"><button type="button" class="main" id="version-use" disabled>Use this version</button></div><iframe id="version-frame" title="The chosen version" sandbox="allow-same-origin"></iframe></div>
+  </div>
 </dialog>
 <script type="application/json" id="start">{{ state | json }}</script>
-<script type="application/json" id="styles">{{ ["/theme/style.css?v=" + version] | json }}</script>
+<script type="application/json" id="about-site">{{ { url: site.url, title: site.title, style: "/theme/style.css?v=" + version } | json }}</script>
 <script src="/admin/assets/editor.js?v={{ version }}" defer></script>
 {% endblock %}

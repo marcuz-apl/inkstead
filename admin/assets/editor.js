@@ -1,9 +1,10 @@
 // The post and page editor.
-const $ = (id) => document.getElementById(id);
 const state = JSON.parse($("start").textContent);
 const section = `${state.kind}s`;
 const text = $("body");
-const fields = ["title", "slug", "tags", "imageAlt", "description", "body"];
+const site = JSON.parse($("about-site").textContent);
+const fields = ["title", "slug", "tags", "imageAlt", "imageCaption", "description", "seoTitle", "seoDescription", "canonical", "body"], checks = ["featured", "hideHeader"];
+let autoSlug = state.autoSlug; // the address follows the title until someone types one or publishes
 
 // ---- Filling and reading the form -----------------------------------------
 const pad = (n) => String(n).padStart(2, "0");
@@ -12,6 +13,7 @@ let image = "", keptDate = "", keptMs = null;
 
 function fill(e) {
   for (const f of fields) if ($(f) && e[f] !== undefined) $(f).value = f === "tags" ? e.tags.join(", ") : e[f];
+  for (const f of checks) if ($(f) && e[f] !== undefined) $(f).checked = e[f];
   if ($("date") && e.date !== undefined) { keptMs = e.date; keptDate = $("date").value = localTime(e.date); }
   if (e.image !== undefined) setImage(e.image);
   showChips();
@@ -21,11 +23,15 @@ function read() {
   // The date box has no seconds, so send the exact old time unless it was changed.
   const typed = $("date")?.value || "";
   const date = !typed ? "" : typed === keptDate ? new Date(keptMs).toISOString() : new Date(typed).toISOString();
-  return { title: $("title").value, slug: $("slug").value, date, tags: tagList(), image, imageAlt: $("imageAlt").value, description: $("description").value, body: text.value };
+  const value = { date, image };
+  for (const f of fields) if ($(f)) value[f] = f === "tags" ? tagList() : $(f).value;
+  for (const f of checks) if ($(f)) value[f] = $(f).checked;
+  return value;
 }
 function setImage(url) {
   image = url;
-  $("image-shown").hidden = $("image-clear").hidden = $("alt-row").hidden = !url;
+  $("image-shown").hidden = $("image-more").hidden = !url;
+  $("image-pick").hidden = !!url;
   if (url) $("image-shown").src = url; else $("image-shown").removeAttribute("src");
 }
 function showChips() {
@@ -40,11 +46,14 @@ const dirty = () => snapshot() !== clean;
 const backupKey = () => `anotes:${state.kind}:${state.slug}`;
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* full or blocked */ } }, remove: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } };
 
-let timer;
+let timer, autoTimer, paused = false; // paused: a problem needs an answer before saving by itself again
 function changed() {
+  showResult();
   const words = (text.value.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
   $("words").textContent = `${words} word${words === 1 ? "" : "s"}`;
   $("saved").textContent = dirty() ? "Not saved yet" : state.slug ? "Saved" : "";
+  clearTimeout(autoTimer);
+  if (state.draft && !offered && !paused && dirty() && $("title").value.trim()) autoTimer = setTimeout(() => save(true, { auto: true }), 2500);
   clearTimeout(timer);
   timer = setTimeout(() => {
     if (dirty()) store.set(backupKey(), JSON.stringify({ hash: state.hash, value: read() })); else if (!offered) store.remove(backupKey());
@@ -59,52 +68,109 @@ function banner(message, ...buttons) {
 }
 
 // ---- Saving ---------------------------------------------------------------
+const isLive = () => !!state.slug && !state.draft && !(state.kind === "post" && state.date > Date.now());
 function showState() {
-  const { slug, draft } = state;
+  const { slug, draft } = state, live = isLive();
   $("publish").textContent = slug && !draft ? "Update" : "Publish";
   $("save").hidden = !!slug && !draft;
   $("unpublish").hidden = !slug || draft;
-  $("trash").hidden = !slug;
-  $("history").hidden = !slug;
-  $("view").hidden = !slug;
-  const live = !draft && !(state.kind === "post" && state.date > Date.now());
-  $("view").href = live ? `/${encodeURIComponent(slug)}/` : `/admin/${section}/view/${encodeURIComponent(slug)}`;
-  $("state").textContent = !slug ? "Not saved yet" : draft ? "Draft: only you can see it" : live ? "Published" : `Scheduled for ${new Date(state.date).toLocaleString()}`;
+  $("unpublish").textContent = live ? "Unpublish" : "Unschedule";
+  $("trash").hidden = $("history").hidden = !slug;
+  $("view").hidden = !live;
+  $("view").href = `/${encodeURIComponent(slug)}/`;
+  $("state").textContent = !slug ? "New" : draft ? "Draft" : live ? "Published" : `Scheduled for ${new Date(state.date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
 }
 
-let saving = false;
-async function save(draft, overwrite = false) {
-  if (saving) return;
-  if (!$("title").value.trim()) { banner("Give it a title first."); $("title").focus(); return; }
-  saving = true;
-  for (const id of ["publish", "save", "unpublish"]) $(id).disabled = true;
+let saving = null;
+// Drafts are saved by themselves a moment after the typing stops. What is on the blog changes only when Update is pressed.
+async function save(draft, { overwrite = false, auto = false } = {}) {
+  if (saving) { await saving; if (auto) return false; }
+  if (!$("title").value.trim()) { banner("Give it a title first."); $("title").focus(); return false; }
+  clearTimeout(autoTimer);
+  const work = send(draft, overwrite, auto);
+  saving = work;
+  try { return await work; } finally { saving = null; }
+}
+async function send(draft, overwrite, auto) {
+  if (!auto) for (const id of ["publish", "save", "unpublish"]) $(id).disabled = true;
   $("saved").textContent = "Saving…";
   const sent = read(), was = snapshot();
   try {
-    const done = await request(`/admin/api/save/${state.kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...sent, oldSlug: state.slug, hash: state.hash, draft, overwrite }) });
+    const done = await request(`/admin/api/save/${state.kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...sent, slug: autoSlug ? "" : sent.slug, oldSlug: state.slug, hash: state.hash, draft, overwrite, auto }) });
     store.remove(backupKey());
     const untouched = snapshot() === was;
     Object.assign(state, { slug: done.slug, hash: done.hash, draft: done.draft, date: done.date });
     if ($("slug").value === sent.slug) $("slug").value = done.slug;
+    if (!done.draft) autoSlug = false;
     if ($("date") && $("date").value === localTime(sent.date && new Date(sent.date).getTime()) && (sent.date || !draft)) { keptMs = done.date; keptDate = $("date").value = localTime(done.date); }
     // Anything typed while it was being saved still counts as unsaved.
     clean = untouched ? snapshot() : JSON.stringify({ ...JSON.parse(was), slug: $("slug").value, date: read().date });
     history.replaceState(null, "", `/admin/${section}/edit/${encodeURIComponent(done.slug)}`);
+    document.title = `${sent.title.trim()} · ${site.title}`;
+    paused = false;
     banner("");
     showState();
+    return true;
   } catch (e) {
-    if (e.code === "changed") banner(e.message, ["Save mine anyway", () => save(draft, true)], ["Load the other version", () => { leaving = true; store.remove(backupKey()); location.reload(); }]);
+    paused = true;
+    if (e.code === "changed") banner(e.message, ["Save mine anyway", () => save(draft, { overwrite: true })], ["Load the other version", () => { leaving = true; store.remove(backupKey()); location.reload(); }]);
     else if (e.code === "signed-out") banner("You were signed out. Your text is safe here: sign in on a new tab, then save again.", ["Sign in", () => open("/admin/login", "_blank")]);
     else banner(e.message);
+    return false;
   } finally {
-    saving = false;
     for (const id of ["publish", "save", "unpublish"]) $(id).disabled = false;
     changed();
   }
 }
-$("publish").onclick = () => save(false);
 $("save").onclick = () => save(true);
 $("unpublish").onclick = () => { if (confirm("Take this off the blog and keep it as a draft?")) save(true); };
+
+// ---- Publishing -----------------------------------------------------------
+const picked = () => document.querySelector("[name=when]:checked")?.value || "now";
+function showReady() {
+  const later = picked() === "later";
+  if ($("ready-date")) $("ready-date").hidden = !later;
+  $("ready-go").textContent = later ? "Schedule" : "Publish now";
+  $("ready-error").textContent = "";
+}
+$("publish").onclick = () => {
+  if (state.slug && !state.draft) return void save(false);
+  if (!$("title").value.trim()) { banner("Give it a title first."); $("title").focus(); return; }
+  const date = read().date, future = date && new Date(date) > new Date();
+  const address = autoSlug ? state.slug : $("slug").value;
+  $("ready-what").textContent = `“${$("title").value.trim()}” will be public${address ? ` at ${site.url}/${address}/` : ""}.`;
+  const notes = [];
+  if (!text.value.trim()) notes.push("There is no text yet.");
+  if (state.kind === "post" && !tagList().length) notes.push("It has no tags.");
+  if (image && !$("imageAlt").value.trim()) notes.push("The main image has no description for people who can't see it.");
+  if (!future && date) notes.push(`It will carry the date ${new Date(date).toLocaleDateString()}.`);
+  $("ready-notes").replaceChildren(...notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
+  if ($("ready-date")) {
+    document.querySelector(`[name=when][value=${future ? "later" : "now"}]`).checked = true;
+    $("ready-date").value = localTime(future ? new Date(date).getTime() : Date.now() + 86_400_000);
+  }
+  showReady();
+  $("ready").showModal();
+};
+for (const r of document.querySelectorAll("[name=when]")) r.onchange = showReady;
+$("ready-go").onclick = async () => {
+  if ($("ready-date")) {
+    if (picked() === "later") {
+      const at = new Date($("ready-date").value);
+      if (!(at > new Date())) { $("ready-error").textContent = "Choose a moment in the future."; return; }
+      $("date").value = localTime(at.getTime());
+    } else if (read().date && new Date(read().date) > new Date()) $("date").value = "";
+  }
+  $("ready").close();
+  if (!(await save(false))) return;
+  const live = isLive(), url = `${site.url}/${encodeURIComponent(state.slug)}/`;
+  $("published-title").textContent = live ? "It's published" : "It's scheduled";
+  $("published-what").textContent = live ? url : `It appears by itself on ${new Date(state.date).toLocaleString([], { dateStyle: "long", timeStyle: "short" })}, as long as the blog is running then.`;
+  $("published-view").hidden = $("published-copy").hidden = !live;
+  $("published-view").href = `/${encodeURIComponent(state.slug)}/`;
+  $("published-copy").dataset.copy = url;
+  $("published").showModal();
+};
 $("trash").onclick = () => {
   if (!confirm("Move this to the trash? You can restore it from there.")) return;
   leaving = true;
@@ -127,8 +193,7 @@ async function preview() {
     if (page) { page.innerHTML = html; follow(); }
   } catch { /* the save button reports connection trouble */ }
 }
-const styles = JSON.parse($("styles").textContent).map((href) => `<link rel="stylesheet" href="${href}">`).join("");
-frame.srcdoc = `<!doctype html><base target="_blank">${styles}<link rel="stylesheet" href="/custom.css"><body><div class="prose" id="prose"></div>`;
+frame.srcdoc = `<!doctype html><base target="_blank"><link rel="stylesheet" href="${site.style}"><link rel="stylesheet" href="/custom.css"><body><div class="prose" id="prose"></div>`;
 frame.addEventListener("load", preview);
 
 // Keeps the preview roughly beside the text.
@@ -145,6 +210,31 @@ function setView(view) {
   preview();
 }
 for (const b of document.querySelectorAll("button[data-view]")) b.onclick = () => setView(b.dataset.view);
+
+// The whole page, with changes that aren't saved yet.
+const draw = async (into, value) => { into.srcdoc = (await request(`/admin/api/preview/${state.kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) })).html; };
+$("see").onclick = async () => { $("full").showModal(); try { await draw($("full-frame"), read()); } catch (e) { $("full").close(); banner(e.message); } };
+for (const b of document.querySelectorAll("[data-width]")) b.onclick = () => {
+  $("full-frame").style.width = b.dataset.width;
+  for (const other of document.querySelectorAll("[data-width]")) other.setAttribute("aria-pressed", other === b);
+};
+
+// How it would look as a search result.
+function showResult() {
+  const slug = $("slug").value || state.slug || "…";
+  $("slug-shown").textContent = `${site.url.replace(/^https?:\/\//, "")}/${slug}/`;
+  $("result-url").textContent = $("slug-shown").textContent;
+  $("result-title").textContent = $("seoTitle").value || `${$("title").value || "Title"} · ${site.title}`;
+  $("result-text").textContent = $("seoDescription").value || $("description").value || "The first lines of the text.";
+  for (const [id, best] of [["seoTitle", 60], ["seoDescription", 155]]) $(`${id}-count`).textContent = `${$(id).value.length} characters. Up to about ${best} are usually shown.`;
+}
+
+function setSide(open) {
+  $("editor").classList.toggle("no-side", !open);
+  $("settings").setAttribute("aria-expanded", open);
+  store.set("anotes:side", open ? "yes" : "no");
+}
+$("settings").onclick = () => setSide($("editor").classList.contains("no-side"));
 
 // ---- Formatting -----------------------------------------------------------
 // insertText keeps Ctrl+Z working, which setting .value would not.
@@ -186,6 +276,12 @@ const tools = {
   quote: () => prefix("> ", /^> ?/),
   code: () => (/\n/.test(chosen()) || !chosen() ? block(`\`\`\`shell\n${chosen()}\n\`\`\``, 9, chosen().length) : wrap("`", "")),
   note: () => block(`> [!NOTE]\n> ${chosen().replace(/\n/g, "\n> ") || "Something worth knowing."}`),
+  video: () => {
+    const found = (prompt("Address of the YouTube or Vimeo video:") || "").match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})|vimeo\.com\/(?:video\/)?(\d+)/);
+    if (!found) return;
+    block(`<iframe src="${found[1] ? `https://www.youtube-nocookie.com/embed/${found[1]}` : `https://player.vimeo.com/video/${found[2]}`}" title="Video" loading="lazy" allowfullscreen></iframe>`);
+  },
+  line: () => block("---"),
   table: () => block("| Name | Value |\n| --- | --- |\n| one | two |"),
 };
 for (const b of document.querySelectorAll("[data-do]")) b.onclick = () => tools[b.dataset.do]();
@@ -223,58 +319,42 @@ async function dropIn(files) {
 text.addEventListener("paste", (e) => { const files = [...e.clipboardData.files]; if (files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); dropIn(files); } });
 text.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); dropIn([...e.dataTransfer.files]); } });
 
-let onPick, onlyImages, library = [];
-function showLibrary() {
-  const q = $("picker-search").value.toLowerCase();
-  $("picker-list").replaceChildren(...library.filter((f) => (f.image || !onlyImages) && f.name.toLowerCase().includes(q)).map((f) => {
-    const li = document.createElement("li"), b = document.createElement("button"), name = document.createElement("p");
-    b.type = "button"; b.className = "pick"; name.className = "name"; name.textContent = name.title = f.name;
-    const face = document.createElement(f.image ? "img" : "span");
-    if (f.image) { face.src = f.url; face.alt = ""; face.loading = "lazy"; } else { face.className = "file"; face.textContent = f.name.split(".").pop().toUpperCase(); }
-    b.append(face, name);
-    b.onclick = () => { $("picker").close(); onPick(f); };
-    li.append(b);
-    return li;
-  }));
-}
-async function pick(then, title, images) {
-  onPick = then; onlyImages = images;
-  $("picker-title").textContent = title; $("picker-error").textContent = ""; $("picker-search").value = ""; $("picker-file").accept = images ? "image/*" : "";
-  $("picker").showModal();
-  try { library = await request("/admin/api/media"); showLibrary(); } catch (e) { $("picker-error").textContent = e.message; }
-}
-$("picker-search").oninput = showLibrary;
-$("picker-file").onchange = async () => {
-  const files = [...$("picker-file").files];
-  $("picker-file").value = "";
-  try {
-    const added = [];
-    for (const f of files) added.push(await uploadFile(f));
-    if (added.length === 1 && (added[0].image || !onlyImages)) { $("picker").close(); onPick(added[0]); }
-    else { library = await request("/admin/api/media"); showLibrary(); }
-  } catch (e) { $("picker-error").textContent = e.message; }
-};
-$("image-pick").onclick = () => pick((f) => { setImage(f.url); changed(); }, "Choose the main image", true);
+$("image-pick").onclick = $("image-swap").onclick = () => pick((f) => { setImage(f.url); changed(); }, "Choose the main image", true);
 $("image-clear").onclick = () => { setImage(""); changed(); };
 
-// ---- Earlier versions -----------------------------------------------------
+// ---- History --------------------------------------------------------------
 $("history").onclick = async () => {
   $("versions-list").replaceChildren();
+  $("version-use").disabled = true;
+  $("version-frame").srcdoc = "";
   $("versions").showModal();
   try {
     const list = await request(`/admin/api/versions/${state.kind}/${encodeURIComponent(state.slug)}`);
     $("versions-list").replaceChildren(...list.map((v, i) => {
-      const li = document.createElement("li"), when = document.createElement("span"), b = document.createElement("button");
-      when.className = "grow"; when.textContent = `${new Date(v.saved_at).toLocaleString()}${i ? "" : " (latest save)"}`;
-      b.type = "button"; b.textContent = "Use this version";
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button";
+      b.textContent = `${new Date(v.saved_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${i ? "" : " (latest)"}${v.auto ? ", saved by itself" : ""}`;
       b.onclick = async () => {
-        if (dirty() && !confirm("Replace the unsaved text in the editor?")) return;
-        try { const e = await request(`/admin/api/version/${v.id}`); fill(e); $("versions").close(); changed(); banner("This earlier version is now in the editor. Save to keep it."); } catch (e) { alert(e.message); }
+        for (const other of $("versions-list").querySelectorAll("button")) other.setAttribute("aria-pressed", other === b);
+        try {
+          const e = await request(`/admin/api/version/${v.id}`);
+          await draw($("version-frame"), { ...e, date: e.date ? new Date(e.date).toISOString() : "" });
+          $("version-use").disabled = false;
+          $("version-use").onclick = () => {
+            if (dirty() && !confirm("Replace the unsaved text in the editor?")) return;
+            paused = true;
+            fill(e);
+            $("versions").close();
+            changed();
+            banner("This earlier version is now in the editor. Save to keep it.");
+          };
+        } catch (e) { alert(e.message); }
       };
-      li.append(when, b);
+      li.append(b);
       return li;
     }));
     if (!list.length) $("versions-list").textContent = "None yet. The first one is kept when you save.";
+    $("versions-list").querySelector("button")?.click();
   } catch (e) { $("versions-list").textContent = e.message; }
 };
 
@@ -284,11 +364,14 @@ for (const chip of $("chips")?.children || []) chip.onclick = () => {
   $("tags").value = (has ? mine.filter((t) => t.toLowerCase() !== name.toLowerCase()) : [...mine, name]).join(", ");
   showChips(); changed();
 };
+$("slug").addEventListener("input", () => { autoSlug = !$("slug").value.trim(); });
 $("editor").addEventListener("input", () => { showChips(); changed(); });
+$("title").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); text.focus(); } });
 fill(state);
 clean = snapshot();
 showState();
-setView(store.get("anotes:view") || (innerWidth > 1100 ? "split" : "write"));
+setView(store.get("anotes:view") === "split" ? "split" : "write");
+setSide(innerWidth > 1000 && store.get("anotes:side") !== "no");
 changed();
 const backup = JSON.parse(store.get(backupKey()) || "null");
 if (backup && JSON.stringify(backup.value) !== clean) {

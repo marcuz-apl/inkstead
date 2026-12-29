@@ -4,29 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} · {{ site.title }}</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="{{ site.icon or 'data:,' }}">
   <link rel="stylesheet" href="/admin/assets/admin.css?v={{ version }}">
   <script src="/admin/assets/admin.js?v={{ version }}" defer></script>
 </head>
-<body class="{{ bodyClass }}">
+<body class="{{ bodyClass or ('' if user else 'door') }}">
 {%- if user %}
-  <header class="bar">
-    <a class="brand" href="/admin">{{ site.title }}</a>
-    <nav aria-label="Admin">
-      {%- for item in [["posts", "Posts"], ["pages", "Pages"], ["media", "Media"], ["tags", "Tags"], ["trash", "Trash"], ["settings", "Settings"], ["account", "Account"]] %}
-      <a href="/admin/{{ item[0] }}"{% if section == item[0] %} aria-current="page"{% endif %}>{{ item[1] }}</a>
-      {%- endfor %}
-    </nav>
-    <div class="bar-end">
-      <a href="/" target="_blank">View blog</a>
-      <form method="post" action="/admin/logout"><button class="plain">Sign out</button></form>
+  <a class="skip" href="#main">Skip to content</a>
+  {%- if bodyClass != "editing" %}
+  <header class="side-bar" id="side-bar">
+    <div class="side-top">
+      <a class="brand" href="/admin">{{ site.title }}</a>
+      <button type="button" class="menu-button" id="menu-button" aria-expanded="false" aria-controls="side-nav">Menu</button>
+    </div>
+    <div class="side-nav" id="side-nav">
+      <button type="button" class="find-button" data-find>Search <kbd>Ctrl K</kbd></button>
+      <nav aria-label="Admin">
+        <a href="/admin"{% if section == "overview" %} aria-current="page"{% endif %}>Overview</a>
+        <div class="with-add">
+          <a href="/admin/posts"{% if section == "posts" and not status %} aria-current="page"{% endif %}>Posts</a>
+          <a class="add" href="/admin/posts/new" aria-label="New post" title="New post">+</a>
+        </div>
+        {%- for s in [["draft", "Drafts"], ["scheduled", "Scheduled"], ["published", "Published"]] %}
+        <a class="sub" href="/admin/posts?status={{ s[0] }}"{% if section == "posts" and status == s[0] %} aria-current="page"{% endif %}>{{ s[1] }} <span class="n">{{ counts[s[0]] }}</span></a>
+        {%- endfor %}
+        {%- for item in [["pages", "Pages"], ["tags", "Tags"], ["media", "Media"], ["trash", "Trash"]] %}
+        <a href="/admin/{{ item[0] }}"{% if section == item[0] %} aria-current="page"{% endif %}>{{ item[1] }}</a>
+        {%- endfor %}
+      </nav>
+      <div class="side-end">
+        <a href="/admin/settings/general"{% if section == "settings" %} aria-current="page"{% endif %}>Settings</a>
+        <a href="/admin/account"{% if section == "account" %} aria-current="page"{% endif %}>Account and backup</a>
+        <a href="/" target="_blank">View blog</a>
+        <form method="post" action="/admin/logout"><button class="plain">Sign out {{ user }}</button></form>
+      </div>
     </div>
   </header>
+  {%- endif %}
 {%- endif %}
   <main id="main">
     {%- if done %}<p class="notice good" role="status">{{ done }}</p>{% endif %}
     {%- if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
+{%- if user %}
+  <dialog id="finder" class="finder" aria-label="Search the admin panel">
+    <input type="search" id="finder-text" placeholder="Find a post, page, tag or setting" aria-label="Find a post, page, tag or setting" autocomplete="off">
+    <ul id="finder-list"></ul>
+  </dialog>
+{%- endif %}
 </body>
 </html>

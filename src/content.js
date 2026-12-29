@@ -10,6 +10,8 @@ import { plainText, render, summary } from "./markdown.js";
 
 export const kinds = { post: "posts", page: "pages" };
 const fileOf = (kind, slug) => join(config.contentDir, kinds[kind], `${slug}.md`);
+// Optional lines at the top of a file, beyond the basic ones. yes/no lines are left out when they are no.
+const moreText = ["imageCaption", "seoTitle", "seoDescription", "canonical"], moreYesNo = ["featured", "hideHeader"];
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 
 export const slugify = (text) => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}\s_-]/gu, " ").trim().replace(/[\s_-]+/g, "-").slice(0, 100).replace(/^-+|-+$/g, "");
@@ -34,8 +36,9 @@ export function parse(source, slug = "") {
   const date = data.date === undefined ? NaN : new Date(text(data.date)).getTime();
   if (data.date !== undefined && Number.isNaN(date)) throw new Error(`"${text(data.date)}" is not a date. Use 2026-12-29T10:00:00Z.`);
   const tags = (Array.isArray(data.tags) ? data.tags : text(data.tags).split(",")).map(text).filter(Boolean);
+  const more = Object.fromEntries([...moreText.map((k) => [k, text(data[k])]), ...moreYesNo.map((k) => [k, data[k] === true])]);
   return {
-    title: text(data.title) || slug, date, draft: data.draft === true, tags: [...new Set(tags)],
+    ...more, title: text(data.title) || slug, date, draft: data.draft === true, tags: [...new Set(tags)],
     image: text(data.image), imageAlt: text(data.imageAlt), description: text(data.description), body,
   };
 }
@@ -52,6 +55,7 @@ function compose(oldSource, fields) {
   set("image", fields.image);
   set("imageAlt", fields.imageAlt);
   set("description", fields.description);
+  for (const [key, value] of Object.entries(fields.more)) set(key, value);
   set("draft", fields.draft);
   const text = `---\n${doc.toString({ lineWidth: 0, flowCollectionPadding: false })}---\n\n${fields.body.replace(/\r\n/g, "\n").trimEnd()}\n`;
   return oldSource.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text;
@@ -113,15 +117,15 @@ function index({ kind, slug, stat, id }) {
   const date = Number.isNaN(e.date) ? Math.trunc(stat.mtimeMs) : e.date;
   if (id) { run("DELETE FROM entries WHERE id = ?", id); run("DELETE FROM search WHERE rowid = ?", id); }
   const { lastInsertRowid } = run(
-    "INSERT INTO entries (kind, slug, mtime, size, hash, title, date, dated, draft, tags, image, image_alt, description, body, html, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
-    kind, slug, stat.mtimeMs, stat.size, sha(source), e.title, date, Number.isNaN(e.date) ? 0 : 1, e.draft ? 1 : 0, JSON.stringify(e.tags), e.image, e.imageAlt, e.description, e.body, html);
+    "INSERT INTO entries (kind, slug, mtime, size, hash, title, date, dated, draft, tags, image, image_alt, description, featured, more, body, html, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
+    kind, slug, stat.mtimeMs, stat.size, sha(source), e.title, date, Number.isNaN(e.date) ? 0 : 1, e.draft ? 1 : 0, JSON.stringify(e.tags), e.image, e.imageAlt, e.description, e.featured ? 1 : 0, JSON.stringify(Object.fromEntries([...moreText, ...moreYesNo].map((k) => [k, e[k]]))), e.body, html);
   run("INSERT INTO search (rowid, title, tags, body) VALUES (?, ?, ?, ?)", lastInsertRowid, e.title, e.tags.join(" "), plainText(html));
 }
 
 // ---- Reading --------------------------------------------------------------
 
 const shape = (row) => row && {
-  ...row, draft: !!row.draft, tags: JSON.parse(row.tags), imageAlt: row.image_alt, url: `/${encodeURIComponent(row.slug)}/`,
+  ...row, ...JSON.parse(row.more), draft: !!row.draft, tags: JSON.parse(row.tags), imageAlt: row.image_alt, url: `/${encodeURIComponent(row.slug)}/`,
   scheduled: !row.draft && row.kind === "post" && row.date > Date.now(),
   get live() { return !this.draft && !this.scheduled; },
   get about() { return this.description || summary(this.html); },
@@ -131,6 +135,17 @@ export const entries = (kind) => all("SELECT * FROM entries WHERE kind = ? ORDER
 export const livePosts = () => entries("post").filter((e) => e.live);
 export const entry = (kind, slug) => shape(get("SELECT * FROM entries WHERE kind = ? AND slug = ?", kind, slug));
 export const liveEntry = (slug) => [entry("post", slug), entry("page", slug)].find((e) => e?.live);
+
+// An entry as the editor holds it, not saved: for the preview.
+export function unsaved(kind, input) {
+  const text = (key) => (typeof input[key] === "string" ? input[key].trim() : "");
+  const at = new Date(text("date") || Date.now()).getTime();
+  return shape({
+    kind, slug: text("slug") || "preview", title: text("title") || "Untitled", date: Number.isNaN(at) ? Date.now() : at, draft: 1,
+    tags: JSON.stringify((Array.isArray(input.tags) ? input.tags : []).map(String)), image: text("image"), image_alt: text("imageAlt"), description: text("description"),
+    more: JSON.stringify(Object.fromEntries([...moreText.map((k) => [k, text(k)]), ...moreYesNo.map((k) => [k, input[k] === true])])), html: render(text("body")),
+  });
+}
 
 export function search(query, { onlyLive = true } = {}) {
   const words = query.match(/[\p{L}\p{N}]+/gu)?.slice(0, 10);
@@ -154,10 +169,12 @@ export function tagsOf(posts) {
 
 // ---- Writing --------------------------------------------------------------
 
-function keepVersion(kind, slug, source) {
-  const last = get("SELECT source FROM versions WHERE kind = ? AND slug = ? ORDER BY id DESC LIMIT 1", kind, slug);
+// Saves made by themselves while someone types share one version per ten minutes, so they don't push out the others.
+function keepVersion(kind, slug, source, auto = false) {
+  const last = get("SELECT id, source, auto, saved_at FROM versions WHERE kind = ? AND slug = ? ORDER BY id DESC LIMIT 1", kind, slug);
   if (last?.source === source) return;
-  run("INSERT INTO versions (kind, slug, saved_at, source) VALUES (?, ?, ?, ?)", kind, slug, Date.now(), source);
+  if (auto && last?.auto && Date.now() - last.saved_at < 600_000) return void run("UPDATE versions SET source = ? WHERE id = ?", source, last.id);
+  run("INSERT INTO versions (kind, slug, saved_at, source, auto) VALUES (?, ?, ?, ?, ?)", kind, slug, Date.now(), source, auto ? 1 : 0);
   run("DELETE FROM versions WHERE kind = ? AND slug = ? AND id NOT IN (SELECT id FROM versions WHERE kind = ? AND slug = ? ORDER BY id DESC LIMIT 50)", kind, slug, kind, slug);
 }
 
@@ -174,7 +191,18 @@ function checkFree(slug, exceptKind, exceptSlug) {
   }
 }
 
-export function save(kind, input) {
+// Finds an address nobody uses yet: my-post, my-post-2, my-post-3 …
+function freeSlug(stem, kind, own) {
+  for (let n = 1; ; n++) {
+    const slug = n > 1 ? `${stem}-${n}` : stem;
+    if (reserved.test(slug)) continue;
+    if (own && slug === own) return slug;
+    if (!Object.keys(kinds).some((k) => existsSync(fileOf(k, slug)) && !(k === kind && slug.toLowerCase() === own?.toLowerCase()))) return slug;
+  }
+}
+
+// copyOf: start from another file, so lines written there by hand come along.
+export function save(kind, input, { copyOf } = {}) {
   if (!Object.hasOwn(kinds, kind)) throw new UserError("Unknown kind.");
   const text = (key) => (typeof input[key] === "string" ? input[key].trim() : "");
   const oldSlug = text("oldSlug");
@@ -182,8 +210,10 @@ export function save(kind, input) {
   if (!title) throw new UserError("Give it a title first.");
   let slug = text("slug");
   // A file made by hand may have a name this panel wouldn't choose. Leave it unless it was changed.
+  const chooseSlug = !slug;
   if (!oldSlug || slug !== oldSlug) slug = slugify(slug || title);
   if (!slug) throw new UserError("Give it an address with at least one letter or number.");
+  if (chooseSlug) slug = freeSlug(slug, kind, oldSlug);
   if (slug !== oldSlug && reserved.test(slug)) throw new UserError(`The address /${slug}/ is used by the blog itself. Choose another one.`);
   // A draft can go without a date; it then gets one at the moment it is published. Pages don't show a date.
   let date = "";
@@ -197,6 +227,11 @@ export function save(kind, input) {
   const image = text("image");
   if (image && !/^(\/(?!\/)|https:\/\/)/i.test(image)) throw new UserError("The image address must start with / or https://");
 
+  const more = {};
+  for (const k of moreText) if (typeof input[k] === "string") more[k] = text(k).replace(/\s+/g, " ");
+  for (const k of moreYesNo) if (typeof input[k] === "boolean") more[k] = input[k];
+  if (more.canonical && !/^https?:\/\/[^\s"<>]+$/i.test(more.canonical)) throw new UserError("The original address must start with https://");
+
   sync(true);
   let old = "";
   if (oldSlug) {
@@ -208,10 +243,10 @@ export function save(kind, input) {
   checkFree(slug, oldSlug && kind, oldSlug);
   const wasLive = oldSlug && entry(kind, oldSlug).live;
 
-  let base = old;
-  try { parse(old); } catch { base = ""; } // the top of the file is broken: write a clean one, the old text stays in the history
+  let base = old || (copyOf && readSource(kind, copyOf)) || "";
+  try { parse(base); } catch { base = ""; } // the top of the file is broken: write a clean one, the old text stays in the history
   const source = compose(base, {
-    title, date, tags: [...new Set(tags)], image, imageAlt: text("imageAlt"),
+    title, date, more, tags: [...new Set(tags)], image, imageAlt: text("imageAlt"),
     description: text("description").replace(/\s+/g, " "), draft: input.draft === true, body: typeof input.body === "string" ? input.body : "",
   });
 
@@ -221,12 +256,14 @@ export function save(kind, input) {
       run("DELETE FROM versions WHERE kind = ? AND slug = ?", kind, slug);
       run("UPDATE versions SET slug = ? WHERE kind = ? AND slug = ?", slug, kind, oldSlug);
       if (wasLive) {
+        run("INSERT INTO views SELECT day, ?, n FROM views WHERE slug = ? ON CONFLICT DO UPDATE SET n = n + excluded.n", slug, oldSlug);
+        run("DELETE FROM views WHERE slug = ?", oldSlug);
         run("UPDATE redirects SET to_slug = ? WHERE to_slug = ?", slug, oldSlug);
         run("INSERT INTO redirects VALUES (?, ?) ON CONFLICT (from_slug) DO UPDATE SET to_slug = excluded.to_slug", oldSlug, slug);
       }
     }
     run("DELETE FROM redirects WHERE from_slug = ?", slug);
-    keepVersion(kind, slug, source);
+    keepVersion(kind, slug, source, input.auto === true);
     if (oldSlug && slug !== oldSlug) renameSync(fileOf(kind, oldSlug), fileOf(kind, slug));
     writeFile(fileOf(kind, slug), source);
   });
@@ -235,7 +272,7 @@ export function save(kind, input) {
 }
 
 export const redirectFor = (slug) => get("SELECT to_slug FROM redirects WHERE from_slug = ?", slug)?.to_slug;
-export const versions = (kind, slug) => all("SELECT id, saved_at, length(source) AS size FROM versions WHERE kind = ? AND slug = ? ORDER BY id DESC", kind, slug);
+export const versions = (kind, slug) => all("SELECT id, saved_at, auto, length(source) AS size FROM versions WHERE kind = ? AND slug = ? ORDER BY id DESC", kind, slug);
 export function version(id) {
   const row = get("SELECT * FROM versions WHERE id = ?", id);
   if (!row) throw new UserError("That version no longer exists.", 404);
@@ -243,6 +280,31 @@ export function version(id) {
     const e = parse(row.source, row.slug);
     return { ...e, date: Number.isNaN(e.date) ? null : e.date };
   } catch { return { body: row.source, broken: true }; }
+}
+
+// Saves an entry again with a few changes.
+const again = (e, changes, options) => save(e.kind, { ...e, oldSlug: e.slug, date: e.dated ? new Date(e.date).toISOString() : "", ...changes }, options);
+
+// One action for several posts or pages at once.
+export function bulk(kind, slugs, action, value = "") {
+  sync(true);
+  const chosen = [...new Set(slugs)].map((s) => entry(kind, s)).filter(Boolean);
+  if (!chosen.length) throw new UserError(`Choose at least one ${kind} first.`);
+  if (action !== "trash" && chosen.some((e) => e.error)) throw new UserError("One of these has a mistake at the top of its file. Fix that first.");
+  const tag = value.trim();
+  if (action === "tag" && !slugify(tag)) throw new UserError("Type the tag to add.");
+  const work = {
+    publish: (e) => e.draft && again(e, { draft: false }),
+    draft: (e) => !e.draft && again(e, { draft: true }),
+    feature: (e) => again(e, { featured: true }),
+    unfeature: (e) => again(e, { featured: false }),
+    tag: (e) => again(e, { tags: e.tags.some((t) => slugify(t) === slugify(tag)) ? e.tags : [...e.tags, tag] }),
+    duplicate: (e) => again(e, { oldSlug: "", slug: "", title: `${e.title} (copy)`, draft: true, date: "", featured: false }, { copyOf: e.slug }),
+    trash: (e) => trashEntry(kind, e.slug),
+  };
+  if (!Object.hasOwn(work, action)) throw new UserError("Choose what to do first.");
+  for (const e of chosen) work[action](e);
+  return chosen.length;
 }
 
 // Renames a tag in every post that has it. An empty new name removes it.
@@ -255,7 +317,7 @@ export function changeTag(oldName, newName) {
   if (posts.some((p) => p.error)) throw new UserError("One of these posts has a mistake at the top of its file. Fix that first.");
   for (const p of posts) {
     const tags = p.tags.map((t) => (slugify(t) === old ? newName : t)).filter(Boolean);
-    save("post", { ...p, oldSlug: p.slug, date: p.dated ? new Date(p.date).toISOString() : "", tags });
+    again(p, { tags });
   }
   return posts.length;
 }

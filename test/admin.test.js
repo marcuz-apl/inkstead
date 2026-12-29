@@ -70,9 +70,11 @@ test("uploads never overwrite, and images are found by the picker", async () => 
   assert.equal((await blog.get(a.url)).status, 404);
 });
 test("tags can be renamed, merged and removed", async () => {
-  await blog.form("/admin/tags", { tag: "Tips", name: "Linux", action: "rename" });
+  await blog.form("/admin/tags/tips", { name: "Linux", description: "All about penguins" });
   assert.match(blog.read("posts/old.md"), /tags: \[ ?Linux ?\]/);
-  await blog.form("/admin/tags", { tag: "Linux", action: "remove" });
+  assert.match(await (await blog.get("/tag/linux/")).text(), /All about penguins/);
+  assert.equal((await blog.form("/admin/tags/linux", { name: "Linux", image: "javascript:x" })).status, 400);
+  await blog.form("/admin/tags/linux", { action: "remove" });
   assert.doesNotMatch(blog.read("posts/old.md"), /tags:/);
 });
 test("trash and restore", async () => {
@@ -84,13 +86,18 @@ test("trash and restore", async () => {
   assert.equal((await blog.get("/gone/")).status, 200);
 });
 test("settings are checked, saved and used", async () => {
-  assert.equal((await blog.form("/admin/settings", { title: "" })).status, 400);
-  assert.equal((await blog.form("/admin/settings", { menu: "Bad | javascript:alert(1)" })).status, 400);
-  assert.equal((await blog.form("/admin/settings", { title: "Renamed & co", url: "https://example.org/x/", customCss: "body{}" })).status, 303);
+  assert.equal((await blog.form("/admin/settings/general", { title: "" })).status, 400);
+  assert.equal((await blog.form("/admin/settings/navigation", { menu: "Bad | javascript:alert(1)" })).status, 400);
+  assert.equal((await blog.form("/admin/settings/general", { title: "Renamed & co", url: "https://example.org/x/", tagInfo: "broken" })).status, 303);
+  const away = { origin: "https://example.org" }; // the web address just changed
+  assert.equal((await blog.form("/admin/settings/design", { customCss: "body{}", accent: "#0b6bcb", home: "cards", announcement: "See [this](/x/)" }, away)).status, 303);
+  assert.equal((await blog.form("/admin/settings/design", { accent: "red;}" }, away)).status, 400);
   const home = await (await blog.get("/")).text();
+  assert.match(home, /See <a href="\/x\/">this/);
   assert.match(home, /Renamed &amp; co/);
   assert.match(home, /https:\/\/example\.org\//);
-  assert.equal(await (await blog.get("/custom.css")).text(), "body{}");
+  assert.equal((await blog.form("/admin/settings/general", { url: "https://notes.alfazen.org" }, away)).status, 303);
+  assert.match(await (await blog.get("/custom.css")).text(), /--accent: light-dark\(#0b6bcb.*\nbody\{\}$/);
 });
 test("backup is a zip and holds no sign-in data", async () => {
   const res = await blog.get("/admin/backup");
@@ -100,5 +107,85 @@ test("backup is a zip and holds no sign-in data", async () => {
   assert.match(names, /content\/posts\/old\.md/);
   assert.match(names, /settings\.json/);
   assert.doesNotMatch(names, /anotes\.db|setup-code/);
+});
+test("extra details of a post are kept in its file and used on the page", async () => {
+  const extra = { featured: true, seoTitle: "Better title", seoDescription: "Found by search", canonical: "https://example.com/first", imageCaption: "A cat", image: "/content/images/cat.png" };
+  const r = await blog.save("post", { title: "Detailed", body: "Text", draft: false, ...extra });
+  const file = blog.read("posts/detailed.md");
+  for (const line of ["featured: true", "seoTitle: Better title", "canonical: https://example.com/first", "imageCaption: A cat"]) assert.ok(file.includes(line), line);
+  const html = await (await blog.get("/detailed/")).text();
+  assert.match(html, /<title>Better title<\/title>/);
+  assert.match(html, /rel="canonical" href="https:\/\/example\.com\/first"/);
+  assert.match(html, /content="Found by search"/);
+  assert.match(html, /<figcaption>A cat/);
+  assert.match(html, /application\/ld\+json/);
+  assert.match(await (await blog.get("/")).text(), /Featured/);
+  // An older client that doesn't know the new lines leaves them alone.
+  await blog.save("post", { oldSlug: "detailed", slug: "detailed", hash: r.hash, title: "Detailed", body: "Text 2", draft: false });
+  assert.match(blog.read("posts/detailed.md"), /featured: true/);
+  assert.equal((await blog.save("post", { title: "x", canonical: "javascript:alert(1)" })).status, 400);
+});
+test("drafts saved by themselves follow the title and share one version", async () => {
+  let r = await blog.save("post", { title: "My id", slug: "", body: "a", draft: true, auto: true });
+  assert.equal(r.slug, "my-id");
+  r = await blog.save("post", { title: "My idea", slug: "", oldSlug: r.slug, hash: r.hash, body: "ab", draft: true, auto: true });
+  assert.equal(r.slug, "my-idea");
+  r = await blog.save("post", { title: "My idea", slug: "", oldSlug: r.slug, hash: r.hash, body: "abc", draft: true, auto: true });
+  assert.ok(!existsSync(join(blog.dir, "content/posts/my-id.md")));
+  assert.equal((await (await blog.get("/admin/api/versions/post/my-idea")).json()).length, 1);
+  assert.equal((await blog.save("post", { title: "My idea", slug: "", body: "other", draft: true })).slug, "my-idea-2");
+  assert.equal((await blog.save("page", { title: "Search", slug: "", body: "x", draft: true })).slug, "search-2");
+});
+test("several posts at once", async () => {
+  for (const title of ["Bulk 1", "Bulk 2"]) await blog.save("post", { title, body: "x", draft: true });
+  blog.put("posts/bulk-3.md", "---\ntitle: Bulk 3\nmood: odd\ndraft: true\n---\n\nx\n");
+  const act = (action, value = "") => blog.post("/admin/posts/bulk", new URLSearchParams([["slug", "bulk-1"], ["slug", "bulk-2"], ["slug", "bulk-3"], ["action", action], ["value", value], ["here", "?status=draft"]]));
+  const done = await act("publish");
+  assert.equal(done.headers.get("location"), "/admin/posts?status=draft&done=bulk");
+  for (const n of [1, 2, 3]) assert.equal((await blog.get(`/bulk-${n}/`)).status, 200);
+  await act("tag", "Group");
+  await act("feature");
+  assert.match(blog.read("posts/bulk-3.md"), /mood: odd[\s\S]*tags: \[Group\][\s\S]*featured: true/);
+  await act("duplicate");
+  const copy = blog.read("posts/bulk-3-copy.md");
+  assert.match(copy, /mood: odd/);
+  assert.match(copy, /draft: true/);
+  assert.doesNotMatch(copy, /featured|date:/);
+  await act("trash");
+  assert.equal((await blog.get("/bulk-1/")).status, 404);
+  assert.equal((await act("constructor")).status, 400);
+});
+test("preview shows unsaved text without changing anything", async () => {
+  const r = await (await blog.post("/admin/api/preview/post", JSON.stringify({ title: "Only a <try>", body: "**bold**", tags: ["A"], date: "" }))).json();
+  assert.match(r.html, /Only a &lt;try&gt;/);
+  assert.match(r.html, /<strong>bold<\/strong>/);
+  assert.equal((await blog.get("/preview/")).status, 404);
+});
+test("views are counted for people, not for bots", async () => {
+  await blog.save("post", { title: "Counted", body: "x" });
+  const person = { "user-agent": "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0" };
+  await blog.get("/counted/", person); await blog.get("/counted/", person);
+  await blog.get("/counted/", { "user-agent": "Googlebot/2.1" });
+  await blog.get("/counted/", { ...person, "sec-purpose": "prefetch" });
+  assert.match(await (await blog.get("/admin/posts?q=counted")).text(), /2 views/);
+  assert.match(await (await blog.get("/admin")).text(), /Most viewed[\s\S]*Counted<\/a><span class="hint">2</);
+});
+test("added code loosens the rules for public pages only", async () => {
+  const csp = async (path) => (await blog.get(path)).headers.get("content-security-policy");
+  assert.doesNotMatch(await csp("/"), /script-src[^;]*unsafe-inline/);
+  await blog.form("/admin/settings/code", { codeHead: "<script>1</script>" });
+  assert.match(await (await blog.get("/")).text(), /<script>1<\/script>/);
+  assert.match(await csp("/"), /script-src[^;]*unsafe-inline/);
+  assert.doesNotMatch(await csp("/admin"), /script-src[^;]*unsafe-inline/);
+});
+test("every admin page opens, and asks for a sign-in", async () => {
+  await blog.save("post", { title: "Tagged", body: "x", tags: ["Topic"] });
+  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/media", "/trash", "/account", ...["general", "design", "navigation", "sharing", "code"].map((g) => `/settings/${g}`)];
+  for (const p of pages) assert.equal((await blog.get(`/admin${p}`)).status, 200, p);
+  for (const p of [...pages, "/backup"]) assert.equal((await blog.get(`/admin${p}`, { cookie: "" })).status, 303, p);
+  for (const p of ["find", "media", "versions/post/tagged"]) assert.equal((await blog.get(`/admin/api/${p}`, { cookie: "" })).status, 401, p);
+  assert.equal((await blog.post("/admin/api/preview/post", "{}", { cookie: "" })).status, 401);
+  assert.equal((await blog.post("/admin/posts/bulk", "", { origin: "https://evil.example" })).status, 403);
+  assert.ok((await (await blog.get("/admin/api/find?q=topic")).json()).some((f) => f.note === "tag"));
 });
 test("no unexpected errors in the log", () => assert.doesNotMatch(blog.log(), /Error/));

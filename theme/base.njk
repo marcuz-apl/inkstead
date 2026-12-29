@@ -3,25 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if title %}{{ title }} · {% endif %}{{ site.title }}</title>
-  <meta name="description" content="{{ description or site.description }}">
-  <link rel="canonical" href="{{ site.url }}{{ path }}">
-  <meta property="og:title" content="{{ title or site.title }}">
+  {%- set name = seoTitle or title %}
+  {%- set about = description or site.seoDescription or site.description %}
+  {%- set picture = image or site.shareImage %}
+  <title>{% if seoTitle %}{{ seoTitle }}{% elif title %}{{ title }} · {{ site.title }}{% else %}{{ site.title }}{% endif %}</title>
+  <meta name="description" content="{{ about }}">
+  <link rel="canonical" href="{{ canonical or (site.url + path) }}">
+  <meta property="og:site_name" content="{{ site.title }}">
+  <meta property="og:type" content="{{ ogType or 'website' }}">
+  <meta property="og:title" content="{{ name or site.title }}">
+  <meta property="og:description" content="{{ about }}">
   <meta property="og:url" content="{{ site.url }}{{ path }}">
-  {%- if image %}
-  <meta property="og:image" content="{{ site.url if image[0] == '/' }}{{ image }}">
+  <meta name="twitter:card" content="{{ 'summary_large_image' if picture else 'summary' }}">
+  {%- if picture %}
+  <meta property="og:image" content="{{ site.url if picture[0] == '/' }}{{ picture }}">
+  {%- endif %}
+  {%- if facts %}
+  <script type="application/ld+json">{{ facts | json }}</script>
   {%- endif %}
   <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="/feed.xml">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="{{ site.icon or 'data:,' }}">
   <link rel="stylesheet" href="/theme/style.css?v={{ version }}">
-  {%- if site.customCss %}
+  {%- if site.customCss or site.accent %}
   <link rel="stylesheet" href="/custom.css?v={{ version }}">
   {%- endif %}
+  {{ site.codeHead | safe }}
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  {%- if site.announcement %}
+  <p class="announcement">{{ site.announcement | inline }}</p>
+  {%- endif %}
   <header class="site-header">
-    <a class="site-title" href="/">{{ site.title }}</a>
+    <a class="site-title" href="/">{% if site.logo %}<img src="{{ site.logo }}" alt="{{ site.title }}">{% else %}{{ site.title }}{% endif %}</a>
     <nav aria-label="Main">
       {%- for item in site.menu %}
       <a href="{{ item.url }}"{% if item.url == path %} aria-current="page"{% endif %}>{{ item.label }}</a>
@@ -31,6 +45,12 @@
   <main id="main">
     {% block content %}{% endblock %}
   </main>
-  <footer class="site-footer">{{ site.footer or site.description }}</footer>
+  <footer class="site-footer">
+    <p>{{ site.footer or site.description }}</p>
+    {%- if site.footerMenu.length %}
+    <nav aria-label="Footer">{% for item in site.footerMenu %}<a href="{{ item.url }}">{{ item.label }}</a>{% endfor %}</nav>
+    {%- endif %}
+  </footer>
+  {{ site.codeFoot | safe }}
 </body>
 </html>

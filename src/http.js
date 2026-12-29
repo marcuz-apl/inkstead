@@ -13,6 +13,8 @@ const csp = (parts) => ({ "content-security-policy": Object.entries({
 const always = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
 // Videos may be embedded in posts from these places.
 export const publicHeaders = { ...always, ...csp({ "frame-src": "https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com" }) };
+// Code the owner adds in the settings (statistics, for example) needs looser rules to run.
+export const looserHeaders = { ...always, ...csp({ "frame-src": "https:", "script-src": "'self' 'unsafe-inline' https:", "style-src": "'self' 'unsafe-inline' https:", "font-src": "'self' https: data:", "connect-src": "'self' https:" }) };
 export const adminHeaders = { ...always, ...csp({ "frame-src": "'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com" }), "cache-control": "no-store", "referrer-policy": "same-origin", "x-robots-tag": "noindex" };
 
 export function send(ctx, status, type, body, headers = {}) {
