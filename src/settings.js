@@ -19,9 +19,10 @@ export const defaults = {
   seoTitle: "",
   seoDescription: "",
   shareImage: "",
-  menu: "Home | /\nAbout | /about/\nSearch | /search/\nRSS | /feed.xml",
+  headerName: "Inkstead", // empty: the blog's name
+  menu: "Home | /\nAbout | /about/",
   footer: "",
-  footerMenu: "",
+  footerMenu: "RSS | /feed.xml",
   customCss: "",
   codeHead: "",
   codeFoot: "",

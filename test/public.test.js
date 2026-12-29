@@ -33,6 +33,18 @@ test("drafts, scheduled and broken posts stay private everywhere", async () => {
     assert.doesNotMatch(text, /Hidden|\/later\/|\/broken\/|\/hidden\//, path);
   }
 });
+test("the header has the menu, the name, search and sign-in", async () => {
+  const html = await (await blog.get("/")).text();
+  const header = html.match(/<header class="site-header">[\s\S]*?<\/header>/)[0];
+  assert.match(header, /Home[\s\S]*About[\s\S]*Inkstead[\s\S]*data-search[\s\S]*href="\/admin"[^>]*>Sign in/);
+  assert.equal((await blog.get("/theme/icon.svg")).headers.get("content-type"), "image/svg+xml");
+  assert.equal((await blog.get("/theme/site.js")).status, 200);
+});
+test("the search window finds live posts only", async () => {
+  assert.deepEqual(await (await blog.get("/search.json")).json(), []);
+  const all = await (await blog.get("/search.json?q=e")).json();
+  for (const r of all) assert.equal((await blog.get(r.url)).status, 200, r.url);
+});
 test("search finds text and survives odd input", async () => {
   assert.match(await (await blog.get("/search/?q=zeb")).text(), /<mark>zebra<\/mark>/);
   for (const q of ['"', "* OR", "NEAR(", "<script>alert(1)</script>"]) {

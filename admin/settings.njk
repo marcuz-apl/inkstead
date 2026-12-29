@@ -28,10 +28,12 @@
     <label class="check"><input type="radio" name="home" value="list"{% if form.home != "cards" %} checked{% endif %}> A short list by year</label>
     <label class="check"><input type="radio" name="home" value="cards"{% if form.home == "cards" %} checked{% endif %}> Images with a summary</label>
   </fieldset>
+  <label>Name in the header <input name="headerName" value="{{ form.headerName }}" placeholder="Empty: {{ form.title }}"></label>
+  <p class="hint">Shown beside the icon at the top of every page. Tabs, search engines and the feed use the blog's name from General.</p>
   <label>Accent colour <span class="colour"><input name="accent" id="accent" value="{{ form.accent }}" placeholder="#c70f58" pattern="#[0-9a-fA-F]{6}" title="A colour such as #c70f58"><input type="color" id="accent-pick" value="{{ form.accent or '#c70f58' }}" aria-label="Pick the accent colour"></span></label>
   <p class="hint">Used for links and buttons. Leave empty for the standard colour.</p>
-  {{ parts.imageField("logo", form.logo, "Logo", "Replaces the blog's name at the top of each page.") }}
-  {{ parts.imageField("icon", form.icon, "Icon", "The small picture on the browser tab. Square, 60 pixels or more.") }}
+  {{ parts.imageField("logo", form.logo, "Logo", "Replaces the icon and name at the top of each page.") }}
+  {{ parts.imageField("icon", form.icon, "Icon", "Shown in the header and on the browser tab. Square, 64 pixels or more. Leave empty for the Inkstead icon.") }}
   <label>Announcement <input name="announcement" value="{{ form.announcement }}" placeholder="New: [read this](/my-post/)"></label>
   <p class="hint">A line at the top of every page. Links work as in a post. Leave empty to hide it.</p>
   <label>Footer <input name="footer" value="{{ form.footer }}" placeholder="Empty: the tagline"></label>

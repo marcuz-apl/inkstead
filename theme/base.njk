@@ -22,7 +22,7 @@
   <script type="application/ld+json">{{ facts | json }}</script>
   {%- endif %}
   <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="/feed.xml">
-  <link rel="icon" href="{{ site.icon or 'data:,' }}">
+  <link rel="icon" href="{{ site.icon or '/theme/icon.svg' }}">
   <link rel="stylesheet" href="/theme/style.css?v={{ version }}">
   {%- if site.customCss or site.accent %}
   <link rel="stylesheet" href="/custom.css?v={{ version }}">
@@ -35,12 +35,19 @@
   <p class="announcement">{{ site.announcement | inline }}</p>
   {%- endif %}
   <header class="site-header">
-    <a class="site-title" href="/">{% if site.logo %}<img src="{{ site.logo }}" alt="{{ site.title }}">{% else %}{{ site.title }}{% endif %}</a>
     <nav aria-label="Main">
       {%- for item in site.menu %}
       <a href="{{ item.url }}"{% if item.url == path %} aria-current="page"{% endif %}>{{ item.label }}</a>
       {%- endfor %}
     </nav>
+    <a class="site-title" href="/">
+      {%- if site.logo %}<img class="logo" src="{{ site.logo }}" alt="{{ site.headerName or site.title }}">
+      {%- else %}<img src="{{ site.icon or '/theme/icon.svg' }}" alt="" width="32" height="32">{{ site.headerName or site.title }}{% endif -%}
+    </a>
+    <div class="site-actions">
+      <a class="search-link" href="/search/" data-search aria-label="Search" title="Search (Ctrl+K)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg></a>
+      <a class="sign-in" href="/admin" rel="nofollow">Sign in</a>
+    </div>
   </header>
   <main id="main">
     {% block content %}{% endblock %}
@@ -51,6 +58,12 @@
     <nav aria-label="Footer">{% for item in site.footerMenu %}<a href="{{ item.url }}">{{ item.label }}</a>{% endfor %}</nav>
     {%- endif %}
   </footer>
+  <dialog id="search-box" class="search-box" aria-label="Search">
+    <input type="search" placeholder="Search posts and tags" aria-label="Search posts and tags" maxlength="100" autocomplete="off">
+    <ul></ul>
+    <p role="status"></p>
+  </dialog>
+  <script src="/theme/site.js?v={{ version }}" defer></script>
   {{ site.codeFoot | safe }}
 </body>
 </html>

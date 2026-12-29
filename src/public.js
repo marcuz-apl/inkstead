@@ -17,7 +17,7 @@ const fresh = () => ({ ...headers(), "cache-control": "no-cache" }); // may be s
 const kept = new Map();
 let keptFor = "";
 function keep(key, build) {
-  const now = [contentVersion.n, settingsVersion.n, ...["style.css", "base.njk", "post.njk", "list.njk", "page.njk", "card.njk"].map((f) => { try { return statSync(join(config.themeDir, f)).mtimeMs; } catch { return 0; } })].join();
+  const now = [contentVersion.n, settingsVersion.n, ...["style.css", "site.js", "base.njk", "post.njk", "list.njk", "page.njk", "card.njk"].map((f) => { try { return statSync(join(config.themeDir, f)).mtimeMs; } catch { return 0; } })].join();
   if (now !== keptFor || kept.size > 500) { kept.clear(); keptFor = now; }
   const found = kept.get(key);
   if (found && found.until > Date.now()) return found.text;
@@ -70,6 +70,14 @@ export const publicRoutes = [
     const query = (ctx.url.searchParams.get("q") || "").trim().slice(0, 100);
     const results = search(query).map((e) => ({ ...e, about: escapeHtml(e.found).replace(/\x01/g, "<mark>").replace(/\x02/g, "</mark>") }));
     send(ctx, 200, html, page("search.njk", { title: "Search", path: "/search/", query, results }), fresh());
+  }],
+  // For the search window in the header
+  ["GET", /^\/search\.json$/, (ctx) => {
+    const query = (ctx.url.searchParams.get("q") || "").trim().slice(0, 100), word = slugify(query);
+    const tags = word ? tagsOf(livePosts()).filter((t) => t.slug.includes(word)).slice(0, 3) : [];
+    const found = [...tags.map((t) => ({ title: t.name, about: `Tag with ${t.posts.length} post${t.posts.length === 1 ? "" : "s"}`, url: `/tag/${encodeURIComponent(t.slug)}/` })),
+      ...search(query).slice(0, 8).map((e) => ({ title: e.title, about: e.found.replace(/[\x01\x02]/g, ""), url: e.url }))];
+    send(ctx, 200, "application/json", JSON.stringify(found), fresh());
   }],
   ["GET", /^\/(feed\.xml|rss\/)$/, (ctx) => send(ctx, 200, xml, keep("feed", () => theme("feed.njk", { posts: livePosts().slice(0, 15) })), fresh())],
   ["GET", /^\/sitemap\.xml$/, (ctx) => send(ctx, 200, xml, keep("sitemap", () => {
