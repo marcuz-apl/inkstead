@@ -1,10 +1,12 @@
 // Where things are. Every value can be changed with an environment variable.
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = (name, fallback) => resolve(process.env[name] || join(root, fallback));
+
+export const appVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 
 export const config = {
   host: process.env.HOST || "127.0.0.1", // only this computer; use 0.0.0.0 inside Docker

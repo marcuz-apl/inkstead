@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import * as auth from "./auth.js";
-import { config } from "./config.js";
+import { appVersion, config } from "./config.js";
 import * as content from "./content.js";
 import { UserError } from "./errors.js";
 import { adminHeaders, clientOf, cookies, fromOwnPage, readBody, readForm, readJson, redirect, send, sendFile } from "./http.js";
@@ -15,7 +15,7 @@ import { zip } from "./zip.js";
 
 const started = Date.now().toString(36);
 const show = (ctx, name, data = {}, status = 200) =>
-  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, done: messages[ctx.url.searchParams.get("done")], counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
+  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
 const json = (ctx, value, status = 200) => send(ctx, status, "application/json", JSON.stringify(value), adminHeaders);
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
 

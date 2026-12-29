@@ -1,6 +1,6 @@
 {
   "name": "inkstead",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "A small blog: Markdown files, SQLite and an admin panel",
   "private": true,
   "type": "module",
