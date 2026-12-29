@@ -7,6 +7,8 @@ A small blog. Posts are Markdown files, SQLite holds the rest, and `/admin` is t
 Needs Node.js 24 or newer.
 
 ```
+git clone https://github.com/marcuz-apl/inkstead.git
+cd inkstead
 npm install
 npm start
 ```
@@ -63,6 +65,8 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 | Admin addresses | `src/admin.js` |
 | Sign-in and passwords | `src/auth.js` |
 
+`content/` and `data/` are made at the first start and are not part of the repository, so your posts and sign-in stay on your computer.
+
 To back up everything, stop the blog and copy `content/` and `data/`. The backup button in the panel holds `content/` and the settings, but not the sign-in, page views or earlier versions.
 
 ## Options
@@ -72,6 +76,10 @@ Environment variables: `PORT` (4400), `HOST` (127.0.0.1, this computer only), `C
 ## Behind a proxy or tunnel
 
 The blog never redirects between http and https and never needs to know which one a visitor used, so a proxy that reports the wrong one can't cause a redirect loop. The proxy should pass on the visitor's address in `CF-Connecting-IP` or `X-Forwarded-For`; it is used to slow down password guesses.
+
+## Versions
+
+Versions are `m.n.p`, starting at 0.1.0. Each new feature or fix raises the last number by one. `n` and `p` are single digits, so 0.1.9 is followed by 0.2.0, and 0.9.9 by 1.0.0. Each commit message starts with the version.
 
 ## Tests
 
