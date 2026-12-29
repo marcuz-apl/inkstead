@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if title %}{{ title }} · {% endif %}{{ site.title }}</title>
+  <meta name="description" content="{{ description or site.description }}">
+  <link rel="canonical" href="{{ site.url }}{{ path }}">
+  <meta property="og:title" content="{{ title or site.title }}">
+  <meta property="og:url" content="{{ site.url }}{{ path }}">
+  {%- if image %}
+  <meta property="og:image" content="{{ site.url if image[0] == '/' }}{{ image }}">
+  {%- endif %}
+  <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="/feed.xml">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/theme/style.css?v={{ version }}">
+  {%- if site.customCss %}
+  <link rel="stylesheet" href="/custom.css?v={{ version }}">
+  {%- endif %}
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="site-title" href="/">{{ site.title }}</a>
+    <nav aria-label="Main">
+      {%- for item in site.menu %}
+      <a href="{{ item.url }}"{% if item.url == path %} aria-current="page"{% endif %}>{{ item.label }}</a>
+      {%- endfor %}
+    </nav>
+  </header>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">{{ site.footer or site.description }}</footer>
+</body>
+</html>

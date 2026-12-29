@@ -1,0 +1,16 @@
+{% extends "base.njk" %}
+{% block content %}
+<h1 class="intro">Search</h1>
+<form class="search" action="/search/" role="search">
+  <input type="search" name="q" value="{{ query }}" aria-label="Search posts" maxlength="100"{% if not query %} autofocus{% endif %}>
+  <button>Search</button>
+</form>
+{%- if query %}
+<p class="meta" role="status">{{ results.length or "No" }} result{{ "" if results.length == 1 else "s" }} for “{{ query }}”</p>
+<ul class="results">
+  {%- for r in results %}
+  <li><a href="{{ r.url }}">{{ r.title }}</a><p>{{ r.about | safe }}</p></li>
+  {%- endfor %}
+</ul>
+{%- endif %}
+{% endblock %}

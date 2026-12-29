@@ -1,0 +1,79 @@
+{% extends "base.njk" %}
+{% set bodyClass = "editing" %}
+{% block content %}
+<h1 class="unseen">{{ title }}</h1>
+{%- if fileError %}<p class="notice bad" role="alert">There is a mistake at the top of this file: {{ fileError }}. The blog keeps showing the last good copy. Correct the file by hand, or save here to write a clean one.</p>{% endif %}
+<p class="notice" id="banner" role="alert" hidden></p>
+<form id="editor" class="editor" autocomplete="off">
+  <div class="write">
+    <input id="title" class="title" aria-label="Title" placeholder="Title" maxlength="300">
+    <div class="tools">
+      <div role="toolbar" aria-label="Formatting">
+        <button type="button" data-do="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+        <button type="button" data-do="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+        <button type="button" data-do="heading" title="Heading">Heading</button>
+        <button type="button" data-do="link" title="Link (Ctrl+K)">Link</button>
+        <button type="button" data-do="image" title="Image or file">Image</button>
+        <button type="button" data-do="list" title="Bulleted list">List</button>
+        <button type="button" data-do="numbers" title="Numbered list">1. 2.</button>
+        <button type="button" data-do="code" title="Code: one line inside the text, several lines as a block">Code</button>
+        <button type="button" data-do="quote" title="Quote">Quote</button>
+        <button type="button" data-do="note" title="Note box">Note</button>
+        <button type="button" data-do="table" title="Table">Table</button>
+      </div>
+      <div class="views" role="group" aria-label="View">
+        <button type="button" data-view="write">Write</button>
+        <button type="button" data-view="split">Both</button>
+        <button type="button" data-view="preview">Preview</button>
+      </div>
+    </div>
+    <div class="panes" id="panes">
+      <textarea id="body" aria-label="Text, in Markdown" placeholder="Write in Markdown. Paste or drop images straight into the text." spellcheck="true"></textarea>
+      <iframe id="preview" title="Preview" sandbox="allow-same-origin"></iframe>
+    </div>
+    <p class="hint status"><span id="words"></span><span id="saved" role="status"></span></p>
+  </div>
+  <aside class="side">
+    <div class="actions">
+      <button type="button" class="main" id="publish">Publish</button>
+      <button type="button" id="save">Save draft</button>
+      <a class="button" id="view" target="_blank" hidden>View</a>
+    </div>
+    <p id="state" class="hint"></p>
+    <label>Address <input id="slug" placeholder="Made from the title" spellcheck="false"></label>
+    {%- if kind == "post" %}
+    <label>Date <input id="date" type="datetime-local"></label>
+    <p class="hint">Leave empty to use the moment you publish. A later date schedules the post.</p>
+    <label>Tags <input id="tags" placeholder="Linux, Windows"></label>
+    <div class="chips" id="chips">{% for t in tagNames %}<button type="button" aria-pressed="false">{{ t }}</button>{% endfor %}</div>
+    {%- endif %}
+    <fieldset>
+      <legend>Main image</legend>
+      <img id="image-shown" alt="" hidden>
+      <div class="actions"><button type="button" id="image-pick">Choose</button><button type="button" id="image-clear" hidden>Remove</button></div>
+      <label id="alt-row" hidden>What it shows <input id="imageAlt" placeholder="For people who can't see it"></label>
+    </fieldset>
+    <label>Summary <textarea id="description" rows="3" placeholder="For search engines. Empty: the first lines are used."></textarea></label>
+    <div class="actions quiet">
+      <button type="button" id="history">Earlier versions</button>
+      <button type="button" id="unpublish" hidden>Turn into draft</button>
+      <button type="button" id="trash" class="danger" hidden>Move to trash</button>
+    </div>
+  </aside>
+</form>
+<form id="trash-form" method="post" hidden></form>
+<dialog id="picker" aria-labelledby="picker-title">
+  <div class="head"><h2 id="picker-title">Choose an image</h2><button type="button" data-close>Close</button></div>
+  <div class="filters"><input type="search" id="picker-search" placeholder="Search by name" aria-label="Search by name"><label class="button main">Upload<input type="file" id="picker-file" class="unseen" multiple></label></div>
+  <p class="hint bad-text" id="picker-error" role="alert"></p>
+  <ul class="grid" id="picker-list"></ul>
+</dialog>
+<dialog id="versions" aria-labelledby="versions-title">
+  <div class="head"><h2 id="versions-title">Earlier versions</h2><button type="button" data-close>Close</button></div>
+  <p class="hint">A version is kept each time you save, up to 50. Using one puts it in the editor; nothing changes on the blog until you save.</p>
+  <ul class="rows" id="versions-list"></ul>
+</dialog>
+<script type="application/json" id="start">{{ state | json }}</script>
+<script type="application/json" id="styles">{{ ["/theme/style.css?v=" + version] | json }}</script>
+<script src="/admin/assets/editor.js?v={{ version }}" defer></script>
+{% endblock %}

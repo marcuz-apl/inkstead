@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import { password, start } from "./helper.js";
+
+let blog;
+beforeEach(async () => { blog = await start(); });
+afterEach(() => blog.stop());
+const login = (pw, headers) => blog.form("/admin/login", { username: "tester", password: pw }, headers);
+
+test("setup needs the code, works once, and leaves no code behind", async () => {
+  assert.equal((await blog.get("/admin")).headers.get("location"), "/admin/setup");
+  const wrong = await blog.form("/admin/setup", { code: "AAAA-AAAA-AAAA-AAAA", username: "x1", password, again: password });
+  assert.equal(wrong.status, 403);
+  assert.doesNotMatch(await wrong.text(), new RegExp(blog.code()));
+  assert.equal((await blog.form("/admin/setup", { code: blog.code(), username: "x1", password: "short", again: "short" })).status, 400);
+  const code = blog.code();
+  assert.equal((await blog.setup()).headers.get("location"), "/admin");
+  assert.equal((await blog.get("/admin")).status, 200);
+  assert.throws(() => blog.code());
+  assert.equal((await blog.form("/admin/setup", { code, username: "second", password, again: password })).status, 403);
+});
+test("every admin address needs a session", async () => {
+  await blog.setup();
+  blog.cookie = "";
+  for (const path of ["/admin", "/admin/posts", "/admin/posts/new", "/admin/media", "/admin/settings", "/admin/account", "/admin/backup", "/admin/trash", "/admin/tags", "/admin/zzz"]) {
+    assert.match((await blog.get(path)).headers.get("location") || "", /^\/admin\/login/, path);
+  }
+  for (const path of ["/admin/api/media", "/admin/api/versions/post/x", "/admin/api/version/1"]) assert.equal((await blog.get(path)).status, 401, path);
+  for (const path of ["/admin/api/save/post", "/admin/api/render", "/admin/api/upload?name=x.png"]) assert.equal((await blog.post(path, "{}")).status, 401, path);
+  for (const path of ["/admin/settings", "/admin/tags", "/admin/media/trash", "/admin/trash/delete/1", "/admin/account/password", "/admin/posts/trash/x"]) {
+    assert.match((await blog.form(path, {})).headers.get("location") || "", /^\/admin\/login/, path);
+  }
+});
+test("cookie flags: Secure on https even when the proxy says http, and sign-in works on plain http too", async () => {
+  const res = await blog.setup();
+  assert.match(res.headers.get("set-cookie"), /^__Secure-anotes=.*Path=\/admin; HttpOnly; SameSite=Lax; Secure/);
+  const viaProxy = await login(password, { "x-forwarded-proto": "http", "sec-fetch-site": "same-origin" });
+  assert.equal(viaProxy.headers.get("location"), "/admin");
+  assert.match(viaProxy.headers.get("set-cookie"), /; Secure/);
+  const plain = await login(password, { origin: blog.base });
+  assert.match(plain.headers.get("set-cookie"), /^anotes=/);
+  assert.doesNotMatch(plain.headers.get("set-cookie"), /Secure/);
+});
+test("requests from other sites are refused", async () => {
+  await blog.setup();
+  assert.equal((await login(password, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await login(password, { origin: "null" })).status, 403);
+  assert.equal((await login(password, { "sec-fetch-site": "cross-site" })).status, 403);
+  assert.equal((await login(password, { "sec-fetch-site": "same-site" })).status, 403);
+  assert.equal((await blog.form("/admin/settings", { title: "Hacked" }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await blog.post("/admin/api/save/post", '{"title":"x"}', { origin: "https://evil.example" })).status, 403);
+});
+test("guessing is slowed down per visitor, also when tries arrive together", async () => {
+  await blog.setup();
+  const guess = (ip) => login("wrong password 00", { "cf-connecting-ip": ip });
+  const codes = [];
+  for (let i = 0; i < 5; i++) codes.push(...(await Promise.all([guess("203.0.113.5"), guess("203.0.113.5"), guess("203.0.113.5")])).map((r) => r.status));
+  assert.equal(codes.filter((c) => c === 401).length, 8);
+  assert.equal((await login(password, { "cf-connecting-ip": "203.0.113.5" })).status, 429);
+  assert.equal((await login(password, { "cf-connecting-ip": "203.0.113.6" })).status, 303);
+});
+test("sign-out ends the session; next can't point to another site", async () => {
+  await blog.setup();
+  const old = blog.cookie;
+  const res = await blog.form("/admin/login", { username: "tester", password, next: "//evil.example" });
+  assert.equal(res.headers.get("location"), "/admin");
+  await blog.form("/admin/logout", {});
+  blog.cookie = old;
+  assert.match((await blog.get("/admin")).headers.get("location"), /login/);
+});
+test("changing the password needs the old one and signs out other devices", async () => {
+  await blog.setup();
+  const other = blog.cookie;
+  blog.take(await login(password));
+  const next = "another test password";
+  assert.equal((await blog.form("/admin/account/password", { current: "nope", password: next, again: next })).status, 403);
+  assert.equal((await blog.form("/admin/account/password", { current: password, password: next, again: next })).status, 303);
+  assert.equal((await blog.get("/admin")).status, 200);
+  blog.cookie = other;
+  assert.equal((await blog.get("/admin")).status, 303);
+  assert.equal((await login(password)).status, 401);
+  assert.equal((await login(next)).status, 303);
+});

@@ -1,0 +1,26 @@
+{% extends "base.njk" %}
+{% block content %}
+<article>
+  <header class="post-header">
+    <p class="meta">
+      <time datetime="{{ entry.date | isoDate }}">{{ entry.date | longDate }}</time>
+      {%- for tag in entry.tags %} <a href="/tag/{{ tag | tagSlug }}/">{{ tag }}</a>{% endfor %}
+      {%- if preview and not entry.live %} <strong>{{ "Draft" if entry.draft else "Scheduled" }}</strong>{% endif %}
+    </p>
+    <h1>{{ entry.title }}</h1>
+    <p class="meta">by <a href="/author/{{ site.authorSlug }}/">{{ site.authorName }}</a></p>
+  </header>
+  {%- if entry.image %}
+  <img class="lead" src="{{ entry.image }}" alt="{{ entry.imageAlt }}">
+  {%- endif %}
+  {%- if sections.length > 3 %}
+  <details class="toc">
+    <summary>Contents ({{ sections.length }} sections)</summary>
+    <ol>{% for s in sections %}<li><a href="#{{ s.id }}">{{ s.text }}</a></li>{% endfor %}</ol>
+  </details>
+  {%- endif %}
+  <div class="prose">
+    {{ entry.html | safe }}
+  </div>
+</article>
+{% endblock %}

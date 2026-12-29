@@ -1,0 +1,27 @@
+{% extends "base.njk" %}
+{% block content %}
+<h1>Settings</h1>
+<form method="post" action="/admin/settings" class="stack wide">
+  <h2>Blog</h2>
+  <label>Name <input name="title" value="{{ form.title }}" required></label>
+  <label>Tagline <input name="description" value="{{ form.description }}"></label>
+  <label>Web address <input name="url" type="url" value="{{ form.url }}" required aria-describedby="url-hint"></label>
+  <p class="hint" id="url-hint">Used in the feed, the sitemap and for search engines. A wrong address here can't lock you out.</p>
+  <div class="pair">
+    <label>Language <input name="language" value="{{ form.language }}" required></label>
+    <label>Time zone <input name="timeZone" value="{{ form.timeZone }}" list="zones" required><datalist id="zones"></datalist></label>
+  </div>
+  <label>Footer <input name="footer" value="{{ form.footer }}" placeholder="Empty: the tagline"></label>
+  <h2>Author</h2>
+  <div class="pair">
+    <label>Name shown on posts <input name="authorName" value="{{ form.authorName }}"></label>
+    <label>Address: /author/… <input name="authorSlug" value="{{ form.authorSlug }}" required></label>
+  </div>
+  <h2>Menu</h2>
+  <label>One item per line: Label | address <textarea name="menu" rows="5" class="mono">{{ form.menu }}</textarea></label>
+  <h2>Look</h2>
+  <label>Extra CSS <textarea name="customCss" rows="8" class="mono" spellcheck="false" placeholder=":root { --accent: #0b6bcb; }">{{ form.customCss }}</textarea></label>
+  <p class="hint">Added after the theme's own style. For bigger changes, edit the files in the <code>theme</code> folder; they show at the next page load.</p>
+  <div class="actions"><button class="main">Save settings</button></div>
+</form>
+{% endblock %}

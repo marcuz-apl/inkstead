@@ -1,0 +1,349 @@
+// Reads and writes the Markdown files, and keeps the copy in SQLite in step with them.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import { isMap, parseDocument } from "yaml";
+import { config } from "./config.js";
+import { all, get, run, transaction } from "./db.js";
+import { UserError } from "./errors.js";
+import { plainText, render, summary } from "./markdown.js";
+
+export const kinds = { post: "posts", page: "pages" };
+const fileOf = (kind, slug) => join(config.contentDir, kinds[kind], `${slug}.md`);
+const sha = (text) => createHash("sha256").update(text).digest("hex");
+
+export const slugify = (text) => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}\s_-]/gu, " ").trim().replace(/[\s_-]+/g, "-").slice(0, 100).replace(/^-+|-+$/g, "");
+// Addresses the blog itself uses, plus file names Windows doesn't allow.
+const reserved = /^(admin|author|content|feed|health|page|robots|rss|search|sitemap|tag|theme|con|prn|aux|nul|com\d|lpt\d)$/;
+
+// ---- Files ----------------------------------------------------------------
+
+function split(source) {
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  const found = text.match(/^---\n([\s\S]*?\n)?---(?:\n|$)/);
+  return found ? { head: found[1] || "", body: text.slice(found[0].length).replace(/^\n+/, "") } : { head: "", body: text };
+}
+
+export function parse(source, slug = "") {
+  const { head, body } = split(source);
+  const doc = parseDocument(head);
+  if (doc.errors.length) throw new Error(doc.errors[0].message.split("\n")[0]);
+  if (doc.contents && !isMap(doc.contents)) throw new Error("The part between the --- lines must be a list of name: value lines.");
+  const data = doc.toJS() || {};
+  const text = (v) => (v === null || v === undefined || typeof v === "object" ? "" : String(v).trim());
+  const date = data.date === undefined ? NaN : new Date(text(data.date)).getTime();
+  if (data.date !== undefined && Number.isNaN(date)) throw new Error(`"${text(data.date)}" is not a date. Use 2026-12-29T10:00:00Z.`);
+  const tags = (Array.isArray(data.tags) ? data.tags : text(data.tags).split(",")).map(text).filter(Boolean);
+  return {
+    title: text(data.title) || slug, date, draft: data.draft === true, tags: [...new Set(tags)],
+    image: text(data.image), imageAlt: text(data.imageAlt), description: text(data.description), body,
+  };
+}
+
+// Changes only the fields we know, so anything else written by hand at the top of a file stays.
+function compose(oldSource, fields) {
+  const { head } = split(oldSource);
+  const doc = parseDocument(head);
+  if (!isMap(doc.contents)) doc.contents = doc.createNode({});
+  const set = (key, value) => (value === "" || value === false ? doc.delete(key) : doc.set(key, value));
+  set("title", fields.title);
+  if (fields.date !== undefined) set("date", fields.date);
+  if (fields.tags.length) doc.set("tags", doc.createNode(fields.tags, { flow: true })); else doc.delete("tags");
+  set("image", fields.image);
+  set("imageAlt", fields.imageAlt);
+  set("description", fields.description);
+  set("draft", fields.draft);
+  const text = `---\n${doc.toString({ lineWidth: 0, flowCollectionPadding: false })}---\n\n${fields.body.replace(/\r\n/g, "\n").trimEnd()}\n`;
+  return oldSource.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text;
+}
+
+// Written beside the target first, so a crash can't leave half a file.
+function writeFile(path, content) {
+  mkdirSync(dirname(path), { recursive: true });
+  const temp = `${path}.${process.pid}.tmp`;
+  writeFileSync(temp, content);
+  renameSync(temp, path);
+}
+
+// ---- Index ----------------------------------------------------------------
+
+export const contentVersion = { n: 0 };
+let lastSync = 0;
+
+// Compares the folders with the index. Cheap enough to do as pages are asked for, and unlike
+// file watching it also works on network and Docker folders.
+export function sync(force = false) {
+  if (!force && Date.now() - lastSync < 1500) return;
+  lastSync = Date.now();
+  const known = new Map(all("SELECT id, kind, slug, mtime, size FROM entries").map((r) => [`${r.kind}/${r.slug}`, r]));
+  const changed = [];
+  for (const [kind, folder] of Object.entries(kinds)) {
+    for (const name of readdirSync(join(config.contentDir, folder))) {
+      if (!name.endsWith(".md") || name.startsWith(".")) continue;
+      const slug = name.slice(0, -3);
+      let stat;
+      try { stat = statSync(fileOf(kind, slug)); } catch { continue; }
+      const row = known.get(`${kind}/${slug}`);
+      known.delete(`${kind}/${slug}`);
+      if (!row || row.mtime !== stat.mtimeMs || row.size !== stat.size) changed.push({ kind, slug, stat, id: row?.id });
+    }
+  }
+  if (!changed.length && !known.size) return;
+  transaction(() => {
+    for (const { id } of known.values()) { run("DELETE FROM entries WHERE id = ?", id); run("DELETE FROM search WHERE rowid = ?", id); }
+    for (const c of changed) index(c);
+  });
+  contentVersion.n++;
+}
+
+function index({ kind, slug, stat, id }) {
+  let source;
+  try { source = readFileSync(fileOf(kind, slug), "utf8"); } catch { return; }
+  let e;
+  try {
+    e = parse(source, slug);
+  } catch (error) {
+    // A typo made by hand must not take a live post down: keep the last good copy and tell the admin.
+    if (id) run("UPDATE entries SET mtime = ?, size = ?, hash = ?, error = ? WHERE id = ?", stat.mtimeMs, stat.size, sha(source), error.message, id);
+    else run("INSERT INTO entries (kind, slug, mtime, size, hash, title, date, draft, tags, image, image_alt, description, body, html, error) VALUES (?, ?, ?, ?, ?, ?, ?, 1, '[]', '', '', '', '', '', ?)",
+      kind, slug, stat.mtimeMs, stat.size, sha(source), slug, Math.trunc(stat.mtimeMs), error.message);
+    return;
+  }
+  const html = render(e.body);
+  const date = Number.isNaN(e.date) ? Math.trunc(stat.mtimeMs) : e.date;
+  if (id) { run("DELETE FROM entries WHERE id = ?", id); run("DELETE FROM search WHERE rowid = ?", id); }
+  const { lastInsertRowid } = run(
+    "INSERT INTO entries (kind, slug, mtime, size, hash, title, date, dated, draft, tags, image, image_alt, description, body, html, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
+    kind, slug, stat.mtimeMs, stat.size, sha(source), e.title, date, Number.isNaN(e.date) ? 0 : 1, e.draft ? 1 : 0, JSON.stringify(e.tags), e.image, e.imageAlt, e.description, e.body, html);
+  run("INSERT INTO search (rowid, title, tags, body) VALUES (?, ?, ?, ?)", lastInsertRowid, e.title, e.tags.join(" "), plainText(html));
+}
+
+// ---- Reading --------------------------------------------------------------
+
+const shape = (row) => row && {
+  ...row, draft: !!row.draft, tags: JSON.parse(row.tags), imageAlt: row.image_alt, url: `/${encodeURIComponent(row.slug)}/`,
+  scheduled: !row.draft && row.kind === "post" && row.date > Date.now(),
+  get live() { return !this.draft && !this.scheduled; },
+  get about() { return this.description || summary(this.html); },
+};
+
+export const entries = (kind) => all("SELECT * FROM entries WHERE kind = ? ORDER BY date DESC, slug", kind).map(shape);
+export const livePosts = () => entries("post").filter((e) => e.live);
+export const entry = (kind, slug) => shape(get("SELECT * FROM entries WHERE kind = ? AND slug = ?", kind, slug));
+export const liveEntry = (slug) => [entry("post", slug), entry("page", slug)].find((e) => e?.live);
+
+export function search(query, { onlyLive = true } = {}) {
+  const words = query.match(/[\p{L}\p{N}]+/gu)?.slice(0, 10);
+  if (!words) return [];
+  const rows = all(
+    `SELECT e.*, snippet(search, 2, char(1), char(2), '…', 28) AS found FROM search JOIN entries e ON e.id = search.rowid
+     WHERE search MATCH ? ORDER BY bm25(search, 8, 4, 1) LIMIT 50`, words.map((w) => `"${w}"*`).join(" "));
+  return rows.map(shape).filter((e) => !onlyLive || e.live);
+}
+
+export function tagsOf(posts) {
+  const tags = new Map();
+  for (const p of posts) for (const name of p.tags) {
+    const slug = slugify(name);
+    const tag = tags.get(slug) || { name, slug, posts: [] };
+    tag.posts.push(p);
+    tags.set(slug, tag);
+  }
+  return [...tags.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ---- Writing --------------------------------------------------------------
+
+function keepVersion(kind, slug, source) {
+  const last = get("SELECT source FROM versions WHERE kind = ? AND slug = ? ORDER BY id DESC LIMIT 1", kind, slug);
+  if (last?.source === source) return;
+  run("INSERT INTO versions (kind, slug, saved_at, source) VALUES (?, ?, ?, ?)", kind, slug, Date.now(), source);
+  run("DELETE FROM versions WHERE kind = ? AND slug = ? AND id NOT IN (SELECT id FROM versions WHERE kind = ? AND slug = ? ORDER BY id DESC LIMIT 50)", kind, slug, kind, slug);
+}
+
+const readSource = (kind, slug) => { try { return readFileSync(fileOf(kind, slug), "utf8"); } catch { return null; } };
+
+function checkFree(slug, exceptKind, exceptSlug) {
+  for (const kind of Object.keys(kinds)) {
+    if (kind === exceptKind && slug === exceptSlug) continue;
+    if (existsSync(fileOf(kind, slug))) {
+      // Windows ignores case in file names, so changing only the case finds the file itself.
+      if (kind === exceptKind && slug.toLowerCase() === exceptSlug?.toLowerCase()) continue;
+      throw new UserError(`Another ${kind} already uses the address /${slug}/.`, 409, "slug");
+    }
+  }
+}
+
+export function save(kind, input) {
+  if (!Object.hasOwn(kinds, kind)) throw new UserError("Unknown kind.");
+  const text = (key) => (typeof input[key] === "string" ? input[key].trim() : "");
+  const oldSlug = text("oldSlug");
+  const title = text("title");
+  if (!title) throw new UserError("Give it a title first.");
+  let slug = text("slug");
+  // A file made by hand may have a name this panel wouldn't choose. Leave it unless it was changed.
+  if (!oldSlug || slug !== oldSlug) slug = slugify(slug || title);
+  if (!slug) throw new UserError("Give it an address with at least one letter or number.");
+  if (slug !== oldSlug && reserved.test(slug)) throw new UserError(`The address /${slug}/ is used by the blog itself. Choose another one.`);
+  // A draft can go without a date; it then gets one at the moment it is published. Pages don't show a date.
+  let date = "";
+  if (kind === "page") date = undefined;
+  else if (text("date") || input.draft !== true) {
+    const at = new Date(text("date") || Date.now());
+    if (Number.isNaN(at.getTime()) || at.getFullYear() > 9999) throw new UserError("That date isn't valid.");
+    date = at.toISOString().replace(/\.\d+Z$/, "Z");
+  }
+  const tags = Array.isArray(input.tags) ? input.tags.filter((t) => typeof t === "string").map((t) => t.trim()).filter((t) => slugify(t)) : [];
+  const image = text("image");
+  if (image && !/^(\/(?!\/)|https:\/\/)/i.test(image)) throw new UserError("The image address must start with / or https://");
+
+  sync(true);
+  let old = "";
+  if (oldSlug) {
+    if (!entry(kind, oldSlug)) throw new UserError("The file was moved or deleted since you opened it. Copy your text before you leave this page.", 409, "gone");
+    old = readSource(kind, oldSlug);
+    if (old === null) throw new UserError("The file was moved or deleted since you opened it. Copy your text before you leave this page.", 409, "gone");
+    if (sha(old) !== input.hash && input.overwrite !== true) throw new UserError("This file was changed somewhere else since you opened it.", 409, "changed");
+  }
+  checkFree(slug, oldSlug && kind, oldSlug);
+  const wasLive = oldSlug && entry(kind, oldSlug).live;
+
+  let base = old;
+  try { parse(old); } catch { base = ""; } // the top of the file is broken: write a clean one, the old text stays in the history
+  const source = compose(base, {
+    title, date, tags: [...new Set(tags)], image, imageAlt: text("imageAlt"),
+    description: text("description").replace(/\s+/g, " "), draft: input.draft === true, body: typeof input.body === "string" ? input.body : "",
+  });
+
+  transaction(() => {
+    if (old) keepVersion(kind, oldSlug, old);
+    if (oldSlug && slug !== oldSlug) {
+      run("DELETE FROM versions WHERE kind = ? AND slug = ?", kind, slug);
+      run("UPDATE versions SET slug = ? WHERE kind = ? AND slug = ?", slug, kind, oldSlug);
+      if (wasLive) {
+        run("UPDATE redirects SET to_slug = ? WHERE to_slug = ?", slug, oldSlug);
+        run("INSERT INTO redirects VALUES (?, ?) ON CONFLICT (from_slug) DO UPDATE SET to_slug = excluded.to_slug", oldSlug, slug);
+      }
+    }
+    run("DELETE FROM redirects WHERE from_slug = ?", slug);
+    keepVersion(kind, slug, source);
+    if (oldSlug && slug !== oldSlug) renameSync(fileOf(kind, oldSlug), fileOf(kind, slug));
+    writeFile(fileOf(kind, slug), source);
+  });
+  sync(true);
+  return entry(kind, slug);
+}
+
+export const redirectFor = (slug) => get("SELECT to_slug FROM redirects WHERE from_slug = ?", slug)?.to_slug;
+export const versions = (kind, slug) => all("SELECT id, saved_at, length(source) AS size FROM versions WHERE kind = ? AND slug = ? ORDER BY id DESC", kind, slug);
+export function version(id) {
+  const row = get("SELECT * FROM versions WHERE id = ?", id);
+  if (!row) throw new UserError("That version no longer exists.", 404);
+  try {
+    const e = parse(row.source, row.slug);
+    return { ...e, date: Number.isNaN(e.date) ? null : e.date };
+  } catch { return { body: row.source, broken: true }; }
+}
+
+// Renames a tag in every post that has it. An empty new name removes it.
+export function changeTag(oldName, newName) {
+  newName = newName.trim();
+  if (newName && !slugify(newName)) throw new UserError("A tag needs at least one letter or number.");
+  sync(true);
+  const old = slugify(oldName);
+  const posts = entries("post").filter((p) => p.tags.some((t) => slugify(t) === old));
+  if (posts.some((p) => p.error)) throw new UserError("One of these posts has a mistake at the top of its file. Fix that first.");
+  for (const p of posts) {
+    const tags = p.tags.map((t) => (slugify(t) === old ? newName : t)).filter(Boolean);
+    save("post", { ...p, oldSlug: p.slug, date: p.dated ? new Date(p.date).toISOString() : "", tags });
+  }
+  return posts.length;
+}
+
+// ---- Images and other files -----------------------------------------------
+
+export const imageTypes = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+export const isImage = (name) => extname(name).toLowerCase() in imageTypes;
+
+// Turns /content/images/… or /content/files/… into a path, or null for anything outside those two folders.
+export function mediaPath(url) {
+  let path;
+  try { path = decodeURIComponent(url); } catch { return null; }
+  const found = path.match(/^\/content\/((?:images|files)\/.+)$/);
+  if (!found || /[\\:\0]|\/\.|\/\//.test(found[1])) return null;
+  const full = resolve(config.contentDir, found[1]);
+  return full.startsWith(resolve(config.contentDir) + sep) ? full : null;
+}
+
+export function media() {
+  const every = [...entries("post"), ...entries("page")];
+  return ["images", "files"].flatMap((folder) =>
+    readdirSync(join(config.contentDir, folder), { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile() && !f.name.startsWith("."))
+      .map((f) => {
+        const path = join(f.parentPath, f.name);
+        const stat = statSync(path);
+        const url = "/content/" + relative(config.contentDir, path).split(sep).map(encodeURIComponent).join("/");
+        const uses = every.filter((e) => [url, decodeURIComponent(url)].some((u) => e.image === u || e.body.includes(u)));
+        return { url, name: f.name, size: stat.size, at: stat.mtimeMs, image: isImage(f.name), usedBy: uses.map((e) => e.title) };
+      })).sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));
+}
+
+export function addMedia(name, bytes) {
+  if (!bytes.length) throw new UserError("That file is empty.");
+  const ext = extname(name).toLowerCase().replace(/[^.a-z0-9]/g, "");
+  let stem = slugify(basename(name, extname(name))) || "file";
+  if (reserved.test(stem)) stem = `file-${stem}`;
+  const now = new Date();
+  const folder = join(config.contentDir, isImage(`x${ext}`) ? "images" : "files", String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, "0"));
+  mkdirSync(folder, { recursive: true });
+  for (let n = 1; ; n++) {
+    const path = join(folder, `${stem}${n > 1 ? `-${n}` : ""}${ext}`);
+    try { writeFileSync(path, bytes, { flag: "wx" }); } catch (e) { if (e.code === "EEXIST") continue; throw e; }
+    return { url: "/content/" + relative(config.contentDir, path).split(sep).map(encodeURIComponent).join("/"), name: basename(path), image: isImage(path) };
+  }
+}
+
+// ---- Trash ----------------------------------------------------------------
+
+function toTrash(path, title) {
+  if (!existsSync(path)) throw new UserError("That file no longer exists.", 404);
+  const rel = relative(config.contentDir, path);
+  const stored = `${Date.now()}-${basename(path)}`;
+  renameSync(path, join(config.contentDir, ".trash", stored));
+  run("INSERT INTO trash (title, path, stored, deleted_at) VALUES (?, ?, ?, ?)", title, rel.split(sep).join("/"), stored, Date.now());
+}
+
+export function trashEntry(kind, slug) {
+  sync(true);
+  const e = Object.hasOwn(kinds, kind) && entry(kind, slug);
+  if (!e) throw new UserError("That no longer exists.", 404);
+  toTrash(fileOf(kind, slug), e.title);
+  sync(true);
+}
+export function trashMedia(url) {
+  const path = mediaPath(url);
+  if (!path) throw new UserError("Unknown file.", 404);
+  toTrash(path, basename(path));
+}
+export const trash = () => all("SELECT * FROM trash ORDER BY id DESC");
+export function restore(id) {
+  const t = get("SELECT * FROM trash WHERE id = ?", id);
+  if (!t) throw new UserError("That is no longer in the trash.", 404);
+  const path = join(config.contentDir, t.path);
+  const found = t.path.match(/^(?:posts|pages)\/(.+)\.md$/);
+  if (found) checkFree(found[1]);
+  if (existsSync(path)) throw new UserError("Another file has taken its place. Rename that one first.", 409);
+  mkdirSync(dirname(path), { recursive: true });
+  renameSync(join(config.contentDir, ".trash", t.stored), path);
+  run("DELETE FROM trash WHERE id = ?", id);
+  sync(true);
+}
+export function deleteForever(id) {
+  const t = get("SELECT * FROM trash WHERE id = ?", id);
+  if (!t) return;
+  rmSync(join(config.contentDir, ".trash", t.stored), { force: true });
+  run("DELETE FROM trash WHERE id = ?", id);
+  const found = t.path.match(/^(posts|pages)\/(.+)\.md$/);
+  if (found) run("DELETE FROM versions WHERE kind = ? AND slug = ? AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.kind = versions.kind AND e.slug = versions.slug)", found[1].slice(0, -1), found[2]);
+}

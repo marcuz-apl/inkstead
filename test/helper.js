@@ -1,0 +1,33 @@
+// Starts the real server on a free port with its own empty folders.
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export const password = "test only password 1";
+export async function start(files = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "anotes-"));
+  const put = (name, text) => { const p = join(dir, "content", name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
+  for (const [name, text] of Object.entries(files)) put(name, text);
+  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: "0", HOST: "127.0.0.1", CONTENT_DIR: join(dir, "content"), DATA_DIR: join(dir, "data") } });
+  let log = "";
+  child.stderr.on("data", (d) => (log += d));
+  const base = await new Promise((ok, fail) => {
+    child.stdout.on("data", (d) => { log += d; const m = log.match(/Blog:\s+http:\/\/localhost:(\d+)/); if (m) ok(`http://127.0.0.1:${m[1]}`); });
+    child.on("exit", () => fail(new Error(log)));
+  });
+  const origin = "https://notes.alfazen.org"; // the default web address
+  const blog = {
+    dir, base, put, log: () => log, cookie: "",
+    read: (name) => readFileSync(join(dir, "content", name), "utf8"),
+    code: () => readFileSync(join(dir, "data", "setup-code.txt"), "utf8").trim(),
+    get: (path, headers = {}) => fetch(base + path, { redirect: "manual", headers: { cookie: blog.cookie, ...headers } }),
+    post: (path, body, headers = {}) => fetch(base + path, { method: "POST", redirect: "manual", body, headers: { cookie: blog.cookie, origin, ...headers } }),
+    form: (path, values, headers) => blog.post(path, new URLSearchParams(values), headers),
+    save: async (kind, values) => { const r = await blog.post(`/admin/api/save/${kind}`, JSON.stringify(values)); return { status: r.status, ...(await r.json()) }; },
+    take: (res) => { blog.cookie = res.headers.get("set-cookie")?.split(";")[0] || ""; return res; },
+    setup: async () => blog.take(await blog.form("/admin/setup", { code: blog.code(), username: "tester", password, again: password })),
+    stop: async () => { const gone = new Promise((r) => child.once("exit", r)); child.kill(); await gone; rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); },
+  };
+  return blog;
+}

@@ -1,0 +1,14 @@
+{% extends "base.njk" %}
+{% set bodyClass = "door" %}
+{% block content %}
+<h1>Create your admin sign-in</h1>
+<p>The setup code proves that this is your blog. It is in the file <code>setup-code.txt</code> in the blog's <code>data</code> folder, and in the log shown when the blog starts.</p>
+<form method="post" action="/admin/setup" class="stack">
+  <label>Setup code <input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required autofocus></label>
+  <label>User name <input name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" required></label>
+  <label>Password <input type="password" name="password" autocomplete="new-password" minlength="12" required aria-describedby="hint"></label>
+  <p class="hint" id="hint">At least 12 characters.</p>
+  <label>Password again <input type="password" name="again" autocomplete="new-password" minlength="12" required></label>
+  <button class="main">Create sign-in</button>
+</form>
+{% endblock %}

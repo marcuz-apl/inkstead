@@ -1,0 +1,22 @@
+{
+  "name": "anotes",
+  "version": "0.1.0",
+  "description": "A small blog: Markdown files, SQLite and an admin panel",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch-path=src --watch-path=theme --watch-path=admin src/server.js",
+    "reset-password": "node src/reset-password.js",
+    "test": "node --test --test-concurrency=4 \"test/*.test.js\""
+  },
+  "dependencies": {
+    "markdown-it": "15.2.2",
+    "nunjucks": "3.2.5",
+    "prismjs": "1.30.0",
+    "yaml": "2.9.1"
+  }
+}

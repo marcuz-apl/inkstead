@@ -1,0 +1,9 @@
+{% extends "base.njk" %}
+{% block content %}
+<article>
+  <header class="post-header"><h1>{{ entry.title }}</h1></header>
+  <div class="prose">
+    {{ entry.html | safe }}
+  </div>
+</article>
+{% endblock %}

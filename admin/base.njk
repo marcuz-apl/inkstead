@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · {{ site.title }}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/admin/assets/admin.css?v={{ version }}">
+  <script src="/admin/assets/admin.js?v={{ version }}" defer></script>
+</head>
+<body class="{{ bodyClass }}">
+{%- if user %}
+  <header class="bar">
+    <a class="brand" href="/admin">{{ site.title }}</a>
+    <nav aria-label="Admin">
+      {%- for item in [["posts", "Posts"], ["pages", "Pages"], ["media", "Media"], ["tags", "Tags"], ["trash", "Trash"], ["settings", "Settings"], ["account", "Account"]] %}
+      <a href="/admin/{{ item[0] }}"{% if section == item[0] %} aria-current="page"{% endif %}>{{ item[1] }}</a>
+      {%- endfor %}
+    </nav>
+    <div class="bar-end">
+      <a href="/" target="_blank">View blog</a>
+      <form method="post" action="/admin/logout"><button class="plain">Sign out</button></form>
+    </div>
+  </header>
+{%- endif %}
+  <main id="main">
+    {%- if done %}<p class="notice good" role="status">{{ done }}</p>{% endif %}
+    {%- if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

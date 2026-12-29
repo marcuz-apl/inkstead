@@ -1,0 +1,14 @@
+{% extends "base.njk" %}
+{% block content %}
+<h1>Trash</h1>
+<ul class="rows">
+  {%- for t in items %}
+  <li>
+    <div class="grow"><span class="row-title">{{ t.title }}</span><p class="hint">{{ t.path }} · {{ t.deleted_at | dateTime }}</p></div>
+    <form method="post" action="/admin/trash/restore/{{ t.id }}"><button>Restore</button></form>
+    <form method="post" action="/admin/trash/delete/{{ t.id }}" data-confirm="Delete {{ t.title }} for good? This can't be undone."><button class="danger">Delete for good</button></form>
+  </li>
+  {%- else %}<li class="empty">The trash is empty.</li>
+  {%- endfor %}
+</ul>
+{% endblock %}
