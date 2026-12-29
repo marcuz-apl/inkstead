@@ -14,6 +14,10 @@
   --text: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --code: "Cascadia Code", ui-monospace, Consolas, Menlo, monospace;
   --width: 46rem;
+  --wide: 76rem;
+  --gutter: clamp(1.25rem, 3vw, 2.25rem);
+  /* Space beside the header, lists and footer, so their edges line up */
+  --side: max(var(--gutter), (100% - var(--wide)) / 2);
 }
 
 * { box-sizing: border-box; }
@@ -25,9 +29,10 @@ h1, h2, h3, h4 { line-height: 1.25; text-wrap: balance; }
 .skip { position: absolute; left: -999rem; }
 .skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: .5rem; }
 
-main, .site-footer { max-width: calc(var(--width) + 2.5rem); margin-inline: auto; padding-inline: 1.25rem; }
+main { max-width: calc(var(--width) + 2.5rem); margin-inline: auto; padding-inline: 1.25rem; }
+main.wide { max-width: none; padding-inline: var(--side); }
 
-.site-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .25rem 1.5rem; min-height: 5rem; padding: .75rem clamp(1.25rem, 3vw, 2.25rem); border-bottom: 1px solid var(--line); }
+.site-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .25rem 1.5rem; min-height: 5rem; padding: .75rem var(--side); border-bottom: 1px solid var(--line); }
 .site-title { display: flex; align-items: center; gap: .6rem; color: var(--ink); font-weight: 700; font-size: 1.5rem; line-height: 1.2; letter-spacing: -.01em; text-decoration: none; }
 .site-header nav a, .sign-in { color: var(--ink); font-weight: 500; text-decoration: none; }
 .site-header nav a:hover, .site-header nav a[aria-current], .sign-in:hover, .search-link:hover { color: var(--accent); }
@@ -51,7 +56,7 @@ nav a:hover, nav a[aria-current] { color: var(--accent); }
 .site-title .mark { fill: var(--icon); }
 .site-title .logo { width: auto; height: auto; max-height: 2.75rem; max-width: 14rem; }
 .announcement { margin: 0; padding: .6rem 1rem; text-align: center; background: var(--panel); }
-.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; margin-top: 4rem; padding-block: 1.5rem 3rem; box-shadow: 0 1px var(--line) inset; color: var(--quiet); font-size: .9rem; }
+.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; margin-top: 4rem; padding: 1.5rem var(--side) 3rem; box-shadow: 0 1px var(--line) inset; color: var(--quiet); font-size: .9rem; }
 
 .site-footer p { margin: 0; }
 
@@ -72,12 +77,12 @@ nav a:hover, nav a[aria-current] { color: var(--accent); }
 .featured { margin-bottom: 2.5rem; }
 .cards { list-style: none; margin: 0; padding: 0; }
 .card { padding: 1.25rem 0; border-top: 1px solid var(--line); }
-.card.with-image { display: grid; grid-template-columns: 11rem 1fr; gap: 1.25rem; align-items: start; }
-.card img { width: 100%; height: 7rem; object-fit: cover; border-radius: 4px; background: var(--panel); }
+.card.with-image { display: grid; grid-template-columns: clamp(11rem, 22vw, 17rem) 1fr; gap: clamp(1.25rem, 2.5vw, 2rem); align-items: start; }
+.card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: var(--panel); }
 .card h3 { margin: 0 0 .25rem; font-size: 1.15rem; }
 .card h3 a { color: var(--ink); text-decoration: none; }
 .card h3 a:hover { color: var(--accent); text-decoration: underline; }
-.card p { margin: 0 0 .35rem; }
+.card p { max-width: var(--width); margin: 0 0 .35rem; }
 
 /* A post */
 .post-header { margin: 3rem 0 1.5rem; }
@@ -143,7 +148,6 @@ mark { color: inherit; background: color-mix(in srgb, var(--accent) 22%, transpa
   .site-title { order: -1; font-size: 1.3rem; }
   .site-header nav { order: 1; grid-column: 1 / -1; }
   .card.with-image { grid-template-columns: 1fr; }
-  .card img { height: 10rem; }
   .year { display: block; }
   .year li { grid-template-columns: 1fr auto; }
   .year li > a { grid-column: 1 / -1; grid-row: 1; }
