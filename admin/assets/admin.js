@@ -130,4 +130,9 @@ for (const box of document.querySelectorAll("[data-menu]")) {
   box.hidden = true;
   box.after(rows, add);
 }
-if ($("accent-pick")) { $("accent-pick").oninput = () => ($("accent").value = $("accent-pick").value); $("accent").oninput = () => { if (/^#[0-9a-f]{6}$/i.test($("accent").value)) $("accent-pick").value = $("accent").value; }; }
+for (const box of document.querySelectorAll("[data-colour]")) {
+  const [typed, picker] = box.querySelectorAll("input"), mark = box.querySelector("svg"), standard = typed.placeholder;
+  const show = (colour) => { if (mark) mark.style.fill = colour; };
+  picker.oninput = () => { typed.value = picker.value; show(picker.value); };
+  typed.oninput = () => { const colour = typed.value || standard; if (/^#[0-9a-f]{6}$/i.test(colour)) { picker.value = colour; show(colour); } };
+}

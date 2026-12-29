@@ -99,6 +99,22 @@ test("settings are checked, saved and used", async () => {
   assert.equal((await blog.form("/admin/settings/general", { url: "https://notes.alfazen.org" }, away)).status, 303);
   assert.match(await (await blog.get("/custom.css")).text(), /--accent: light-dark\(#0b6bcb.*\nbody\{\}$/);
 });
+test("the icon colour can be changed", async () => {
+  const text = async (path) => (await blog.get(path)).text();
+  const png = async () => Buffer.from(await (await blog.get("/icon-180.png")).arrayBuffer());
+  assert.match(await text("/icon.svg"), /#1d5bb0/);
+  const before = await png();
+  assert.equal((await blog.form("/admin/settings/design", { iconColor: "blue" })).status, 400);
+  assert.equal((await blog.form("/admin/settings/design", { iconColor: "#0a7a4b" })).status, 303);
+  assert.match(await text("/icon.svg"), /fill:#0a7a4b/);
+  assert.match(await text("/custom.css"), /--icon: light-dark\(#0a7a4b, #/);
+  assert.match(await text("/"), /custom\.css/);
+  const after = await png(), at = after.indexOf("PLTE") + 4;
+  assert.equal(after.subarray(at, at + 3).toString("hex"), "0a7a4b");
+  assert.equal(after.length, before.length);
+  await blog.form("/admin/settings/design", { iconColor: "" });
+  assert.deepEqual(await png(), before);
+});
 test("backup is a zip and holds no sign-in data", async () => {
   const res = await blog.get("/admin/backup");
   const bytes = Buffer.from(await res.arrayBuffer());

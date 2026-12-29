@@ -22,10 +22,10 @@
   <script type="application/ld+json">{{ facts | json }}</script>
   {%- endif %}
   <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="/feed.xml">
-  <link rel="icon" href="{{ site.icon or '/theme/icon.svg?v=' + version }}">
-  <link rel="apple-touch-icon" href="{{ site.icon or '/theme/icon-180.png?v=' + version }}">
+  <link rel="icon" href="{{ site.icon or '/icon.svg?v=' + version }}">
+  <link rel="apple-touch-icon" href="{{ site.icon or '/icon-180.png?v=' + version }}">
   <link rel="stylesheet" href="/theme/style.css?v={{ version }}">
-  {%- if site.customCss or site.accent %}
+  {%- if site.customCss or site.accent or site.iconColor %}
   <link rel="stylesheet" href="/custom.css?v={{ version }}">
   {%- endif %}
   {{ site.codeHead | safe }}

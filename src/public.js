@@ -5,6 +5,7 @@ import { config } from "./config.js";
 import { contentVersion, entries, liveEntry, livePosts, mediaPath, redirectFor, search, slugify, tagsOf } from "./content.js";
 import { looserHeaders, publicHeaders, redirect, send, sendFile } from "./http.js";
 import { escapeHtml, minutes, sections } from "./markdown.js";
+import { iconPng, iconSvg, lighter } from "./icon.js";
 import { getSettings, settingsVersion, tagInfo } from "./settings.js";
 import { theme } from "./templates.js";
 import { countView } from "./views.js";
@@ -50,6 +51,8 @@ const list = (ctx, path, title, posts, extra = {}) => send(ctx, 200, html, keep(
 // The chosen colour, made lighter on a dark background so it stays readable.
 const accentCss = () => { const { accent } = getSettings(); return accent ? `:root { --accent: light-dark(${accent}, color-mix(in oklab, ${accent} 55%, white)); }\n` : ""; };
 
+const iconCss = () => { const { iconColor } = getSettings(); return iconColor ? `:root { --icon: light-dark(${iconColor}, ${lighter(iconColor)}); }\n` : ""; };
+
 export const publicRoutes = [
   ["GET", /^\/$/, (ctx) => {
     countView(ctx.req, "");
@@ -88,7 +91,9 @@ export const publicRoutes = [
   }), fresh())],
   ["GET", /^\/robots\.txt$/, (ctx) => send(ctx, 200, "text/plain; charset=utf-8", `User-agent: *\nDisallow: /admin\n\nSitemap: ${getSettings().url}/sitemap.xml\n`, fresh())],
   ["GET", /^\/health$/, (ctx) => send(ctx, 200, "text/plain", "ok", { "cache-control": "no-store" })],
-  ["GET", /^\/custom\.css$/, (ctx) => send(ctx, 200, "text/css; charset=utf-8", `${accentCss()}${getSettings().customCss}`, fresh())],
+  ["GET", /^\/custom\.css$/, (ctx) => send(ctx, 200, "text/css; charset=utf-8", `${accentCss()}${iconCss()}${getSettings().customCss}`, fresh())],
+  ["GET", /^\/icon\.svg$/, (ctx) => send(ctx, 200, "image/svg+xml", iconSvg(getSettings().iconColor), fresh())],
+  ["GET", /^\/icon-180\.png$/, (ctx) => send(ctx, 200, "image/png", iconPng(getSettings().iconColor), fresh())],
   ["GET", /^\/theme\/([a-z0-9_-]+\.(?:css|js|svg|png|ico|woff2|webp|jpg))$/i, (ctx, name) => sendFile(ctx, join(config.themeDir, name), { trusted: true }) || notFound(ctx)],
   ["GET", /^\/content\/.+$/, (ctx) => {
     const path = mediaPath(ctx.url.pathname);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} · {{ site.title }}</title>
-  <link rel="icon" href="{{ site.icon or '/theme/icon.svg?v=' + version }}">
+  <link rel="icon" href="{{ site.icon or '/icon.svg?v=' + version + site.iconColor | replace('#', '-') }}">
   <link rel="stylesheet" href="/admin/assets/admin.css?v={{ version }}">
   <script src="/admin/assets/admin.js?v={{ version }}" defer></script>
 </head>

@@ -272,7 +272,7 @@ function accountPage(ctx, error) {
 
 const settingsGroups = {
   general: { title: "General", keys: ["title", "description", "url", "language", "timeZone", "authorName", "authorSlug", "authorBio", "authorImage"] },
-  design: { title: "Design", keys: ["headerName", "home", "accent", "logo", "icon", "announcement", "footer", "customCss"] },
+  design: { title: "Design", keys: ["headerName", "iconColor", "home", "accent", "logo", "icon", "announcement", "footer", "customCss"] },
   navigation: { title: "Navigation", keys: ["menu", "footerMenu"] },
   sharing: { title: "Search and sharing", keys: ["seoTitle", "seoDescription", "shareImage"] },
   code: { title: "Code", keys: ["codeHead", "codeFoot"] },

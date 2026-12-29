@@ -30,7 +30,9 @@
   </fieldset>
   <label>Name in the header <input name="headerName" value="{{ form.headerName }}" placeholder="Empty: {{ form.title }}"></label>
   <p class="hint">Shown beside the icon at the top of every page. Tabs, search engines and the feed use the blog's name from General.</p>
-  <label>Accent colour <span class="colour"><input name="accent" id="accent" value="{{ form.accent }}" placeholder="#1f4e8c" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1f4e8c"><input type="color" id="accent-pick" value="{{ form.accent or '#1f4e8c' }}" aria-label="Pick the accent colour"></span></label>
+  <label>Icon colour <span class="colour" data-colour><input name="iconColor" value="{{ form.iconColor }}" placeholder="#1d5bb0" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1d5bb0"><input type="color" value="{{ form.iconColor or '#1d5bb0' }}" aria-label="Pick the icon colour"><svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true" style="fill: {{ form.iconColor or '#1d5bb0' }}"><path d="M34.300 3.900 58.100 25a6 6 0 0 1 1.900 5.700L55 55.300A6 6 0 0 1 49.100 60H14.900A6 6 0 0 1 9 55.300L4 30.700A6 6 0 0 1 5.900 25L29.700 3.900V31.100a7.600 7.600 0 1 0 4.600 0Z"/></svg></span></label>
+  <p class="hint">Used in the header, on the browser tab and on phone home screens. Dark screens get a lighter version. Leave empty for the standard blue.{% if form.icon or form.logo %} It has no effect while you use your own {{ "logo" if form.logo else "icon" }} below.{% endif %}</p>
+  <label>Accent colour <span class="colour" data-colour><input name="accent" value="{{ form.accent }}" placeholder="#1f4e8c" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1f4e8c"><input type="color" value="{{ form.accent or '#1f4e8c' }}" aria-label="Pick the accent colour"></span></label>
   <p class="hint">Used for links and buttons. Leave empty for the standard colour.</p>
   {{ parts.imageField("logo", form.logo, "Logo", "Replaces the icon and name at the top of each page.") }}
   {{ parts.imageField("icon", form.icon, "Icon", "Shown in the header and on the browser tab. Square, 64 pixels or more. Leave empty for the Inkstead icon.") }}

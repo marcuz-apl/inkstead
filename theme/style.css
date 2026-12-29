@@ -7,6 +7,7 @@
   --quiet: light-dark(#5b6671, #98a3ae);
   --line: light-dark(#d9dee3, #323941);
   --accent: light-dark(#1f4e8c, #8fbcf0);
+  --icon: light-dark(#1d5bb0, #82b4f3);
   --warn: light-dark(#8a5a00, #e8b04a);
   --string: light-dark(#1a6b3c, #86cf9f);
   --keyword: light-dark(#1f55a5, #8ab8f5);
@@ -47,7 +48,7 @@ nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
 nav a { color: var(--quiet); text-decoration: none; }
 nav a:hover, nav a[aria-current] { color: var(--accent); }
 .site-title img { display: block; width: 2rem; height: 2rem; object-fit: contain; }
-.site-title .mark { fill: light-dark(#1d5bb0, #82b4f3); }
+.site-title .mark { fill: var(--icon); }
 .site-title .logo { width: auto; height: auto; max-height: 2.75rem; max-width: 14rem; }
 .announcement { margin: 0; padding: .6rem 1rem; text-align: center; background: var(--panel); }
 .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; margin-top: 4rem; padding-block: 1.5rem 3rem; box-shadow: 0 1px var(--line) inset; color: var(--quiet); font-size: .9rem; }
