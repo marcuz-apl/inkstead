@@ -38,15 +38,16 @@
   {{ parts.imageField("icon", form.icon, "Icon", "Shown in the header and on the browser tab. Square, 64 pixels or more. Leave empty for the Inkstead icon.") }}
   <label>Announcement <input name="announcement" value="{{ form.announcement }}" placeholder="New: [read this](/my-post/)"></label>
   <p class="hint">A line at the top of every page. Links work as in a post. Leave empty to hide it.</p>
-  <label>Footer <input name="footer" value="{{ form.footer }}" placeholder="Empty: the tagline"></label>
+  <label>Footer text <input name="footer" value="{{ form.footer }}" placeholder="© {year} {{ form.title }}" aria-describedby="footer-hint"></label>
+  <p class="hint" id="footer-hint">In the middle of the footer. <code>{year}</code> becomes the current year, and links work as in a post. Leave empty to show the tagline. The links beside it are under <a href="/admin/settings/navigation">Navigation</a>.</p>
   <label>Extra CSS <textarea name="customCss" rows="8" class="mono" spellcheck="false">{{ form.customCss }}</textarea></label>
   <p class="hint">Added after the theme's own style. For bigger changes, edit the files in the <code>theme</code> folder.</p>
   {%- elif group == "navigation" %}
-  {%- for m in [["menu", "Main menu"], ["footerMenu", "Footer menu"]] %}
+  {%- for m in [["menu", "Main menu"], ["footerMenu", "Footer menu"], ["socialLinks", "Social links"]] %}
   <h2 id="{{ m[0] }}-title">{{ m[1] }}</h2>
   <label data-menu aria-labelledby="{{ m[0] }}-title">One item per line: Label | address <textarea name="{{ m[0] }}" rows="5" class="mono">{{ form[m[0]] }}</textarea></label>
   {%- endfor %}
-  <p class="hint">Use the footer menu for smaller links, such as your GitHub page.</p>
+  <p class="hint">The footer menu is at the left of the footer. Social links are icons at the right. Email, LinkedIn and X have their own icon, and any other address gets a globe. For email, write the address as <code>mailto:you@example.org</code>.</p>
   {%- elif group == "sharing" %}
   <p class="hint first">How the home page looks in search results and when someone shares it. Each post and page has its own version of this in the editor.</p>
   <label>Title <input name="seoTitle" value="{{ form.seoTitle }}" placeholder="{{ form.title }}" maxlength="120"></label>

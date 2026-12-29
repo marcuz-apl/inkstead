@@ -54,10 +54,9 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
-    <p>{{ site.footer or site.description }}</p>
-    {%- if site.footerMenu.length %}
-    <nav aria-label="Footer">{% for item in site.footerMenu %}<a href="{{ item.url }}">{{ item.label }}</a>{% endfor %}</nav>
-    {%- endif %}
+    <nav aria-label="Footer">{% for item in site.footerMenu %}<a href="{{ item.url }}"{% if item.url == path %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
+    <p>{{ (site.footer or site.description) | replace("{year}", now | year) | inline }}</p>
+    <div class="social">{% for item in site.socialLinks %}<a href="{{ item.url }}" rel="me" aria-label="{{ item.label }}" title="{{ item.label }}">{% include "social.njk" %}</a>{% endfor %}</div>
   </footer>
   <dialog id="search-box" class="search-box" aria-label="Search">
     <input type="search" placeholder="Search posts and tags" aria-label="Search posts and tags" maxlength="100" autocomplete="off">

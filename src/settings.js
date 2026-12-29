@@ -23,8 +23,9 @@ export const defaults = {
   shareImage: "",
   headerName: "Inkstead", // empty: the blog's name
   menu: "Home | /\nAbout | /about/",
-  footer: "",
+  footer: "", // empty: the tagline; {year} becomes the current year
   footerMenu: "RSS | /follow/",
+  socialLinks: "",
   customCss: "",
   codeHead: "",
   codeFoot: "",
@@ -68,7 +69,7 @@ export function saveSettings(input) {
   }
   if ("language" in s && !/^[a-z]{2,3}(-[a-z0-9]+)*$/i.test(s.language)) throw new UserError("The language must be a code such as en or zh-CN.");
   if (s.authorSlug && !/^[\p{L}\p{N}_-]+$/u.test(s.authorSlug)) throw new UserError("The author address can only hold letters, numbers and hyphens.");
-  for (const key of ["menu", "footerMenu"]) if (key in s) for (const line of s[key].split("\n").filter((l) => l.trim())) {
+  for (const key of ["menu", "footerMenu", "socialLinks"]) if (key in s) for (const line of s[key].split("\n").filter((l) => l.trim())) {
     const [item] = menuItems(line);
     if (!item || !/^(\/|#|https?:|mailto:)/i.test(item.url)) throw new UserError(`Menu line "${line}" should look like: About | /about/`);
   }

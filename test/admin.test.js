@@ -126,6 +126,19 @@ test("the icon colour can be changed", async () => {
   await blog.form("/admin/settings/design", { iconColor: "" });
   assert.deepEqual(await png(), before);
 });
+test("the footer text, menu and social links can be changed", async () => {
+  const save = (group, form) => blog.form(`/admin/settings/${group}`, form);
+  assert.equal((await save("navigation", { socialLinks: "Bad | javascript:alert(1)" })).status, 400);
+  assert.equal((await save("navigation", { footerMenu: "Terms | /terms/", socialLinks: "Email | mailto:me@example.org\nX | https://x.com/me" })).status, 303);
+  assert.equal((await save("design", { footer: "© {year} Me & co, [more](/more/)" })).status, 303);
+  const footer = (await (await blog.get("/")).text()).match(/<footer[\s\S]*<\/footer>/)[0];
+  assert.match(footer, /href="\/terms\/">Terms/);
+  assert.ok(footer.includes(`© ${new Date().getUTCFullYear()} Me &amp; co, <a href="/more/">more</a>`), footer);
+  assert.match(footer, /href="mailto:me@example\.org"[^>]*aria-label="Email"/);
+  assert.match(footer, /href="https:\/\/x\.com\/me"/);
+  await save("navigation", { footerMenu: "RSS | /follow/", socialLinks: "" });
+  await save("design", { footer: "" });
+});
 test("backup is a zip and holds no sign-in data", async () => {
   const res = await blog.get("/admin/backup");
   const bytes = Buffer.from(await res.arrayBuffer());

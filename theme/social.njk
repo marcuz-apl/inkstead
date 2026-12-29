@@ -1,0 +1,8 @@
+{#- The icon for a social link, chosen by its address. A globe stands for any other site. -#}
+{%- set u = item.url | lower -%}
+<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
+{%- if "mailto:" in u %} class="line"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.500 7 8.500 6 8.500-6"/>
+{%- elif "://linkedin.com/" in u or ".linkedin.com/" in u %}><path d="M4 2.500h16A1.500 1.500 0 0 1 21.500 4v16a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 20V4A1.500 1.500 0 0 1 4 2.500ZM5.500 9.500v9h2.800v-9ZM6.900 5.300a1.600 1.600 0 1 0 0 3.200 1.600 1.600 0 0 0 0-3.200ZM10.200 9.500v9H13v-4.700c0-1.300.6-2 1.700-2s1.500.8 1.500 2v4.700H19v-5.200c0-2.700-1.300-4-3.300-4-1.300 0-2.200.6-2.700 1.400V9.500Z" fill-rule="evenodd"/>
+{%- elif "://x.com/" in u or "://twitter.com/" in u or "://www.x.com/" in u %}><path d="M3 3h5.600l4.500 6.100L18.400 3H21l-6.700 7.700L21.500 21h-5.600l-4.900-6.700L5.100 21H2.500l7.300-8.400Zm3.700 1.800 10.100 14.400h1.500L8.200 4.800Z" fill-rule="evenodd"/>
+{%- else %} class="line"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.500 5 12.500 0 18M12 3c-5 5.500-5 12.500 0 18"/>
+{%- endif %}</svg>
