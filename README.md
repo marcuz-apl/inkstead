@@ -1,4 +1,4 @@
-# anotes
+# Inkstead
 
 A small blog. Posts are Markdown files, SQLite holds the rest, and `/admin` is the panel to write and manage it all.
 
@@ -55,7 +55,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 | What | Where |
 | --- | --- |
 | Posts, pages, images, files, trash | `content/` |
-| Sign-in, settings, tag descriptions, page views, earlier versions, search index | `data/anotes.db` (SQLite) |
+| Sign-in, settings, tag descriptions, page views, earlier versions, search index | `data/inkstead.db` (SQLite) |
 | Look of the blog: HTML and CSS | `theme/` (shows at the next page load) |
 | Look of the admin panel | `admin/` |
 | Markdown, code colours, boxes | `src/markdown.js` |

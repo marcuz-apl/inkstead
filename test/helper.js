@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 export const password = "test only password 1";
 export async function start(files = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "anotes-"));
+  const dir = mkdtempSync(join(tmpdir(), "inkstead-"));
   const put = (name, text) => { const p = join(dir, "content", name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
   for (const [name, text] of Object.entries(files)) put(name, text);
   const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: "0", HOST: "127.0.0.1", CONTENT_DIR: join(dir, "content"), DATA_DIR: join(dir, "data") } });

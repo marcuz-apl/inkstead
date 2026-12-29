@@ -27,7 +27,7 @@ const messages = {
 // ---- Session cookie -------------------------------------------------------
 // Sent only under /admin, unreadable by scripts, and marked Secure when the browser itself is on
 // https. The browser's Origin says so; the proxy's idea of it isn't used.
-const names = { true: "__Secure-anotes", false: "anotes" };
+const names = { true: "__Secure-inkstead", false: "inkstead" };
 const onHttps = (req) => /^https:/i.test(req.headers.origin || "");
 const cookie = (req, value, maxAge) =>
   `${names[onHttps(req)]}=${value}; Path=/admin; HttpOnly; SameSite=Lax${onHttps(req) ? "; Secure" : ""}${maxAge === null ? "" : `; Max-Age=${maxAge}`}`;
@@ -258,7 +258,7 @@ export const adminRoutes = [
   })],
   ["POST", /^\/admin\/account\/sign-out-others$/, page((ctx) => { auth.endOtherSessions(ctx.session.userId, ctx.session.id); go(ctx, "/admin/account?done=devices"); })],
   ["GET", /^\/admin\/backup$/, page(async (ctx) => {
-    ctx.res.writeHead(200, { ...adminHeaders, "content-type": "application/zip", "content-disposition": `attachment; filename="anotes-${new Date().toISOString().slice(0, 10)}.zip"` });
+    ctx.res.writeHead(200, { ...adminHeaders, "content-type": "application/zip", "content-disposition": `attachment; filename="inkstead-${new Date().toISOString().slice(0, 10)}.zip"` });
     await zip(backupFiles(), ctx.res);
   })],
 

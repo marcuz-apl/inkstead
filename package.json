@@ -1,5 +1,5 @@
 {
-  "name": "anotes",
+  "name": "inkstead",
   "version": "0.1.1",
   "description": "A small blog: Markdown files, SQLite and an admin panel",
   "private": true,

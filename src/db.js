@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { config } from "./config.js";
 
-export const db = new DatabaseSync(join(config.dataDir, "anotes.db"), { timeout: 5000 });
+export const db = new DatabaseSync(join(config.dataDir, "inkstead.db"), { timeout: 5000 });
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;

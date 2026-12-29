@@ -51,7 +51,7 @@ test("a file changed or removed by hand shows up; a typo keeps the last good cop
 });
 test("only images and files are served from the content folder", async () => {
   for (const path of ["/content/posts/hidden.md", "/content/images/../posts/hidden.md", "/content/images/%2e%2e/posts/hidden.md", "/content/images/..%2fposts%2fhidden.md", "/content/images/..%5cposts%5chidden.md",
-    "/content/files/run.cmd::$DATA", "/content/.trash/x", "/theme/..%2fpackage.json", "/theme/base.njk", "/data/anotes.db", "/admin/assets/..%2fedit.njk"]) {
+    "/content/files/run.cmd::$DATA", "/content/.trash/x", "/theme/..%2fpackage.json", "/theme/base.njk", "/data/inkstead.db", "/admin/assets/..%2fedit.njk"]) {
     const res = await blog.get(path);
     assert.ok(res.status >= 400 || /^\/admin\/(setup|login)/.test(res.headers.get("location")), path);
   }

@@ -33,12 +33,12 @@ test("every admin address needs a session", async () => {
 });
 test("cookie flags: Secure on https even when the proxy says http, and sign-in works on plain http too", async () => {
   const res = await blog.setup();
-  assert.match(res.headers.get("set-cookie"), /^__Secure-anotes=.*Path=\/admin; HttpOnly; SameSite=Lax; Secure/);
+  assert.match(res.headers.get("set-cookie"), /^__Secure-inkstead=.*Path=\/admin; HttpOnly; SameSite=Lax; Secure/);
   const viaProxy = await login(password, { "x-forwarded-proto": "http", "sec-fetch-site": "same-origin" });
   assert.equal(viaProxy.headers.get("location"), "/admin");
   assert.match(viaProxy.headers.get("set-cookie"), /; Secure/);
   const plain = await login(password, { origin: blog.base });
-  assert.match(plain.headers.get("set-cookie"), /^anotes=/);
+  assert.match(plain.headers.get("set-cookie"), /^inkstead=/);
   assert.doesNotMatch(plain.headers.get("set-cookie"), /Secure/);
 });
 test("requests from other sites are refused", async () => {

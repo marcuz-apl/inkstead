@@ -106,7 +106,7 @@ test("backup is a zip and holds no sign-in data", async () => {
   const names = bytes.toString("latin1");
   assert.match(names, /content\/posts\/old\.md/);
   assert.match(names, /settings\.json/);
-  assert.doesNotMatch(names, /anotes\.db|setup-code/);
+  assert.doesNotMatch(names, /inkstead\.db|setup-code/);
 });
 test("extra details of a post are kept in its file and used on the page", async () => {
   const extra = { featured: true, seoTitle: "Better title", seoDescription: "Found by search", canonical: "https://example.com/first", imageCaption: "A cat", image: "/content/images/cat.png" };

@@ -43,7 +43,7 @@ function showChips() {
 let clean = "", leaving = false, offered = false; // offered: text from the last visit is waiting for an answer
 const snapshot = () => JSON.stringify(read());
 const dirty = () => snapshot() !== clean;
-const backupKey = () => `anotes:${state.kind}:${state.slug}`;
+const backupKey = () => `inkstead:${state.kind}:${state.slug}`;
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* full or blocked */ } }, remove: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } };
 
 let timer, autoTimer, paused = false; // paused: a problem needs an answer before saving by itself again
@@ -206,7 +206,7 @@ text.addEventListener("scroll", follow);
 function setView(view) {
   $("panes").dataset.view = view;
   for (const b of document.querySelectorAll("[data-view]")) if (b.tagName === "BUTTON") b.setAttribute("aria-pressed", b.dataset.view === view);
-  store.set("anotes:view", view);
+  store.set("inkstead:view", view);
   preview();
 }
 for (const b of document.querySelectorAll("button[data-view]")) b.onclick = () => setView(b.dataset.view);
@@ -232,7 +232,7 @@ function showResult() {
 function setSide(open) {
   $("editor").classList.toggle("no-side", !open);
   $("settings").setAttribute("aria-expanded", open);
-  store.set("anotes:side", open ? "yes" : "no");
+  store.set("inkstead:side", open ? "yes" : "no");
 }
 $("settings").onclick = () => setSide($("editor").classList.contains("no-side"));
 
@@ -370,8 +370,8 @@ $("title").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preve
 fill(state);
 clean = snapshot();
 showState();
-setView(store.get("anotes:view") === "split" ? "split" : "write");
-setSide(innerWidth > 1000 && store.get("anotes:side") !== "no");
+setView(store.get("inkstead:view") === "split" ? "split" : "write");
+setSide(innerWidth > 1000 && store.get("inkstead:side") !== "no");
 changed();
 const backup = JSON.parse(store.get(backupKey()) || "null");
 if (backup && JSON.stringify(backup.value) !== clean) {
