@@ -99,6 +99,17 @@ test("settings are checked, saved and used", async () => {
   assert.equal((await blog.form("/admin/settings/general", { url: "https://inkstead.alfazen.org" }, away)).status, 303);
   assert.match(await (await blog.get("/custom.css")).text(), /--accent: light-dark\(#0b6bcb.*\nbody\{\}$/);
 });
+test("the author is the name chosen at setup, until another one is set", async () => {
+  const text = async (path) => (await blog.get(path)).text();
+  assert.match(await text("/old/"), /by <a href="\/author\/tester\/">Tester<\/a>/);
+  assert.match(await text("/old/"), /"name":"Tester"/);
+  assert.match(await text("/feed.xml"), /<dc:creator>Tester</);
+  assert.equal((await blog.get("/author/tester/")).status, 200);
+  await blog.form("/admin/settings/general", { authorName: "Someone Else", authorSlug: "" });
+  assert.match(await text("/old/"), /by <a href="\/author\/someone-else\/">Someone Else<\/a>/);
+  await blog.form("/admin/settings/general", { authorName: "", authorSlug: "" });
+  assert.match(await text("/old/"), />Tester<\/a>/);
+});
 test("the icon colour can be changed", async () => {
   const text = async (path) => (await blog.get(path)).text();
   const png = async () => Buffer.from(await (await blog.get("/icon-180.png")).arrayBuffer());

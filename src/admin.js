@@ -8,7 +8,7 @@ import { UserError } from "./errors.js";
 import { adminHeaders, clientOf, cookies, fromOwnPage, readBody, readForm, readJson, redirect, send, sendFile } from "./http.js";
 import { render } from "./markdown.js";
 import { postPage } from "./public.js";
-import { getSettings, saveSettings, saveTagInfo, tagInfo } from "./settings.js";
+import { getSettings, refreshSettings, saveSettings, saveTagInfo, tagInfo } from "./settings.js";
 import { adminPage } from "./templates.js";
 import { viewReport, viewsBySlug } from "./views.js";
 import { zip } from "./zip.js";
@@ -152,6 +152,7 @@ export const adminRoutes = [
   ["POST", /^\/admin\/setup\/?$/, open("setup.njk", "Create your admin sign-in", async (ctx, form) => {
     if (form.password !== form.again) throw new UserError("The two passwords are not the same.");
     const id = await auth.createAdmin({ ...form, client: clientOf(ctx.req) });
+    refreshSettings();
     go(ctx, "/admin", newSession(ctx, id, true));
   })],
   ["GET", /^\/admin\/login\/?$/, (ctx) => {

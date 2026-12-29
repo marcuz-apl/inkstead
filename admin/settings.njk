@@ -17,8 +17,8 @@
   </div>
   <h2>Author</h2>
   <div class="pair">
-    <label>Name shown on posts <input name="authorName" value="{{ form.authorName }}"></label>
-    <label>Address: /author/… <input name="authorSlug" value="{{ form.authorSlug }}" required></label>
+    <label>Name shown on posts <input name="authorName" value="{{ form.authorName }}" placeholder="The name chosen at setup"></label>
+    <label>Address: /author/… <input name="authorSlug" value="{{ form.authorSlug }}" placeholder="Made from the name"></label>
   </div>
   <label>About the author <textarea name="authorBio" rows="3" placeholder="Shown under every post. Leave empty to show nothing.">{{ form.authorBio }}</textarea></label>
   {{ parts.imageField("authorImage", form.authorImage, "Author picture") }}

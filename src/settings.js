@@ -1,4 +1,5 @@
-import { all, run, transaction } from "./db.js";
+import { slugify } from "./content.js";
+import { all, get, run, transaction } from "./db.js";
 import { UserError } from "./errors.js";
 
 export const defaults = {
@@ -7,8 +8,8 @@ export const defaults = {
   url: "https://inkstead.alfazen.org",
   language: "en",
   timeZone: "UTC",
-  authorName: "alfazen canusine",
-  authorSlug: "zen",
+  authorName: "", // empty: the name chosen at setup
+  authorSlug: "",
   authorBio: "",
   authorImage: "",
   icon: "",
@@ -33,10 +34,16 @@ export const defaults = {
 let cached;
 export const settingsVersion = { n: 0 };
 
+// After the first sign-in is made, whose name is also the author's.
+export function refreshSettings() { cached = undefined; settingsVersion.n++; }
+
 export function getSettings() {
   if (!cached) {
     cached = { ...defaults };
     for (const { key, value } of all("SELECT key, value FROM settings")) if (key in defaults) cached[key] = value;
+    const user = get("SELECT username FROM users ORDER BY id LIMIT 1")?.username || "";
+    cached.authorName ||= user.charAt(0).toUpperCase() + user.slice(1) || cached.title;
+    cached.authorSlug ||= slugify(cached.authorName) || "author";
   }
   return cached;
 }
@@ -60,7 +67,7 @@ export function saveSettings(input) {
     try { new Intl.DateTimeFormat("en", { timeZone: s.timeZone }); } catch { throw new UserError(`"${s.timeZone}" is not a known time zone. Try one like Europe/London.`); }
   }
   if ("language" in s && !/^[a-z]{2,3}(-[a-z0-9]+)*$/i.test(s.language)) throw new UserError("The language must be a code such as en or zh-CN.");
-  if ("authorSlug" in s && !/^[\p{L}\p{N}_-]+$/u.test(s.authorSlug)) throw new UserError("The author address can only hold letters, numbers and hyphens.");
+  if (s.authorSlug && !/^[\p{L}\p{N}_-]+$/u.test(s.authorSlug)) throw new UserError("The author address can only hold letters, numbers and hyphens.");
   for (const key of ["menu", "footerMenu"]) if (key in s) for (const line of s[key].split("\n").filter((l) => l.trim())) {
     const [item] = menuItems(line);
     if (!item || !/^(\/|#|https?:|mailto:)/i.test(item.url)) throw new UserError(`Menu line "${line}" should look like: About | /about/`);
