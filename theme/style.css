@@ -13,26 +13,28 @@
   --keyword: light-dark(#1f55a5, #8ab8f5);
   --text: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --code: "Cascadia Code", ui-monospace, Consolas, Menlo, monospace;
-  --width: 46rem;
-  --wide: 76rem;
+  --width: 76rem;
   --gutter: clamp(1.25rem, 3vw, 2.25rem);
-  /* Space beside the header, lists and footer, so their edges line up */
-  --side: max(var(--gutter), (100% - var(--wide)) / 2);
+  /* Space beside the header, page and footer, so their edges line up */
+  --side: max(var(--gutter), (100% - var(--width)) / 2);
+  /* Height of the bars that stay in view, so links never jump to a place behind them */
+  --top: 4.25rem;
+  --bottom: 3.5rem;
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: 1rem; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.65 var(--text); }
+html { scroll-padding: calc(var(--top) + 1rem) 0 calc(var(--bottom) + 1rem); }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.65 var(--text); }
 a { color: var(--accent); text-underline-offset: .18em; }
 a:focus-visible, summary:focus-visible, pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 h1, h2, h3, h4 { line-height: 1.25; text-wrap: balance; }
 .skip { position: absolute; left: -999rem; }
 .skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: .5rem; }
 
-main { max-width: calc(var(--width) + 2.5rem); margin-inline: auto; padding-inline: 1.25rem; }
-main.wide { max-width: none; padding-inline: var(--side); }
+main { flex: 1; width: 100%; padding: 0 var(--side) 3rem; }
 
-.site-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .25rem 1.5rem; min-height: 5rem; padding: .75rem var(--side); border-bottom: 1px solid var(--line); }
+.site-header, .site-footer { position: sticky; z-index: 5; background: var(--paper); }
+.site-header { top: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .25rem 1.5rem; min-height: var(--top); padding: .5rem var(--side); border-bottom: 1px solid var(--line); }
 .site-title { display: flex; align-items: center; gap: .6rem; color: var(--ink); font-weight: 700; font-size: 1.5rem; line-height: 1.2; letter-spacing: -.01em; text-decoration: none; }
 .site-header nav a, .sign-in { color: var(--ink); font-weight: 500; text-decoration: none; }
 .site-header nav a:hover, .site-header nav a[aria-current], .sign-in:hover, .search-link:hover { color: var(--accent); }
@@ -56,7 +58,7 @@ nav a:hover, nav a[aria-current] { color: var(--accent); }
 .site-title .mark { fill: var(--icon); }
 .site-title .logo { width: auto; height: auto; max-height: 2.75rem; max-width: 14rem; }
 .announcement { margin: 0; padding: .6rem 1rem; text-align: center; background: var(--panel); }
-.site-footer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .75rem 2rem; margin-top: 4rem; padding: 1.5rem var(--side) 3rem; box-shadow: 0 1px var(--line) inset; color: var(--quiet); font-size: .9rem; }
+.site-footer { bottom: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0 2rem; min-height: var(--bottom); padding: .35rem var(--side); box-shadow: 0 1px var(--line) inset; color: var(--quiet); font-size: .9rem; }
 
 .site-footer p { margin: 0; text-align: center; text-wrap: balance; }
 .site-footer p a { color: inherit; }
@@ -88,7 +90,7 @@ nav a:hover, nav a[aria-current] { color: var(--accent); }
 .card h3 { margin: 0 0 .25rem; font-size: 1.15rem; }
 .card h3 a { color: var(--ink); text-decoration: none; }
 .card h3 a:hover { color: var(--accent); text-decoration: underline; }
-.card p { max-width: var(--width); margin: 0 0 .35rem; }
+.card p { max-width: 46rem; margin: 0 0 .35rem; }
 
 /* A post */
 .post-header { margin: 3rem 0 1.5rem; }
@@ -129,7 +131,7 @@ table { display: block; overflow-x: auto; border-collapse: collapse; }
 th, td { padding: .5rem .75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 
 .steps li { margin: .75rem 0; }
-.copy { display: flex; gap: .5rem; margin-top: .4rem; }
+.copy { max-width: 46rem; display: flex; gap: .5rem; margin-top: .4rem; }
 .copy input { flex: 1; min-width: 0; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--quiet); border-radius: 4px; }
 .copy button { padding: .5rem 1rem; font: inherit; font-weight: 600; color: var(--paper); background: var(--accent); border: 0; border-radius: 4px; cursor: pointer; }
 
@@ -144,11 +146,16 @@ th, td { padding: .5rem .75rem; border-bottom: 1px solid var(--line); text-align
 .results p { margin: .25rem 0 0; color: var(--quiet); overflow-wrap: anywhere; }
 mark { color: inherit; background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 2px; }
 
+/* Links and icons in one row, with the text below them */
 @media (max-width: 60rem) {
-  .site-footer { grid-template-columns: 1fr; justify-items: center; }
-  .site-footer nav { justify-content: center; }
-  .social { justify-content: center; margin-right: 0; }
+  :root { --bottom: 4rem; }
+  .site-footer { grid-template-columns: 1fr auto; }
+  .site-footer p { grid-area: 2 / 1 / auto / -1; font-size: .75rem; line-height: 1.4; }
+  .social a { height: 2.1rem; }
 }
+/* A very short window, or one zoomed in a lot, needs the room for reading */
+@media (max-height: 20rem) { .site-header, .site-footer { position: static; } }
+@media print { .site-header, .site-footer { position: static; } }
 
 /* Code colours */
 .token.comment { color: var(--quiet); }
@@ -156,7 +163,9 @@ mark { color: inherit; background: color-mix(in srgb, var(--accent) 22%, transpa
 .token.keyword, .token.function, .token.builtin { color: var(--keyword); }
 
 @media (max-width: 36rem) {
-  .site-header { grid-template-columns: 1fr auto; min-height: 0; }
+  :root { --top: 5rem; }
+  .site-header { grid-template-columns: 1fr auto; gap: 0; padding-block: .35rem; }
+  .search-link { height: 2.1rem; }
   .site-title { order: -1; font-size: 1.3rem; }
   .site-header nav { order: 1; grid-column: 1 / -1; }
   .card.with-image { grid-template-columns: 1fr; }
