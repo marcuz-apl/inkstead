@@ -1,15 +1,26 @@
 // Starts the real server on a free port with its own empty folders.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// A free port. fetch refuses a few low ones that are known for other uses.
+const freePort = async () => {
+  for (;;) {
+    const server = createServer();
+    const port = await new Promise((ok) => server.listen(0, "127.0.0.1", () => ok(server.address().port)));
+    await new Promise((ok) => server.close(ok));
+    if (port > 10080) return port;
+  }
+};
 
 export const password = "test only password 1";
 export async function start(files = {}) {
   const dir = mkdtempSync(join(tmpdir(), "inkstead-"));
   const put = (name, text) => { const p = join(dir, "content", name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
   for (const [name, text] of Object.entries(files)) put(name, text);
-  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: "0", HOST: "127.0.0.1", CONTENT_DIR: join(dir, "content"), DATA_DIR: join(dir, "data") } });
+  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: String(await freePort()), HOST: "127.0.0.1", CONTENT_DIR: join(dir, "content"), DATA_DIR: join(dir, "data") } });
   let log = "";
   child.stderr.on("data", (d) => (log += d));
   const base = await new Promise((ok, fail) => {
