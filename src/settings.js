@@ -2,9 +2,9 @@ import { all, run, transaction } from "./db.js";
 import { UserError } from "./errors.js";
 
 export const defaults = {
-  title: "alfazen notes",
+  title: "Inkstead",
   description: "Thoughts, stories, ideas, hypotheses on STEM.",
-  url: "https://notes.alfazen.org",
+  url: "https://inkstead.alfazen.org",
   language: "en",
   timeZone: "UTC",
   authorName: "alfazen canusine",

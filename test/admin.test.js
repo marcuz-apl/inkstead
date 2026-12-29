@@ -96,7 +96,7 @@ test("settings are checked, saved and used", async () => {
   assert.match(home, /See <a href="\/x\/">this/);
   assert.match(home, /Renamed &amp; co/);
   assert.match(home, /https:\/\/example\.org\//);
-  assert.equal((await blog.form("/admin/settings/general", { url: "https://notes.alfazen.org" }, away)).status, 303);
+  assert.equal((await blog.form("/admin/settings/general", { url: "https://inkstead.alfazen.org" }, away)).status, 303);
   assert.match(await (await blog.get("/custom.css")).text(), /--accent: light-dark\(#0b6bcb.*\nbody\{\}$/);
 });
 test("the icon colour can be changed", async () => {

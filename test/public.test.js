@@ -47,9 +47,9 @@ test("the search window finds live posts only", async () => {
 });
 test("the RSS link opens a page people can read, and the feed holds full addresses", async () => {
   assert.match(await (await blog.get("/")).text(), /href="\/follow\/">RSS/);
-  assert.match(await (await blog.get("/follow/")).text(), /value="https:\/\/notes\.alfazen\.org\/feed\.xml"/);
+  assert.match(await (await blog.get("/follow/")).text(), /value="https:\/\/inkstead\.alfazen\.org\/feed\.xml"/);
   const feed = await (await blog.get("/feed.xml")).text();
-  assert.match(feed, /<link>https:\/\/notes\.alfazen\.org\/first\/<\/link>/);
+  assert.match(feed, /<link>https:\/\/inkstead\.alfazen\.org\/first\/<\/link>/);
   assert.doesNotMatch(feed, /secretword/);
 });
 test("search finds text and survives odd input", async () => {
@@ -82,7 +82,7 @@ test("only images and files are served from the content folder", async () => {
 });
 test("redirects are relative and never leave the blog, whatever the proxy says", async () => {
   for (const proto of ["http", "https"]) {
-    const headers = { "x-forwarded-proto": proto, "x-forwarded-host": "notes.alfazen.org" };
+    const headers = { "x-forwarded-proto": proto, "x-forwarded-host": "inkstead.alfazen.org" };
     assert.equal((await blog.get("/", headers)).status, 200);
     assert.equal((await blog.get("/first/", headers)).status, 200);
     assert.equal((await blog.get("/first", headers)).headers.get("location"), "/first/");

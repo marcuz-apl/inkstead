@@ -27,7 +27,7 @@ export async function start(files = {}) {
     child.stdout.on("data", (d) => { log += d; const m = log.match(/Blog:\s+http:\/\/localhost:(\d+)/); if (m) ok(`http://127.0.0.1:${m[1]}`); });
     child.on("exit", () => fail(new Error(log)));
   });
-  const origin = "https://notes.alfazen.org"; // the default web address
+  const origin = "https://inkstead.alfazen.org"; // the default web address
   const blog = {
     dir, base, put, log: () => log, cookie: "",
     read: (name) => readFileSync(join(dir, "content", name), "utf8"),
