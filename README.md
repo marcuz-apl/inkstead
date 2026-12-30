@@ -115,4 +115,8 @@ Versions are `m.n.p`, starting at 0.1.0. Each new feature or fix raises the last
 
 `npm test` starts the real blog with its own empty folders and checks it.
 
-The admin panel uses the Inter typeface, under the SIL Open Font License: see `admin/assets/inter-license.txt`.
+## License
+
+License: MIT. See [LICENSE](LICENSE).
+
+The Inter typeface in the admin panel has its own license, the SIL Open Font License: see [inter-license.txt](admin/assets/inter-license.txt).
