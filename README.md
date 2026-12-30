@@ -15,9 +15,26 @@ npm start
 
 Blog: http://localhost:4080. Admin: http://localhost:4080/admin
 
-The first time, `/admin` asks for a setup code. It is in `data/setup-code.txt` and in the window where the blog runs. There is no default password. Forgot yours? Run `npm run reset-password`; posts and settings stay.
+The first time, `/admin` asks for a setup code. It is in `data/setup-code.txt` and in the window where the blog runs. There is no default password. Forgot yours? See [Forgotten password or lost phone](#forgotten-password-or-lost-phone).
 
-Two-step sign-in with an authenticator app is under Settings, Account: set it up with a QR code, turn it off, revoke a lost phone, or require it for everyone. If you lose your phone, sign in with a recovery code. If those are gone too, run `npm run reset-mfa` on the computer that runs the blog; the password stays.
+Two-step sign-in with an authenticator app is under Settings, Account: set it up with a QR code, turn it off, revoke a lost phone, or require it for everyone. If you lose your phone, sign in with a recovery code. If those are gone too, see the next part.
+
+## Forgotten password or lost phone
+
+Both commands run where the blog runs, so visitors can't use them. Posts, media and settings stay as they are.
+
+| | Directly on the computer, in the Inkstead folder | In a Docker container |
+| --- | --- | --- |
+| Forgotten password | `npm run reset-password` | `docker exec -it inkstead npm run reset-password` |
+| Lost phone, no recovery codes left | `npm run reset-mfa` | `docker exec -it inkstead npm run reset-mfa` |
+
+- **Windows PowerShell** may refuse `npm` because scripts are blocked. Type `npm.cmd` instead, as in `npm.cmd run reset-password`.
+- **Docker:** Inkstead has no Docker setup of its own yet, so this is for a container you made yourself. Replace `inkstead` with the name of your container, which `docker ps` shows, and keep the container running. On a Synology NAS, put `sudo` in front if Docker asks for permission.
+- **Keep `data/` outside the container**, as a volume or a mounted folder. Otherwise your posts and sign-in are lost when the container is replaced.
+
+`reset-password` asks you to type `yes`, removes the old sign-in, signs out every device and shows a **setup code**. That is a one-time code, not your new password: it proves that you are the one who runs the blog. Open `/admin`, enter the code, and choose a new user name and password. The code is also in `data/setup-code.txt`, and the file is deleted once the sign-in is made. Two-step sign-in has to be set up again.
+
+`reset-mfa` also asks for `yes`. It turns off two-step sign-in and signs out every device; the user name and password stay.
 
 ## Write by hand
 
