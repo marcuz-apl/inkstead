@@ -113,6 +113,16 @@ test("when only the download is blocked, the page and the test say so, and nothi
   await look();
   assert.ok(posts().includes("held-up.md"));
 });
+test("every picture goes into the post, also when the text names none, and when names are missing or the same", async () => {
+  const again = (name) => `--next-part\r\nContent-Type: image/png\r\nContent-Disposition: attachment${name && `; filename="${name}"`}\r\nContent-Transfer-Encoding: base64\r\n\r\n${png.toString("base64")}\r\n`;
+  const raw = email({ results: "", files: { "a.md": "# No picture named", "Shot.png": png } }).replace(/--next-part--/, () => `${again("shot.png")}${again("")}--next-part--`);
+  box.deliver(raw);
+  await look();
+  assert.match(await newest(), /Main image: Shot\.png; added at the end: shot\.png, picture\.png\./);
+  const media = (await (await blog.get("/admin/api/media")).json()).map((m) => m.name);
+  for (const n of ["shot.png", "shot-2.png", "picture.png"]) assert.ok(media.indexOf(n) >= 0 && media.indexOf(n) < 3, n); // the newest first
+  assert.match(blog.read("posts/no-picture-named.md"), /image: \/content\/images\/\d+\/\d+\/shot\.png\n[\s\S]*\n\n!\[\]\(\/content\/images\/\d+\/\d+\/shot-2\.png\)\n\n!\[\]\(\/content\/images\/\d+\/\d+\/picture\.png\)\n$/);
+});
 test("publishing at once is the only choice in the panel", async () => {
   assert.equal((await blog.form("/admin/settings/email", { publish: "yes" })).status, 303);
   assert.match((await send({ files: { "a.md": "# Out now" } })).row, /Published/);

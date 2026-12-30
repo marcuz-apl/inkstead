@@ -77,7 +77,7 @@ export async function checkSender(head, { sender: allowed, secret, checker, verd
 const starts = (bytes, text, at = 0) => bytes.subarray(at, at + text.length).toString("latin1") === text;
 // By its first bytes, not by its name. SVG isn't taken, since it can hold scripts.
 const pictureKind = (b) => (starts(b, "\x89PNG\r\n\x1a\n") ? ".png" : starts(b, "\xff\xd8\xff") ? ".jpg" : starts(b, "GIF87a") || starts(b, "GIF89a") ? ".gif" : starts(b, "RIFF") && starts(b, "WEBP", 8) ? ".webp" : starts(b, "ftypavif", 4) ? ".avif" : "");
-const maxText = 1024 * 1024, maxPictures = 30;
+const maxText = 1024 * 1024, maxPictures = 100;
 
 export async function readAttachments(source) {
   const mail = await PostalMime.parse(source, { attachmentEncoding: "arraybuffer" }), pictures = new Map(), ignored = [], texts = [];
@@ -85,7 +85,13 @@ export async function readAttachments(source) {
     const name = clean(a.filename).split(/[\\/]/).pop().slice(0, 150), bytes = Buffer.from(a.content);
     if (/\.(md|markdown)$/i.test(name)) { texts.push({ name, bytes }); continue; }
     const kind = pictureKind(bytes);
-    if (kind && name && pictures.size < maxPictures && !pictures.has(name.toLowerCase())) pictures.set(name.toLowerCase(), { name: name.replace(/\.[^.]*$/, "") + kind, bytes });
+    if (kind && pictures.size < maxPictures) {
+      // Pictures pasted into an email often have the same name, or none. All are kept, and the text means the first.
+      const whole = name || `picture${kind}`;
+      let key = whole.toLowerCase();
+      for (let n = 2; pictures.has(key); n++) key = `${whole.toLowerCase()}/${n}`;
+      pictures.set(key, { name: whole.replace(/\.[^.]*$/, "") + kind, bytes });
+    }
     else if (name) ignored.push(name);
   }
   if (!texts.length) return { reason: "There is no .md file attached." };

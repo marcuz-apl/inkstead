@@ -102,7 +102,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 
 ## Posts by email
 
-You send an email to the blog, with one `.md` file and the pictures it uses, and it becomes a draft. The blog only receives emails. It never sends any, not even an answer.
+You send an email to the blog, with one `.md` file and its pictures, and it becomes a draft. The blog only receives emails. It never sends any, not even an answer.
 
 An email needs a mailbox that is always online, and the blog isn't one. So Resend or Gmail takes the email in, and the blog collects it there. The key or password only lets Inkstead open that mailbox and collect the emails.
 
@@ -140,7 +140,7 @@ Another mailbox works too if it has IMAP with a password. Fill in the two Gmail 
 
 ### Sending a post
 
-Put the secret word first or last in the subject. Attach one `.md` file, and the pictures it uses. The blog looks for new emails every five minutes, while it is running. The first time, it also takes emails of the last 24 hours. The email becomes a draft. "Publish at once" is a separate choice in the panel.
+Put the secret word first or last in the subject. Attach one `.md` file and its pictures. A picture that the text names by its file name is put in that place. Pictures that the text doesn't name go into the post too: the first becomes the main image if the post has none, and the others are added at the end. The blog looks for new emails every five minutes, while it is running. The first time, it also takes emails of the last 24 hours. The email becomes a draft. "Publish at once" is a separate choice in the panel.
 
 What keeps others out:
 

@@ -70,14 +70,16 @@ test("an email with a Markdown file becomes a draft, with its pictures", async (
   const text = "---\r\ntitle: From my phone\r\ndate: 2026-03-04\r\ntags: [Linux, NAS]\r\nsummary: Short.\r\ncover: img/top.png\r\nslug: phone\r\n---\r\n\r\n# From my phone\r\n\r\n![Rack](img/my%20rack.png \"T\") `![x](img/top.png)` ![no](gone.png)\r\n\r\n<script>alert(1)</script>\r\n\r\n<b onclick=\"x()\">bold</b> [a](javascript:alert(1))\r\n\r\n| a | b |\r\n| - | - |\r\n| 1 | 2 |\r\n";
   const r = await send({ files: { "note.md": text, "My Rack.PNG": png, "top.png": png, "extra.png": png, "evil.svg": "<svg onload='x()'/>", "run.exe": "MZ", "fake.png": "<script>" } });
   assert.deepEqual(r.made, ["phone.md"]);
-  assert.match(r.row, /My post .* me@example\.org .*Pictures not attached: gone\.png; pictures not used in the text: extra\.png; files left out: evil\.svg, run\.exe, fake\.png\. Draft/);
+  assert.match(r.row, /My post .* me@example\.org .*Pictures not attached: gone\.png; added at the end: extra\.png; files left out: evil\.svg, run\.exe, fake\.png\. Draft/);
   assert.ok(!r.row.includes(secret));
   const file = blog.read("posts/phone.md");
   assert.match(file, /title: From my phone\ndate: 2026-03-04T12:00:00Z\ntags: \[Linux, NAS\]\nimage: \/content\/images\/\d+\/\d+\/top\.png\ndescription: Short\.\nhtml: false\ndraft: true\n---\n\n!\[Rack\]\(\/content\/images\/\d+\/\d+\/my-rack\.png "T"\) `!\[x\]\(img\/top\.png\)` !\[no\]\(gone\.png\)\n/);
   assert.ok(!file.includes("# From my phone"));
   assert.equal((await blog.get("/phone/")).status, 404);
   const names = readdirSync(join(blog.dir, "data/content"), { recursive: true }).join();
-  for (const n of ["extra", "evil", "run", "fake"]) assert.ok(!names.includes(n), n);
+  assert.match(names, /images[\\/]\d+[\\/]\d+[\\/]extra\.png/);
+  assert.match(file, /\n\n!\[\]\(\/content\/images\/\d+\/\d+\/extra\.png\)\n$/);
+  for (const n of ["evil", "run", "fake"]) assert.ok(!names.includes(n), n);
 });
 test("HTML in such a post is text, everywhere, until the owner allows it", async () => {
   const seen = async () => (await (await blog.get("/admin/posts/view/phone")).text()).match(/<div class="prose[\s\S]*/)[0];

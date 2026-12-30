@@ -284,7 +284,8 @@ export const adminRoutes = [
     moveMedia(url, to);
     go(ctx, `/admin/media?${Object.hasOwn(groups, group) ? `group=${group}&` : ""}done=moved-file`);
   })],
-  ["GET", /^\/admin\/api\/media$/, api(() => groupedMedia().map(({ url, name, image, video, group }) => ({ url, name, image, video, group })))],
+  // For choosing a picture: the newest come first, the app icons last
+  ["GET", /^\/admin\/api\/media$/, api(() => groupedMedia().sort((a, b) => !!a.app - !!b.app).map(({ url, name, image, video, group }) => ({ url, name, image, video, group })))],
   ["POST", /^\/admin\/api\/app-icons$/, api(async (ctx) => { const { icon, sizes } = await readJson(ctx.req); saveMadeIcons(icon, sizes); return { ok: true }; })],
   ["POST", /^\/admin\/api\/upload$/, api(async (ctx) => content.addMedia(ctx.url.searchParams.get("name") || "file", await readBody(ctx.req, config.maxUploadBytes)))],
   ["POST", /^\/admin\/media\/trash$/, page(async (ctx) => go(ctx, `/admin/media?done=trashed&undo=${content.trashMedia((await readForm(ctx.req)).url || "")}`))],

@@ -117,10 +117,15 @@ function makePost({ subject }, { name, text, pictures, ignored }, publish) {
     return uploaded.get(key) || "";
   };
   try {
-    const { text: body, missing } = replacePictures(top.body, place);
+    let { text: body, missing } = replacePictures(top.body, place);
     let image = found.image || "";
     if (nameIn(image)) { const to = place(nameIn(image)); if (!to) missing.push(nameIn(image)); image = to; }
     else if (!/^(\/content\/|https:\/\/)/i.test(image)) image = "";
+    // Pictures that the text doesn't name go into the post too: one as the main image if there is none, the others at the end.
+    const extra = [...pictures.keys()].filter((k) => !uploaded.has(k)).map((k) => ({ url: place(k), name: pictures.get(k).name }));
+    const atEnd = image ? extra : extra.slice(1);
+    if (!image && extra.length) image = extra[0].url;
+    if (atEnd.length) body = `${body.trimEnd()}\n\n${atEnd.map((p) => `![](${p.url})`).join("\n\n")}\n`;
     const dayOnly = /^\d{4}-\d\d?-\d\d?$/.test(found.date || ""), at = found.date ? new Date(dayOnly ? `${found.date.replace(/-(\d)(?!\d)/g, "-0$1")}T12:00:00Z` : found.date) : null;
     const good = at && !Number.isNaN(at.getTime()) && at.getFullYear() < 9999;
     if (at && !good) notes.push("the date couldn't be read");
@@ -130,9 +135,9 @@ function makePost({ subject }, { name, text, pictures, ignored }, publish) {
     let post;
     try { post = content.save("post", { ...input, slug: free ? found.slug : "" }); }
     catch (e) { if (!(e instanceof UserError) || !free) throw e; post = content.save("post", input); }
-    const unused = [...pictures].filter(([k]) => !uploaded.has(k)).map(([, p]) => p.name);
     if (missing.length) notes.push(`pictures not attached: ${[...new Set(missing)].slice(0, 5).join(", ")}`);
-    if (unused.length) notes.push(`pictures not used in the text: ${unused.slice(0, 5).join(", ")}`);
+    if (extra.length > atEnd.length) notes.push(`main image: ${extra[0].name}`);
+    if (atEnd.length) notes.push(`added at the end: ${atEnd.slice(0, 5).map((p) => p.name).join(", ")}${atEnd.length > 5 ? ` and ${atEnd.length - 5} more` : ""}`);
     if (ignored.length) notes.push(`files left out: ${ignored.slice(0, 5).join(", ")}`);
     const said = notes.join("; ");
     return { slug: post.slug, state: post.draft ? "draft" : post.live ? "published" : "scheduled", reason: said && `${said[0].toUpperCase()}${said.slice(1)}.` };
