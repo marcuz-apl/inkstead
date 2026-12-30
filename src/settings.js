@@ -33,6 +33,7 @@ export const defaults = {
   codeFoot: "",
   countViews: "yes", // "no": page views are not counted
   requireMfa: "", // "yes": nobody gets in without two-step sign-in
+  mediaGroups: "{}", // files moved by hand on the Media page: address -> "system" or "own" (the group of its kind), as JSON
   tagInfo: "{}", // names, descriptions and images of tags, as JSON; a tag listed here stays when no post has it
 };
 
@@ -81,6 +82,11 @@ export function checkSettings(input) {
   if (s.accent && !/^#[0-9a-f]{6}$/i.test(s.accent)) throw new UserError("The accent colour must look like #1f4e8c.");
   if ("home" in s && !["list", "cards"].includes(s.home)) throw new UserError("Choose how the home page looks.");
   for (const key of ["icon", "logo", "authorImage", "shareImage", "heroImage"]) if (s[key] && !/^(\/(?!\/)|https:\/\/)/i.test(s[key])) throw new UserError("An image address must start with / or https://");
+  for (const key of ["tagInfo", "mediaGroups"]) if (key in s) {
+    let value;
+    try { value = JSON.parse(s[key]); } catch { /* reported below */ }
+    if (!value || typeof value !== "object" || Array.isArray(value) || Object.values(value).some((v) => v === null)) throw new UserError("The settings hold something that can't be read.");
+  }
   return s;
 }
 

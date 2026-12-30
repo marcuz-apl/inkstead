@@ -52,6 +52,8 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 - Ctrl+K finds any post, page, tag or setting. Inside the text it makes a link. Ctrl+S saves.
 - Tags can be added, renamed, merged and deleted on their own page. Posts left without a tag are listed there as Untagged.
 - In a list, tick several posts to publish, feature, tag, duplicate or trash them together.
+- Media sorts files into System (logos, icons and pictures of the blog itself), Posts, Video, Documents and Other. Moving a file to another group never changes its address.
+- The video button in the editor uploads a video, up to the upload limit, or takes the address of a YouTube or Vimeo video. Browsers play .mp4 (H.264) best.
 - Everything deleted goes to the trash first, tags included, and one click on Restore brings it back.
 - Settings, Design shows the blog beside the options while you change them. Nothing reaches the blog until you press Save.
 - History shows how each earlier version looked before you bring it back.

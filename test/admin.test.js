@@ -315,6 +315,39 @@ test("the design preview shows choices without saving them", async () => {
   assert.doesNotMatch(await (await blog.get("/")).text(), /Not saved yet/);
   assert.match((await (await see("post", {})).json()).html, /class="prose"/);
 });
+test("media is sorted into groups, and a file can be moved without changing its address", async () => {
+  const up = async (name, body = "0123456789") => (await blog.post(`/admin/api/upload?name=${encodeURIComponent(name)}`, body)).json();
+  const group = async (url) => (await (await blog.get("/admin/api/media")).json()).find((f) => f.url === url)?.group;
+  const [logo, photo, silicon, clip, tool, face, ...papers] = await Promise.all(["My logo 2.png", "Photo.jpg", "silicon.png", "Clip.MP4", "tool.cmd", "face.png", "a.docx", "b.XLSX", "c.pptx", "d.pdf", "e.md"].map((n) => up(n)));
+  assert.deepEqual(await Promise.all([logo, photo, silicon, clip, tool, face].map((f) => group(f.url))), ["system", "posts", "posts", "video", "other", "posts"]);
+  for (const f of papers) assert.equal(await group(f.url), "documents", f.url);
+  await blog.form("/admin/settings/profile", { authorImage: face.url });
+  assert.equal(await group(face.url), "system"); // the blog itself shows it
+  assert.match(await (await blog.get("/admin/media?group=system")).text(), /face\.png[\s\S]*?title="Your picture"/);
+  await blog.form("/admin/settings/profile", { authorImage: "" });
+  const move = (url, to) => blog.form("/admin/media/move", { url, to, group: "posts" });
+  assert.equal((await move(photo.url, "system")).headers.get("location"), "/admin/media?group=posts&done=moved-file");
+  assert.equal((await move(logo.url, "posts")).status, 303);
+  assert.deepEqual([await group(photo.url), await group(logo.url)], ["system", "posts"]);
+  assert.equal((await blog.get(photo.url)).status, 200);
+  assert.equal((await move(photo.url, "video")).status, 400);
+  assert.equal((await move("/content/files/none.txt", "system")).status, 404);
+});
+test("a video plays in a post, also from the middle", async () => {
+  const { url, video } = await (await blog.post("/admin/api/upload?name=film.mp4", "0123456789")).json();
+  assert.equal(video, true);
+  const part = async (range) => { const r = await blog.get(url, { range }); return [r.status, r.headers.get("content-range"), await r.text()]; };
+  assert.equal((await blog.get(url)).headers.get("content-type"), "video/mp4");
+  assert.equal((await blog.get(url)).headers.get("content-disposition"), null);
+  assert.deepEqual(await part("bytes=0-"), [206, "bytes 0-9/10", "0123456789"]);
+  assert.deepEqual(await part("bytes=2-4"), [206, "bytes 2-4/10", "234"]);
+  assert.deepEqual(await part("bytes=-3"), [206, "bytes 7-9/10", "789"]);
+  assert.deepEqual(await part("bytes=8-99"), [206, "bytes 8-9/10", "89"]);
+  assert.deepEqual(await part("bytes=20-"), [416, "bytes */10", ""]);
+  assert.equal((await part("bytes=0-1,4-5"))[0], 200);
+  await blog.save("post", { title: "With film", body: `Look:\n\n<video controls preload="metadata" src="${url}"></video>\n`, tags: [] });
+  assert.match(await (await blog.get("/with-film/")).text(), /<video controls preload="metadata" src="\/content\/files\//);
+});
 test("the scripts of the panel can share a page", () => { // two of them declaring the same name would stop the second
   const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");
   new Script(["admin.js", "picker.js", "editor.js"].map(read).join("\n"));

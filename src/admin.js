@@ -4,6 +4,7 @@ import { join } from "node:path";
 import * as auth from "./auth.js";
 import { appVersion, config } from "./config.js";
 import { render } from "./markdown.js";
+import { groupHints, groupedMedia, groups, moveMedia } from "./media.js";
 import { backupFiles, countNow, forget, receive, restoreBlog, restoreUpload, savedBackup, savedBackups } from "./restore.js";
 import * as content from "./content.js";
 import { UserError } from "./errors.js";
@@ -21,6 +22,7 @@ const json = (ctx, value, status = 200) => send(ctx, status, "application/json",
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
 
 const messages = {
+  "moved-file": "The file is in the other group now. Its address stays the same.",
   "restored-blog": "The blog is back as it was in the backup. The blog from before is kept under Backup and restore.",
   settings: "Settings saved.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
   "mfa-off": "Two-step sign-in is off.", revoked: "The phone was unlinked and other devices were signed out. Link your new phone here.", required: "Two-step sign-in is now required for everyone.", optional: "Two-step sign-in is now optional.",
@@ -240,8 +242,13 @@ export const adminRoutes = [
   ["GET", /^\/admin\/api\/version\/(\d+)$/, api((ctx, id) => content.version(Number(id)))],
 
   // Images and files
-  ["GET", /^\/admin\/media\/?$/, page((ctx) => show(ctx, "media.njk", { title: "Images and files", section: "media", items: content.media(), maxMb: config.maxUploadBytes / 1024 / 1024 }))],
-  ["GET", /^\/admin\/api\/media$/, api(() => content.media().map(({ url, name, image }) => ({ url, name, image })))],
+  ["GET", /^\/admin\/media\/?$/, page((ctx) => mediaPage(ctx))],
+  ["POST", /^\/admin\/media\/move$/, page(async (ctx) => {
+    const { url = "", to = "", group = "" } = await readForm(ctx.req);
+    moveMedia(url, to);
+    go(ctx, `/admin/media?${Object.hasOwn(groups, group) ? `group=${group}&` : ""}done=moved-file`);
+  })],
+  ["GET", /^\/admin\/api\/media$/, api(() => groupedMedia().map(({ url, name, image, video, group }) => ({ url, name, image, video, group })))],
   ["POST", /^\/admin\/api\/upload$/, api(async (ctx) => content.addMedia(ctx.url.searchParams.get("name") || "file", await readBody(ctx.req, config.maxUploadBytes)))],
   ["POST", /^\/admin\/media\/trash$/, page(async (ctx) => go(ctx, `/admin/media?done=trashed&undo=${content.trashMedia((await readForm(ctx.req)).url || "")}`))],
 
@@ -350,6 +357,11 @@ export const adminRoutes = [
   ["GET", /^\/admin\/.*$/, page(() => { throw new UserError("There is no such page in the admin panel.", 404); })],
 ];
 
+function mediaPage(ctx) {
+  const all = groupedMedia(), asked = ctx.url.searchParams.get("group"), group = Object.hasOwn(groups, asked) ? asked : "";
+  const parts = Object.entries(groups).map(([id, name]) => ({ id, name, hint: groupHints[id], items: all.filter((f) => f.group === id) }));
+  show(ctx, "media.njk", { title: "Media", section: "media", group, groups, total: all.length, parts, shown: parts.filter((p) => (group ? p.id === group : p.items.length)), maxMb: config.maxUploadBytes / 1024 / 1024 });
+}
 function accountPage(ctx, error) {
   const devices = auth.sessions(ctx.session.userId).map((s) => ({ name: deviceName(s.device), at: s.created_at, current: s.token_hash === ctx.session.id }));
   show(ctx, "account.njk", { title: "Account and backup", section: "account", devices, saved: savedBackups(), now: countNow(), mfa: ctx.session.mfa, mfaRequired: auth.mfaRequired(), codesLeft: auth.recoveryCodesLeft(ctx.session), error: error?.message }, error?.status || 200);

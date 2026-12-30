@@ -299,6 +299,27 @@ a.row-title:hover { color: var(--accent); text-decoration: underline; }
 .grid .pick:hover { border-color: var(--accent); }
 .pick :is(img, .file) { height: 6rem; }
 .pick .name { padding: .45rem .6rem; font-size: .8125rem; }
+.groups { flex-wrap: wrap; margin-bottom: 1.75rem; }
+.groups a { padding: .35rem .8rem; font-size: .8125rem; font-weight: 550; color: var(--quiet); text-decoration: none; border-radius: 99px; }
+.groups a:hover { color: var(--ink); }
+.groups a[aria-current] { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.groups span { margin-left: .2rem; font-weight: 400; color: var(--quiet); }
+.media-group + .media-group { margin-top: 2.75rem; }
+.media-group > .grid { margin-top: 1rem; }
+.media .empty { padding: 3rem 0; }
+.grid video { display: block; width: 100%; height: 9rem; object-fit: cover; background: #000; }
+.pick video { height: 6rem; }
+.grid img.whole { object-fit: contain; padding: .75rem; }
+.tile-face { position: relative; }
+.play { position: absolute; inset: auto auto .5rem .5rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; color: #fff; background: rgb(0 0 0 / .6); border-radius: 50%; }
+.play .i { width: 1.1rem; height: 1.1rem; }
+.tile-move { padding: 0 .3rem .4rem; }
+.tile-move button { min-height: 1.75rem; padding-inline: .6rem; font-size: .75rem; font-weight: 500; color: var(--quiet); }
+.tile-move button:hover { color: var(--accent); }
+#picker-list[aria-busy] { opacity: .5; }
+#picker-link { flex-wrap: nowrap; }
+#picker-link input { flex: 1; min-width: 0; }
+#picker-link button { flex: none; }
 .dropping { outline: 3px dashed var(--accent); outline-offset: -10px; }
 
 /* Overview */
@@ -578,7 +599,7 @@ dialog h2 { font-size: 1.1875rem; }
   .add-tag input { flex: 1; min-width: 0; width: auto !important; }
   .sheet:not(.rows, .flush) { padding: 1.15rem; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .75rem; }
-  .grid img, .grid .file { height: 6.5rem; }
+  .grid img, .grid .file, .grid video { height: 6.5rem; }
   .grid .sheet { padding: 0 !important; }
   .tile-foot { flex-wrap: wrap; }
   .tile-foot .grow { flex-basis: 100%; }

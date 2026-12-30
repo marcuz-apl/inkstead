@@ -29,7 +29,8 @@
 {% macro picker(version) %}
 <dialog id="picker" aria-labelledby="picker-title">
   <div class="head"><h2 id="picker-title">Choose an image</h2><button type="button" class="icon" data-close aria-label="Close" title="Close">{{ icon("close") }}</button></div>
-  <div class="filters"><input type="search" id="picker-search" placeholder="Search by name" aria-label="Search by name"><label class="button main">{{ icon("upload") }} Upload<input type="file" id="picker-file" class="unseen" multiple></label></div>
+  <div class="filters"><input type="search" id="picker-search" placeholder="Search by name" aria-label="Search by name"><select id="picker-group" aria-label="Group"><option value="">Every group</option><option value="system">System</option><option value="posts">Posts</option><option value="video">Video</option><option value="documents">Documents</option><option value="other">Other</option></select><label class="button main">{{ icon("upload") }} Upload<input type="file" id="picker-file" class="unseen" multiple></label></div>
+  <form id="picker-link" class="filters" hidden><input type="text" id="picker-url" placeholder="Or the address of a YouTube or Vimeo video" aria-label="Address of a YouTube or Vimeo video"><button>Insert</button></form>
   <p class="hint bad-text" id="picker-error" role="alert"></p>
   <ul class="grid" id="picker-list"></ul>
 </dialog>

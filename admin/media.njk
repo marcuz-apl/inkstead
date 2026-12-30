@@ -1,22 +1,37 @@
 {% extends "base.njk" %}
 {% import "parts.njk" as ui %}
 {% block content %}
-<div class="head"><div><h1>{{ title }}</h1><p class="hint" id="drop">Drop files anywhere on this page to upload them, up to {{ maxMb }} MB each. Images are shown in posts; any other file becomes a download.</p></div><label class="button main">{{ ui.icon("upload") }} Upload<input type="file" id="upload" class="unseen" multiple></label></div>
+<div class="head"><div><h1>{{ title }}</h1><p class="hint" id="drop">Drop files anywhere on this page to upload them, up to {{ maxMb }} MB each.</p></div><label class="button main">{{ ui.icon("upload") }} Upload<input type="file" id="upload" class="unseen" multiple></label></div>
 <p class="notice bad" id="upload-error" role="alert" hidden></p>
-<ul class="grid media">
-  {%- for f in items %}
-  <li class="sheet">
-    <a class="tile-face" href="{{ f.url }}" target="_blank" aria-label="Open {{ f.name }}">{% if f.image %}<img src="{{ f.url }}" alt="" loading="lazy">{% else %}<span class="file">{{ ui.icon("file") }}{{ f.name.split(".") | last | upper }}</span>{% endif %}</a>
-    <div class="tile-foot">
-      <div class="grow">
-        <p class="name" title="{{ f.name }}">{{ f.name }}</p>
-        <p class="hint" title="{{ f.usedBy | join(', ') }}">{{ f.size | fileSize }} · {% if f.usedBy.length %}used in {{ f.usedBy.length }}{% else %}not used{% endif %}</p>
-      </div>
-      <button type="button" class="icon" data-copy="{{ '![](' + f.url + ')' if f.image else '[' + f.name + '](' + f.url + ')' }}" aria-label="Copy the Markdown for {{ f.name }}" title="Copy Markdown">{{ ui.icon("copy") }}</button>
-      <form method="post" action="/admin/media/trash" data-confirm="{% if f.usedBy.length %}Still used in: {{ f.usedBy | join(', ') }}. {% endif %}Move {{ f.name }} to the trash?"><input type="hidden" name="url" value="{{ f.url }}"><button class="icon danger" aria-label="Move {{ f.name }} to the trash" title="Delete">{{ ui.icon("bin") }}</button></form>
-    </div>
-  </li>
-  {%- else %}<li class="empty">Nothing here yet.</li>
+<nav class="pills groups" aria-label="Groups">
+  <a href="/admin/media"{% if not group %} aria-current="page"{% endif %}>All <span>{{ total }}</span></a>
+  {%- for p in parts %}
+  <a href="/admin/media?group={{ p.id }}"{% if group == p.id %} aria-current="page"{% endif %}>{{ p.name }} <span>{{ p.items.length }}</span></a>
   {%- endfor %}
-</ul>
+</nav>
+{%- for p in shown %}
+<section class="media-group" aria-labelledby="group-{{ p.id }}">
+  <h2 id="group-{{ p.id }}">{{ p.name }}</h2>
+  <p class="hint">{{ p.hint }}</p>
+  <ul class="grid media">
+    {%- for f in p.items %}
+    <li class="sheet">
+      <a class="tile-face" href="{{ f.url }}" target="_blank" aria-label="Open {{ f.name }}">{% if f.image %}<img src="{{ f.url }}" alt="" loading="lazy"{% if p.id == "system" %} class="whole"{% endif %}>{% elif f.video %}<video src="{{ f.url }}#t=0.5" preload="metadata" muted playsinline tabindex="-1"></video><span class="play">{{ ui.icon("video") }}</span>{% else %}<span class="file">{{ ui.icon("file") }}{{ f.name.split(".") | last | upper }}</span>{% endif %}</a>
+      <div class="tile-foot">
+        <div class="grow">
+          <p class="name" title="{{ f.name }}">{{ f.name }}</p>
+          <p class="hint" title="{{ f.usedBy | join(', ') }}">{{ f.size | fileSize }} · {% if f.usedBy.length %}used in {{ f.usedBy.length }}{% else %}not used{% endif %}</p>
+        </div>
+        <button type="button" class="icon" data-copy="{% if f.image %}![]({{ f.url }}){% elif f.video %}<video controls preload=&quot;metadata&quot; src=&quot;{{ f.url }}&quot;></video>{% else %}[{{ f.name }}]({{ f.url }}){% endif %}" aria-label="Copy the text that puts {{ f.name }} in a post" title="Copy for a post">{{ ui.icon("copy") }}</button>
+        <form method="post" action="/admin/media/trash" data-confirm="{% if f.usedBy.length %}Still used in: {{ f.usedBy | join(', ') }}. {% endif %}Move {{ f.name }} to the trash?"><input type="hidden" name="url" value="{{ f.url }}"><button class="icon danger" aria-label="Move {{ f.name }} to the trash" title="Delete">{{ ui.icon("bin") }}</button></form>
+      </div>
+      <form method="post" action="/admin/media/move" class="tile-move"><input type="hidden" name="url" value="{{ f.url }}"><input type="hidden" name="to" value="{{ f.other }}"><input type="hidden" name="group" value="{{ group }}"><button class="quiet-button" aria-label="Move {{ f.name }} to {{ groups[f.other] }}">Move to {{ groups[f.other] }}</button></form>
+    </li>
+    {%- else %}<li class="empty">Nothing in this group yet.</li>
+    {%- endfor %}
+  </ul>
+</section>
+{%- else %}
+<div class="nothing planned"><span class="nothing-icon">{{ ui.icon("image") }}</span><strong>Nothing here yet</strong></div>
+{%- endfor %}
 {% endblock %}

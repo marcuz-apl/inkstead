@@ -4,7 +4,7 @@ import { createReadStream, statSync } from "node:fs";
 import { extname } from "node:path";
 import { pipeline } from "node:stream";
 import { gzipSync } from "node:zlib";
-import { imageTypes } from "./content.js";
+import { imageTypes, videoTypes } from "./content.js";
 import { UserError } from "./errors.js";
 
 const csp = (parts) => ({ "content-security-policy": Object.entries({
@@ -46,13 +46,22 @@ export function sendFile(ctx, path, { trusted = false, cache = "public, max-age=
   try { stat = statSync(path); } catch { return false; }
   if (!stat.isFile()) return false;
   const ext = extname(path).toLowerCase();
-  const type = imageTypes[ext] || (trusted && textTypes[ext]);
+  const type = imageTypes[ext] || videoTypes[ext] || (trusted && textTypes[ext]);
   const h = { ...always, "content-type": type || "application/octet-stream", "content-length": stat.size, "cache-control": cache, etag: `"${stat.size.toString(36)}-${Math.trunc(stat.mtimeMs).toString(36)}"` };
   if (!type) h["content-disposition"] = "attachment";
-  if (!trusted) h["content-security-policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"; // an SVG can hold scripts
+  if (!trusted) h["content-security-policy"] = `default-src 'none'; style-src 'unsafe-inline'; ${ext in videoTypes ? "media-src 'self'" : "sandbox"}`; // an SVG can hold scripts
   if (req.headers["if-none-match"] === h.etag) { delete h["content-length"]; res.writeHead(304, h).end(); return true; }
-  res.writeHead(200, h);
-  if (req.method === "HEAD") res.end(); else pipeline(createReadStream(path), res, () => {});
+  // Browsers ask for parts of a video, to start at once and to jump. Some play nothing without this.
+  h["accept-ranges"] = "bytes";
+  const asked = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/), whole = req.headers["if-range"] && req.headers["if-range"] !== h.etag;
+  let start = 0, end = stat.size - 1, status = 200;
+  if (asked && (asked[1] || asked[2]) && !whole) {
+    if (asked[1]) { start = Number(asked[1]); if (asked[2]) end = Math.min(end, Number(asked[2])); } else start = Math.max(0, stat.size - Number(asked[2]));
+    if (start > end) { delete h["content-length"]; res.writeHead(416, { ...h, "content-range": `bytes */${stat.size}` }).end(); return true; }
+    status = 206; h["content-range"] = `bytes ${start}-${end}/${stat.size}`; h["content-length"] = end - start + 1;
+  }
+  res.writeHead(status, h);
+  if (req.method === "HEAD" || !stat.size) res.end(); else pipeline(createReadStream(path, { start, end }), res, () => {});
   return true;
 }
 

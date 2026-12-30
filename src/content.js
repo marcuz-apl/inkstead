@@ -324,6 +324,8 @@ export function changeTag(oldName, newName) {
 // ---- Images and other files -----------------------------------------------
 
 export const imageTypes = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+export const videoTypes = { ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".ogv": "video/ogg" };
+export const isVideo = (name) => extname(name).toLowerCase() in videoTypes;
 export const isImage = (name) => extname(name).toLowerCase() in imageTypes;
 
 // Turns /content/images/… or /content/files/… into a path, or null for anything outside those two folders.
@@ -346,7 +348,7 @@ export function media() {
         const stat = statSync(path);
         const url = "/content/" + relative(config.contentDir, path).split(sep).map(encodeURIComponent).join("/");
         const uses = every.filter((e) => [url, decodeURIComponent(url)].some((u) => e.image === u || e.body.includes(u)));
-        return { url, name: f.name, size: stat.size, at: stat.mtimeMs, image: isImage(f.name), usedBy: uses.map((e) => e.title) };
+        return { url, name: f.name, size: stat.size, at: stat.mtimeMs, image: isImage(f.name), video: isVideo(f.name), usedBy: uses.map((e) => e.title) };
       })).sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));
 }
 
@@ -361,7 +363,7 @@ export function addMedia(name, bytes) {
   for (let n = 1; ; n++) {
     const path = join(folder, `${stem}${n > 1 ? `-${n}` : ""}${ext}`);
     try { writeFileSync(path, bytes, { flag: "wx" }); } catch (e) { if (e.code === "EEXIST") continue; throw e; }
-    return { url: "/content/" + relative(config.contentDir, path).split(sep).map(encodeURIComponent).join("/"), name: basename(path), image: isImage(path) };
+    return { url: "/content/" + relative(config.contentDir, path).split(sep).map(encodeURIComponent).join("/"), name: basename(path), image: isImage(path), video: isVideo(path) };
   }
 }
 

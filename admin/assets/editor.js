@@ -271,17 +271,17 @@ const tools = {
   italic: () => wrap("*", "italic text"),
   heading: () => lines((all) => all.map((l) => (/^## /.test(l) ? l.replace(/^## /, "### ") : /^### /.test(l) ? l.replace(/^### /, "") : `## ${l.replace(/^#+ /, "")}`))),
   link: () => { const a = text.selectionStart, label = chosen() || "link text"; put(a, text.selectionEnd, `[${label}](https://)`, a + label.length + 3, a + label.length + 11); },
-  image: () => pick(insertFile, "Insert an image or file", false),
+  image: () => pick(insertFile, "Insert an image, video or file"),
   list: () => prefix("- ", /^[-*] /),
   numbers: () => prefix((i) => `${i + 1}. `, /^\d+\. /),
   quote: () => prefix("> ", /^> ?/),
   code: () => (/\n/.test(chosen()) || !chosen() ? block(`\`\`\`shell\n${chosen()}\n\`\`\``, 9, chosen().length) : wrap("`", "")),
   note: () => block(`> [!NOTE]\n> ${chosen().replace(/\n/g, "\n> ") || "Something worth knowing."}`),
-  video: () => {
-    const found = (prompt("Address of the YouTube or Vimeo video:") || "").match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})|vimeo\.com\/(?:video\/)?(\d+)/);
-    if (!found) return;
-    block(`<iframe src="${found[1] ? `https://www.youtube-nocookie.com/embed/${found[1]}` : `https://player.vimeo.com/video/${found[2]}`}" title="Video" loading="lazy" allowfullscreen></iframe>`);
-  },
+  video: () => pick(insertFile, "Insert a video", "video", (address) => {
+    const found = address.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})|vimeo\.com\/(?:video\/)?(\d+)/);
+    if (found) block(`<iframe src="${found[1] ? `https://www.youtube-nocookie.com/embed/${found[1]}` : `https://player.vimeo.com/video/${found[2]}`}" title="Video" loading="lazy" allowfullscreen></iframe>`);
+    return !!found;
+  }),
   line: () => block("---"),
   table: () => block("| Name | Value |\n| --- | --- |\n| one | two |"),
 };
@@ -304,8 +304,8 @@ text.addEventListener("keydown", (e) => {
 });
 
 // ---- Images ---------------------------------------------------------------
-const markdownFor = (f) => (f.image ? `![](${f.url})` : `[${f.name}](${f.url})`);
-function insertFile(f) { const a = text.selectionStart; put(a, text.selectionEnd, markdownFor(f), f.image ? a + 2 : a + markdownFor(f).length); }
+const markdownFor = (f) => (f.image ? `![](${f.url})` : f.video ? `<video controls preload="metadata" src="${f.url}"></video>` : `[${f.name}](${f.url})`);
+function insertFile(f) { if (f.video) return block(markdownFor(f)); const a = text.selectionStart; put(a, text.selectionEnd, markdownFor(f), f.image ? a + 2 : a + markdownFor(f).length); }
 
 async function dropIn(files) {
   for (const file of files) {
@@ -320,7 +320,7 @@ async function dropIn(files) {
 text.addEventListener("paste", (e) => { const files = [...e.clipboardData.files]; if (files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); dropIn(files); } });
 text.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); dropIn([...e.dataTransfer.files]); } });
 
-$("image-pick").onclick = $("image-swap").onclick = () => pick((f) => { setImage(f.url); changed(); }, "Choose the main image", true);
+$("image-pick").onclick = $("image-swap").onclick = () => pick((f) => { setImage(f.url); changed(); }, "Choose the main image", "image");
 $("image-clear").onclick = () => { setImage(""); changed(); };
 
 // ---- History --------------------------------------------------------------
