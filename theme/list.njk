@@ -1,6 +1,12 @@
 {% extends "base.njk" %}
+{% block hero %}{% if home and site.heroImage %}
+  <section class="hero">
+    <img src="{{ site.heroImage }}" alt="" fetchpriority="high">
+    <h1>{{ site.heroText or site.description }}</h1>
+  </section>
+{%- endif %}{% endblock %}
 {% block content %}
-<h1 class="intro">{{ heading }}</h1>
+{% if not (home and site.heroImage) %}<h1 class="intro">{{ heading }}</h1>{% endif %}
 {%- if intro %}<p class="about">{{ intro }}</p>{% endif %}
 {%- if home %}
 {%- for post in posts | featured %}

@@ -17,6 +17,8 @@ export const defaults = {
   accent: "",
   iconColor: "", // empty: the standard blue
   home: "list",
+  heroImage: "", // the wide picture at the top of the home page; empty: none
+  heroText: "", // empty: the tagline
   announcement: "",
   seoTitle: "",
   seoDescription: "",
@@ -77,7 +79,7 @@ export function saveSettings(input) {
   if (s.iconColor && !/^#[0-9a-f]{6}$/i.test(s.iconColor)) throw new UserError("The icon colour must look like #1d5bb0.");
   if (s.accent && !/^#[0-9a-f]{6}$/i.test(s.accent)) throw new UserError("The accent colour must look like #1f4e8c.");
   if ("home" in s && !["list", "cards"].includes(s.home)) throw new UserError("Choose how the home page looks.");
-  for (const key of ["icon", "logo", "authorImage", "shareImage"]) if (s[key] && !/^(\/(?!\/)|https:\/\/)/i.test(s[key])) throw new UserError("An image address must start with / or https://");
+  for (const key of ["icon", "logo", "authorImage", "shareImage", "heroImage"]) if (s[key] && !/^(\/(?!\/)|https:\/\/)/i.test(s[key])) throw new UserError("An image address must start with / or https://");
   transaction(() => {
     for (const [key, value] of Object.entries(s)) run("INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value);
   });

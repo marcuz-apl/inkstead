@@ -74,6 +74,13 @@ nav a:hover, nav a[aria-current] { color: var(--accent); }
 .social svg { fill: currentColor; }
 .social .line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
+/* The wide picture at the top of the home page. The dark layer keeps the words readable on any picture. */
+.hero { position: relative; flex: none; display: grid; place-items: center; min-height: clamp(17rem, 46vh, 28rem); margin-bottom: 1.75rem; padding: 3rem var(--side); overflow: hidden; background: #0d1626; }
+.hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero::after { content: ""; position: absolute; inset: 0; background: rgb(8 14 26 / .58); }
+.hero h1 { position: relative; z-index: 1; max-width: 48rem; margin: 0; color: #fff; font-size: clamp(1.6rem, 4vw, 2.6rem); text-align: center; letter-spacing: -.01em; }
+.hero + main .cards:first-child .card:first-child, .hero + main .year:first-child { border-top: 0; }
+
 /* List of posts */
 .intro { margin: 3rem 0 2.5rem; font-size: 1.75rem; }
 .year { display: grid; grid-template-columns: 5rem 1fr; padding: 1rem 0; border-top: 1px solid var(--line); }

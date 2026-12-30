@@ -37,6 +37,12 @@
     </fieldset>
   </section>
   <section class="sheet">
+    <h2>Hero</h2>
+    <p class="hint">A wide picture with a line of text at the top of the home page.</p>
+    {{ ui.imageField("heroImage", form.heroImage, "Picture", "It is darkened a little so the words stay readable. 2000 pixels wide or more looks best. Leave empty for no hero.") }}
+    {% call ui.row("heroText", "Text", "Leave empty to show the tagline.") %}<input id="heroText" name="heroText" value="{{ form.heroText }}" placeholder="{{ form.description }}" aria-describedby="heroText-hint">{% endcall %}
+  </section>
+  <section class="sheet">
     <h2>Name, icon and colours</h2>
     {% call ui.row("headerName", "Name in the header", "Shown beside the icon at the top of every page. Tabs, search engines and the feed use the blog's name from General.") %}<input id="headerName" name="headerName" value="{{ form.headerName }}" placeholder="Empty: {{ form.title }}" aria-describedby="headerName-hint">{% endcall %}
     {% call ui.row("iconColor", "Icon colour", "For the header, the browser tab and phone home screens. Dark screens get a lighter version. Leave empty for the standard blue." + (" It has no effect while you use your own " + ("logo" if form.logo else "icon") + " below." if form.icon or form.logo else "")) %}<div class="colour" data-colour><input id="iconColor" name="iconColor" value="{{ form.iconColor }}" placeholder="#1d5bb0" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1d5bb0" aria-describedby="iconColor-hint"><input type="color" value="{{ form.iconColor or '#1d5bb0' }}" aria-label="Pick the icon colour"><svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true" style="fill: {{ form.iconColor or '#1d5bb0' }}"><path d="M34.300 3.900 58.100 25a6 6 0 0 1 1.900 5.700L55 55.300A6 6 0 0 1 49.100 60H14.900A6 6 0 0 1 9 55.300L4 30.700A6 6 0 0 1 5.900 25L29.700 3.900V31.100a7.600 7.600 0 1 0 4.600 0Z"/></svg></div>{% endcall %}

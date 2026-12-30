@@ -181,6 +181,19 @@ test("the icon colour can be changed", async () => {
   await blog.form("/admin/settings/design", { iconColor: "" });
   assert.deepEqual(await png(), before);
 });
+test("the home page can have a hero, and only the home page", async () => {
+  const text = async (path) => (await blog.get(path)).text();
+  assert.doesNotMatch(await text("/"), /class="hero"/);
+  assert.equal((await blog.form("/admin/settings/design", { heroImage: "javascript:x" })).status, 400);
+  await blog.form("/admin/settings/design", { heroImage: "/content/images/wide.jpg", heroText: "" });
+  assert.match(await text("/"), /class="hero">[\s\S]*src="\/content\/images\/wide\.jpg"[\s\S]*<h1>Thoughts/);
+  assert.equal((await text("/")).match(/<h1/g).length, 1);
+  assert.doesNotMatch(await text("/old/"), /class="hero"/);
+  await blog.form("/admin/settings/design", { heroText: "Hello there" });
+  assert.match(await text("/"), /<h1>Hello there<\/h1>/);
+  await blog.form("/admin/settings/design", { heroImage: "", heroText: "" });
+  assert.match(await text("/"), /<h1 class="intro">/);
+});
 test("the footer text, menu and social links can be changed", async () => {
   const save = (group, form) => blog.form(`/admin/settings/${group}`, form);
   assert.equal((await save("navigation", { socialLinks: "Bad | javascript:alert(1)" })).status, 400);
