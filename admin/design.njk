@@ -55,7 +55,7 @@
     <h2>Announcement and footer</h2>
     <p class="hint">Text shown on every page.</p>
     {% call ui.row("announcement", "Announcement", "A line at the top of every page. Links work as in a post. Leave empty to hide it.") %}<input id="announcement" name="announcement" value="{{ form.announcement }}" placeholder="New: [read this](/my-post/)" aria-describedby="announcement-hint">{% endcall %}
-    {% call ui.row("footer", "Footer text", ("<code>{year}</code> becomes the current year, and links work as in a post. Leave empty to show the tagline. The links beside it are under <a href=\"/admin/settings/site#footerMenu\">Navigation</a>." | safe)) %}<input id="footer" name="footer" value="{{ form.footer }}" placeholder="© {year} {{ form.title }}" aria-describedby="footer-hint">{% endcall %}
+    {% call ui.row("footer", "Footer text", ("<code>{year}</code> becomes the current year, and links work as in a post. Leave empty to show the tagline. The links beside it are under <a href=\"/admin/settings/site#footerMenu\">Footer menu</a>." | safe)) %}<input id="footer" name="footer" value="{{ form.footer }}" placeholder="© {year} {{ form.title }}" aria-describedby="footer-hint">{% endcall %}
   </section>
     </div>
     <div role="tabpanel" id="part-extra" aria-labelledby="tab-extra" hidden>

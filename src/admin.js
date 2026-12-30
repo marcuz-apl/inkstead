@@ -49,7 +49,7 @@ export const settingsMenu = [
 const messages = {
   "moved-file": "The file is in the other group now. Its address stays the same.",
   "restored-blog": "The blog is back as it was in the backup. The blog from before is kept under Backup and restore.",
-  settings: "Settings saved.", email: "Email posting is saved.", "email-looked": "The mailbox was checked.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
+  settings: "Settings saved.", email: "Email posting is saved.", "email-looked": "The blog looked for new emails.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
   "mfa-off": "Two-step sign-in is off.", revoked: "The phone was unlinked and other devices were signed out. Link your new phone here.", required: "Two-step sign-in is now required for everyone.", optional: "Two-step sign-in is now optional.",
   recovered: "You signed in with a recovery code, which no longer works. If your phone is lost, revoke it below.",
   trashed: "Moved to the trash.", restored: "Restored.", deleted: "Deleted for good.", tag: "Tag updated.", "tag-added": "Tag added.", "tag-deleted": "Tag deleted. Posts with no other tag are now under Untagged.", bulk: "Done.",
