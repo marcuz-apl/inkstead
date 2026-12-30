@@ -1,0 +1,20 @@
+{% extends "base.njk" %}
+{% set bodyClass = "door" %}
+{% block content %}
+<h1>Enter your code</h1>
+<form method="post" action="/admin/login/code" class="stack">
+  <input type="hidden" name="ticket" value="{{ ticket }}">
+  <label>Six-digit code from your authenticator app <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="Six digits" maxlength="7" required autofocus></label>
+  <button class="main">Sign in</button>
+</form>
+<details class="lost">
+  <summary>Can't use the app?</summary>
+  <form method="post" action="/admin/login/code" class="stack">
+    <input type="hidden" name="ticket" value="{{ ticket }}">
+    <label>Recovery code <input name="recovery" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" required></label>
+    <p class="hint">Each recovery code works once. If you have none left, run <code>npm run reset-mfa</code> on the computer that runs the blog.</p>
+    <button>Sign in with a recovery code</button>
+  </form>
+</details>
+<p><a href="/admin/login">Start again</a></p>
+{% endblock %}

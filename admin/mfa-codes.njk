@@ -1,0 +1,8 @@
+{% extends "base.njk" %}
+{% block content %}
+<h1>Save your recovery codes</h1>
+<p>If you lose your phone, one of these codes signs you in instead. Each works once. Keep them somewhere other than your phone, such as a password manager or on paper.</p>
+<ul class="codes">{% for code in codes %}<li>{{ code }}</li>{% endfor %}</ul>
+<p><strong>They are shown only this once.</strong> Any older recovery codes no longer work.</p>
+<div class="actions"><button type="button" data-copy="{{ codes | join('\n') }}">Copy codes</button><a class="button main" href="/admin/account">I have saved them</a></div>
+{% endblock %}

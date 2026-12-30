@@ -14,6 +14,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, device TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS recovery_codes (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, PRIMARY KEY (user_id, code_hash)) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS failures (client TEXT NOT NULL, at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS redirects (from_slug TEXT PRIMARY KEY, to_slug TEXT NOT NULL);
@@ -33,8 +35,13 @@ db.exec(`
   CREATE VIRTUAL TABLE search USING fts5(title, tags, body, tokenize = "unicode61 remove_diacritics 2");
 `);
 
-// Databases made by version 0.1 lack this column.
-if (!db.prepare("SELECT 1 FROM pragma_table_info('versions') WHERE name = 'auto'").get()) db.exec("ALTER TABLE versions ADD COLUMN auto INTEGER NOT NULL DEFAULT 0");
+// Databases made by earlier versions lack these columns.
+for (const [table, column, type] of [
+  ["versions", "auto", "INTEGER NOT NULL DEFAULT 0"],
+  ["users", "totp_secret", "TEXT NOT NULL DEFAULT ''"], // empty: two-step sign-in is off
+  ["users", "totp_step", "INTEGER NOT NULL DEFAULT 0"], // the last code used, so that none works twice
+  ["sessions", "new_secret", "TEXT NOT NULL DEFAULT ''"], // while an authenticator app is being linked
+]) if (!db.prepare("SELECT 1 FROM pragma_table_info(?) WHERE name = ?").get(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 
 const statements = new Map();
 const prepare = (sql) => statements.get(sql) || statements.set(sql, db.prepare(sql)).get(sql);

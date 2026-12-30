@@ -29,6 +29,7 @@ export const defaults = {
   customCss: "",
   codeHead: "",
   codeFoot: "",
+  requireMfa: "", // "yes": nobody gets in without two-step sign-in
   tagInfo: "{}", // descriptions and images of tags, as JSON
 };
 

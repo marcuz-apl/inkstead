@@ -21,6 +21,8 @@ const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, 
 
 const messages = {
   settings: "Settings saved.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
+  "mfa-off": "Two-step sign-in is off.", revoked: "The phone was unlinked and other devices were signed out. Link your new phone here.", required: "Two-step sign-in is now required for everyone.", optional: "Two-step sign-in is now optional.",
+  recovered: "You signed in with a recovery code, which no longer works. If your phone is lost, revoke it below.",
   trashed: "Moved to the trash.", restored: "Restored.", deleted: "Deleted for good.", tag: "Tag updated.", bulk: "Done.",
 };
 
@@ -43,9 +45,11 @@ const safeNext = (next) => (/^\/admin(\/[\w\-/%]*)?$/.test(next || "") ? next : 
 const ownPage = (ctx) => { if (!fromOwnPage(ctx.req, getSettings().url)) throw new UserError("This request came from another site, so it was refused.", 403); };
 
 // Pages and forms: ask to sign in first, and show mistakes on a page.
-const page = (work) => async (ctx, ...args) => {
+// With "whileSettingUp", also open to someone who still has to set up two-step sign-in.
+const page = (work, whileSettingUp = false) => async (ctx, ...args) => {
   ctx.session = sessionOf(ctx.req);
   if (!ctx.session) return go(ctx, auth.hasAdmin() ? `/admin/login?next=${encodeURIComponent(ctx.req.method === "GET" ? ctx.url.pathname : "/admin")}` : "/admin/setup");
+  if (!whileSettingUp && auth.mustSetUpMfa(ctx.session)) return go(ctx, "/admin/account/mfa");
   try {
     if (ctx.req.method === "POST") ownPage(ctx);
     return await work(ctx, ...args);
@@ -59,6 +63,7 @@ const api = (work) => async (ctx, ...args) => {
   try {
     ctx.session = sessionOf(ctx.req);
     if (!ctx.session) throw new UserError("You are signed out.", 401, "signed-out");
+    if (auth.mustSetUpMfa(ctx.session)) throw new UserError("Set up two-step sign-in first, under Account and backup.", 403);
     if (ctx.req.method !== "GET") ownPage(ctx);
     json(ctx, await work(ctx, ...args));
   } catch (e) {
@@ -75,7 +80,7 @@ const open = (name, title, work) => async (ctx) => {
     await work(ctx, form);
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
-    show(ctx, name, { title, error: e.message, username: form.username, next: safeNext(form.next) }, e.status);
+    show(ctx, name, { title, error: e.message, username: form.username, next: safeNext(form.next), ticket: form.ticket }, e.status);
   }
 };
 
@@ -161,10 +166,18 @@ export const adminRoutes = [
     show(ctx, "login.njk", { title: "Sign in", next: safeNext(ctx.url.searchParams.get("next")) });
   }],
   ["POST", /^\/admin\/login\/?$/, open("login.njk", "Sign in", async (ctx, form) => {
-    const id = await auth.signIn({ ...form, client: clientOf(ctx.req) });
-    go(ctx, safeNext(form.next), newSession(ctx, id, form.remember === "on"));
+    const { userId, needsCode } = await auth.signIn({ ...form, client: clientOf(ctx.req) });
+    const next = safeNext(form.next), remember = form.remember === "on";
+    if (needsCode) return show(ctx, "login-code.njk", { title: "Enter your code", ticket: auth.startTicket(userId, { next, remember }) });
+    go(ctx, next, newSession(ctx, userId, remember));
   })],
-  ["POST", /^\/admin\/logout$/, page((ctx) => { auth.endSession(ctx.session.id); go(ctx, "/admin/login", { "set-cookie": cookie(ctx.req, "", 0) }); })],
+  ["GET", /^\/admin\/login\/code$/, (ctx) => go(ctx, "/admin/login")],
+  ["POST", /^\/admin\/login\/code$/, open("login-code.njk", "Enter your code", (ctx, form) => {
+    if (!auth.findTicket(form.ticket)) return show(ctx, "login.njk", { title: "Sign in", next: "/admin", error: "That took too long. Sign in again." }, 401);
+    const { userId, next, remember } = auth.finishSignIn(form.ticket, { ...form, client: clientOf(ctx.req) });
+    go(ctx, form.recovery ? "/admin/account?done=recovered" : next, newSession(ctx, userId, remember));
+  })],
+  ["POST", /^\/admin\/logout$/, page((ctx) => { auth.endSession(ctx.session.id); go(ctx, "/admin/login", { "set-cookie": cookie(ctx.req, "", 0) }); }, true)],
 
   // Posts and pages
   ["GET", /^\/admin\/?$/, page(overviewPage)],
@@ -258,6 +271,25 @@ export const adminRoutes = [
     go(ctx, "/admin/account?done=password");
   })],
   ["POST", /^\/admin\/account\/sign-out-others$/, page((ctx) => { auth.endOtherSessions(ctx.session.userId, ctx.session.id); go(ctx, "/admin/account?done=devices"); })],
+  // Two-step sign-in
+  ["GET", /^\/admin\/account\/mfa$/, page((ctx) => mfaPage(ctx), true)],
+  ["POST", /^\/admin\/account\/mfa$/, page(async (ctx) => {
+    const form = await readForm(ctx.req);
+    let codes;
+    try { codes = await auth.turnOnMfa(ctx.session, form, clientOf(ctx.req)); }
+    catch (e) { if (!(e instanceof UserError)) throw e; return mfaPage(ctx, e); }
+    show(ctx, "mfa-codes.njk", { title: "Save your recovery codes", section: "account", codes });
+  }, true)],
+  ["POST", /^\/admin\/account\/mfa\/(codes|off|revoke|require)$/, page(async (ctx, action) => {
+    const form = await readForm(ctx.req), client = clientOf(ctx.req);
+    try {
+      if (action === "codes") return show(ctx, "mfa-codes.njk", { title: "Save your recovery codes", section: "account", codes: await auth.renewRecoveryCodes(ctx.session, form, client) });
+      if (action === "off") { await auth.turnOffMfa(ctx.session, form, client); return go(ctx, "/admin/account?done=mfa-off"); }
+      if (action === "revoke") { await auth.revokeMfa(ctx.session, form, client); return go(ctx, "/admin/account/mfa?done=revoked"); }
+      await auth.requireMfa(ctx.session, form, client);
+      go(ctx, `/admin/account?done=${auth.mfaRequired() ? "required" : "optional"}`);
+    } catch (e) { if (!(e instanceof UserError)) throw e; accountPage(ctx, e); }
+  })],
   ["GET", /^\/admin\/backup$/, page(async (ctx) => {
     ctx.res.writeHead(200, { ...adminHeaders, "content-type": "application/zip", "content-disposition": `attachment; filename="inkstead-${new Date().toISOString().slice(0, 10)}.zip"` });
     await zip(backupFiles(), ctx.res);
@@ -268,7 +300,12 @@ export const adminRoutes = [
 
 function accountPage(ctx, error) {
   const devices = auth.sessions(ctx.session.userId).map((s) => ({ name: deviceName(s.device), at: s.created_at, current: s.token_hash === ctx.session.id }));
-  show(ctx, "account.njk", { title: "Account and backup", section: "account", devices, error: error?.message }, error?.status || 200);
+  show(ctx, "account.njk", { title: "Account and backup", section: "account", devices, mfa: ctx.session.mfa, mfaRequired: auth.mfaRequired(), codesLeft: auth.recoveryCodesLeft(ctx.session), error: error?.message }, error?.status || 200);
+}
+function mfaPage(ctx, error) {
+  if (ctx.session.mfa) return go(ctx, "/admin/account");
+  const forced = auth.mfaRequired();
+  show(ctx, "mfa-setup.njk", { title: "Set up two-step sign-in", section: "account", ...auth.mfaSetup(ctx.session), forced, account: ctx.session.username, ...(forced && { user: undefined }), error: error?.message }, error?.status || 200);
 }
 
 const settingsGroups = {

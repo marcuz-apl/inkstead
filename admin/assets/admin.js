@@ -55,7 +55,7 @@ const finder = $("finder");
 if (finder) {
   const places = [["New post", "/admin/posts/new"], ["New page", "/admin/pages/new"], ["Overview", "/admin"], ["Posts", "/admin/posts"], ["Pages", "/admin/pages"], ["Tags", "/admin/tags"], ["Media: images and files", "/admin/media"], ["Trash", "/admin/trash"],
     ["Settings: name, language, time zone, author", "/admin/settings/general"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
-    ["Account, password, devices", "/admin/account"], ["Download a backup", "/admin/account"]];
+    ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Download a backup", "/admin/account"]];
   let turn = 0, at = 0;
   const links = () => [...$("finder-list").querySelectorAll("a")];
   const mark = (n) => { const all = links(); if (!all.length) return; at = (n + all.length) % all.length; all.forEach((l, i) => l.classList.toggle("on", i === at)); all[at].scrollIntoView({ block: "nearest" }); };

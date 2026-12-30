@@ -17,6 +17,8 @@ Blog: http://localhost:4400. Admin: http://localhost:4400/admin
 
 The first time, `/admin` asks for a setup code. It is in `data/setup-code.txt` and in the window where the blog runs. There is no default password. Forgot yours? Run `npm run reset-password`; posts and settings stay.
 
+Two-step sign-in with an authenticator app is under Account and backup: set it up with a QR code, turn it off, revoke a lost phone, or require it for everyone. If you lose your phone, sign in with a recovery code. If those are gone too, run `npm run reset-mfa` on the computer that runs the blog; the password stays.
+
 ## Write by hand
 
 Every post is `content/posts/<address>.md` and every page is `content/pages/<address>.md`. Edit them in any editor. The blog notices within two seconds.
@@ -64,6 +66,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 | Public addresses | `src/public.js` |
 | Admin addresses | `src/admin.js` |
 | Sign-in and passwords | `src/auth.js` |
+| Authenticator and recovery codes | `src/mfa.js` |
 
 `content/` and `data/` are made at the first start and are not part of the repository, so your posts and sign-in stay on your computer.
 

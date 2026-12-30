@@ -1,6 +1,6 @@
 {
   "name": "inkstead",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A small blog: Markdown files, SQLite and an admin panel",
   "private": true,
   "type": "module",
@@ -11,12 +11,14 @@
     "start": "node src/server.js",
     "dev": "node --watch-path=src --watch-path=theme --watch-path=admin src/server.js",
     "reset-password": "node src/reset-password.js",
+    "reset-mfa": "node src/reset-mfa.js",
     "test": "node --test --test-concurrency=4 \"test/*.test.js\""
   },
   "dependencies": {
     "markdown-it": "15.2.2",
     "nunjucks": "3.2.5",
     "prismjs": "1.30.0",
+    "qrcode-generator": "2.0.4",
     "yaml": "2.9.1"
   }
 }

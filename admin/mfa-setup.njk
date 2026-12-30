@@ -1,0 +1,25 @@
+{% extends "base.njk" %}
+{% if forced %}{% set bodyClass = "door" %}{% endif %}
+{% block content %}
+<h1>Set up two-step sign-in</h1>
+{%- if forced %}<p>This blog asks everyone to use two-step sign-in. Set it up to go on.</p>{% endif %}
+<ol class="steps">
+  <li>Open an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, Aegis or 1Password, and scan this code.
+    {{ qr | safe }}
+    <details><summary>Can't scan it?</summary><p>Type this key into the app instead. Choose a time-based code if it asks.</p><p><code class="key">{{ key }}</code></p></details>
+  </li>
+  <li>Enter the code that the app shows, and your password.
+    <form method="post" action="/admin/account/mfa" class="stack">
+      <input type="hidden" name="username" value="{{ account }}" autocomplete="username">
+      <label>Six-digit code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="Six digits" maxlength="7" required></label>
+      <label>Password <input type="password" name="current" autocomplete="current-password" required></label>
+      <button class="main">Turn on</button>
+    </form>
+  </li>
+</ol>
+{%- if forced %}
+<form method="post" action="/admin/logout"><button class="plain">Sign out</button></form>
+{%- else %}
+<p><a href="/admin/account">Cancel</a></p>
+{%- endif %}
+{% endblock %}

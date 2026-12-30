@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { config } from "./config.js";
 import { all, get, run, transaction } from "./db.js";
 import { UserError } from "./errors.js";
+import * as mfa from "./mfa.js";
+import { getSettings, saveSettings } from "./settings.js";
 
 const minute = 60_000, day = 24 * 60 * minute;
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -93,31 +95,119 @@ export async function signIn({ username = "", password = "", client }) {
   try { good = await checkPassword(password.slice(0, 1000), user?.password || nobody); }
   catch (e) { run("DELETE FROM failures WHERE rowid = ?", attempt); throw e; }
   if (!user || !good) throw new UserError("The user name or password isn't right.", 401);
+  if (user.totp_secret) { // Not in yet, so earlier wrong tries still count.
+    run("DELETE FROM failures WHERE rowid = ?", attempt);
+    return { userId: user.id, needsCode: true };
+  }
   run("DELETE FROM failures WHERE client = ?", client);
-  return user.id;
+  return { userId: user.id, needsCode: false };
+}
+
+// Between the password and the code. Kept in memory only: after a restart, people start again.
+const tickets = new Map();
+export function startTicket(userId, extra) {
+  for (const [key, t] of tickets) if (t.expires < Date.now()) tickets.delete(key);
+  const key = randomBytes(32).toString("base64url");
+  tickets.set(key, { ...extra, userId, expires: Date.now() + 10 * minute });
+  return key;
+}
+export const findTicket = (key) => { const t = tickets.get(key); return t && t.expires > Date.now() ? t : null; };
+const dropTickets = (userId) => { for (const [key, t] of tickets) if (t.userId === userId) tickets.delete(key); };
+
+export function finishSignIn(key, { code = "", recovery = "", client }) {
+  const ticket = findTicket(key), user = ticket && get("SELECT * FROM users WHERE id = ?", ticket.userId);
+  if (!user) throw new UserError("That took too long. Sign in again.", 401);
+  // Wrong codes also count per account, so using many addresses doesn't help to guess one.
+  const account = `account ${user.id}`;
+  checkTries(account);
+  countTry(client);
+  countTry(account);
+  if (user.totp_secret && !(recovery ? mfa.useRecoveryCode(user.id, recovery) : mfa.useCode(user, code))) {
+    throw new UserError(recovery ? "That recovery code isn't right, or it was used before." : "That code isn't right. Enter the one the app shows now. Each code works once.", 401);
+  }
+  run("DELETE FROM failures WHERE client IN (?, ?)", client, account);
+  tickets.delete(key);
+  return ticket;
 }
 
 export function startSession(userId, { remember, device }) {
   const token = randomBytes(32).toString("base64url");
   const life = remember ? 30 * day : 12 * 60 * minute;
   run("DELETE FROM sessions WHERE expires_at < ?", Date.now());
-  run("INSERT INTO sessions VALUES (?, ?, ?, ?, ?)", sha(token), userId, Date.now(), Date.now() + life, device.slice(0, 200));
+  run("INSERT INTO sessions (token_hash, user_id, created_at, expires_at, device) VALUES (?, ?, ?, ?, ?)", sha(token), userId, Date.now(), Date.now() + life, device.slice(0, 200));
   return { token, maxAge: remember ? life / 1000 : null };
 }
 export const findSession = (token) => token &&
-  get("SELECT s.token_hash AS id, s.user_id AS userId, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?", sha(token), Date.now());
+  get("SELECT s.token_hash AS id, s.user_id AS userId, u.username, u.totp_secret <> '' AS mfa FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?", sha(token), Date.now());
 export const sessions = (userId) => all("SELECT * FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC", userId, Date.now());
 export const endSession = (id) => run("DELETE FROM sessions WHERE token_hash = ?", id);
 export const endOtherSessions = (userId, keep) => run("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", userId, keep);
 
-export async function changePassword(session, { current = "", password = "" }, client) {
+// Asked again before a change to the sign-in, in case someone finds the panel left open.
+async function confirmPassword(session, current, client) {
   const attempt = countTry(client);
   const user = get("SELECT * FROM users WHERE id = ?", session.userId);
-  if (!(await checkPassword(current, user.password))) throw new UserError("The current password isn't right.", 403);
+  if (!(await checkPassword(current.slice(0, 1000), user.password))) throw new UserError("The current password isn't right.", 403);
   run("DELETE FROM failures WHERE rowid = ?", attempt);
+  return user;
+}
+
+export async function changePassword(session, { current = "", password = "" }, client) {
+  const user = await confirmPassword(session, current, client);
   checkNewPassword(password, user.username);
   run("UPDATE users SET password = ? WHERE id = ?", await hashPassword(password), user.id);
+  dropTickets(user.id);
   endOtherSessions(user.id, session.id);
+}
+
+// ---- Two-step sign-in -----------------------------------------------------
+
+export const mfaRequired = () => getSettings().requireMfa === "yes";
+export const mustSetUpMfa = (session) => mfaRequired() && !session.mfa;
+export const recoveryCodesLeft = (session) => mfa.recoveryCodesLeft(session.userId);
+
+// The new key belongs to this session and counts for nothing until a code from the app proves the link.
+export function mfaSetup(session) {
+  let secret = get("SELECT new_secret FROM sessions WHERE token_hash = ?", session.id).new_secret;
+  if (!secret) run("UPDATE sessions SET new_secret = ? WHERE token_hash = ?", secret = mfa.newSecret(), session.id);
+  return { key: secret.match(/.{4}/g).join(" "), qr: mfa.qrSvg(secret, session.username, getSettings().title) };
+}
+export async function turnOnMfa(session, { code = "", current = "" }, client) {
+  const user = await confirmPassword(session, current, client);
+  if (user.totp_secret) throw new UserError("Two-step sign-in is already on.");
+  const secret = get("SELECT new_secret FROM sessions WHERE token_hash = ?", session.id)?.new_secret;
+  const step = secret ? mfa.matchingStep(secret, code) : null;
+  if (step === null) throw new UserError("That code isn't right. Enter the one the app shows now. If it keeps failing, check that the clocks of the phone and of the blog's computer are right.");
+  mfa.link(user.id, secret, step);
+  run("UPDATE sessions SET new_secret = '' WHERE user_id = ?", user.id);
+  endOtherSessions(user.id, session.id); // they got in with a password alone
+  return mfa.newRecoveryCodes(user.id);
+}
+export async function renewRecoveryCodes(session, { current = "" }, client) {
+  const user = await confirmPassword(session, current, client);
+  if (!user.totp_secret) throw new UserError("Two-step sign-in is off.");
+  return mfa.newRecoveryCodes(user.id);
+}
+export async function turnOffMfa(session, { current = "" }, client) {
+  if (mfaRequired()) throw new UserError("Two-step sign-in is required for everyone. Turn that off first.");
+  mfa.unlink((await confirmPassword(session, current, client)).id);
+}
+// A lost phone: unlink it, and sign out everything else in case the phone was signed in.
+export async function revokeMfa(session, { current = "" }, client) {
+  const user = await confirmPassword(session, current, client);
+  mfa.unlink(user.id);
+  dropTickets(user.id);
+  endOtherSessions(user.id, session.id);
+}
+export async function requireMfa(session, { required = "", current = "" }, client) {
+  await confirmPassword(session, current, client);
+  saveSettings({ requireMfa: required === "yes" ? "yes" : "" });
+}
+// Used by "npm run reset-mfa", for someone who can't sign in any more.
+export function revokeEveryone() {
+  for (const { id } of all("SELECT id FROM users")) mfa.unlink(id);
+  run("DELETE FROM sessions");
+  run("DELETE FROM failures");
 }
 
 // Used by "npm run reset-password": removes the sign-in, so the setup page opens again with a new code.
