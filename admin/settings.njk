@@ -21,9 +21,9 @@
   </section>
   <section class="sheet" id="time">
     <h2>Language and time zone</h2>
-    <p class="hint">For the dates and times on the blog and in this panel.</p>
-    {% call ui.row("language", "Language", "A code such as en or zh-CN.") %}<input id="language" class="short" name="language" value="{{ form.language }}" required aria-describedby="language-hint">{% endcall %}
-    {% call ui.row("timeZone", "Time zone", "") %}<input id="timeZone" class="medium" name="timeZone" value="{{ form.timeZone }}" list="zones" required><datalist id="zones"></datalist><p class="hint" id="local-time"></p>{% endcall %}
+    <p class="hint">Type to search either list.</p>
+    {% call ui.row("language", "Language", "The language you write in, for browsers, screen readers and search engines. It doesn't translate anything: the blog's own words, such as Search, stay in English.") %}<input id="language" name="language" value="{{ form.language }}" required aria-describedby="language-hint">{% endcall %}
+    {% call ui.row("timeZone", "Time zone", "For the dates and times shown on the blog and in this panel.") %}<input id="timeZone" name="timeZone" value="{{ form.timeZone }}" required><p class="hint" id="local-time"></p><button type="button" class="plain" id="zone-here" hidden></button>{% endcall %}
   </section>
   <section class="sheet" id="counting">
     <h2>Analytics</h2>
@@ -83,4 +83,7 @@
 </form>
 </div>
 {{ ui.picker(version) }}
+{%- if group == "general" %}
+<script src="/admin/assets/choices.js?v={{ version }}" defer></script>
+{%- endif %}
 {% endblock %}

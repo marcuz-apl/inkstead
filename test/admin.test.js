@@ -387,5 +387,5 @@ test("files put anywhere by hand are found, and two with one name are reported, 
 });
 test("the scripts of the panel can share a page", () => { // two of them declaring the same name would stop the second
   const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");
-  new Script(["admin.js", "picker.js", "editor.js"].map(read).join("\n"));
+  new Script(["admin.js", "picker.js", "editor.js", "choices.js"].map(read).join("\n"));
 });

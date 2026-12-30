@@ -30,9 +30,6 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
 });
 
-const zones = document.getElementById("zones");
-if (zones && Intl.supportedValuesOf) for (const zone of ["UTC", ...Intl.supportedValuesOf("timeZone")]) zones.append(new Option("", zone));
-
 // Media page: upload with the button or by dropping files.
 const upload = document.getElementById("upload");
 if (upload) {
