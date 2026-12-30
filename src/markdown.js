@@ -26,7 +26,7 @@ const strict = new MarkdownIt({ html: false, linkify: false, highlight }); // sh
 // ---- Heading anchors ------------------------------------------------------
 // Same rule as the old blog, so links to a section (/post/#step-2) still work.
 const headingId = (text) =>
-  encodeURIComponent(text.trim().toLowerCase().replace(/[\][!"#$%&'()*+,./:;<=>?@\\^_{|}~]/g, "").replace(/\s+/g, "-").replace(/^-|-{2,}|-$/g, ""));
+  encodeURIComponent(text.toWellFormed().trim().toLowerCase().replace(/[\][!"#$%&'()*+,./:;<=>?@\\^_{|}~]/g, "").replace(/\s+/g, "-").replace(/^-|-{2,}|-$/g, ""));
 
 for (const m of [md, strict]) m.core.ruler.push("heading_ids", (state) => {
   const used = Object.create(null);

@@ -303,6 +303,17 @@ test("every admin page opens, and asks for a sign-in", async () => {
   assert.equal((await blog.post("/admin/posts/bulk", "", { origin: "https://evil.example" })).status, 403);
   assert.ok((await (await blog.get("/admin/api/find?q=topic")).json()).some((f) => f.note === "tag"));
 });
+test("long titles in any script get an address that fits a file name", async () => {
+  for (const title of ["漢".repeat(150), `${"a".repeat(99)}𠀀x`, "𠀀".repeat(120)]) {
+    const e = await blog.save("post", { title, body: "x", draft: true });
+    assert.equal(e.status, 200);
+    assert.ok(Buffer.byteLength(e.slug) <= 200 && e.slug.isWellFormed() && !e.slug.includes("\ufffd"), e.slug);
+    assert.equal((await blog.get(`/admin/posts/edit/${encodeURIComponent(e.slug)}`)).status, 200);
+  }
+  const { url } = await (await blog.post(`/admin/api/upload?name=${encodeURIComponent(`${"漢".repeat(200)}.${"x".repeat(300)}`)}`, "x")).json();
+  assert.ok(Buffer.byteLength(decodeURIComponent(url.split("/").pop())) <= 221);
+  assert.equal((await blog.post("/admin/api/render", JSON.stringify({ body: "# half a letter \ud83d" }))).status, 200);
+});
 test("no unexpected errors in the log", () => assert.doesNotMatch(blog.log(), /Error/));
 test("the design preview shows choices without saving them", async () => {
   const see = (what, settings) => blog.post("/admin/api/preview/design", JSON.stringify({ what, settings }));

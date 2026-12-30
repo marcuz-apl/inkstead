@@ -18,7 +18,9 @@ const moreText = ["imageCaption", "seoTitle", "seoDescription", "canonical"], mo
 // A post that came by email has the line "html: false". Its HTML is shown as text, until the owner allows it.
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 
-export const slugify = (text) => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}\s_-]/gu, " ").trim().replace(/[\s_-]+/g, "-").slice(0, 100).replace(/^-+|-+$/g, "");
+// At most 100 letters, and 200 bytes: file names on Linux have a limit of 255, and a Chinese letter takes three.
+const short = (text) => { let out = "", bytes = 0, n = 0; for (const c of text) { bytes += Buffer.byteLength(c); if (++n > 100 || bytes > 200) break; out += c; } return out; };
+export const slugify = (text) => short(text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}\s_-]/gu, " ").trim().replace(/[\s_-]+/g, "-")).replace(/^-+|-+$/g, "");
 // Addresses the blog itself uses, plus file names Windows doesn't allow.
 const reserved = /^(admin|author|content|feed|follow|health|page|robots|rss|search|sitemap|tag|theme|con|prn|aux|nul|com\d|lpt\d)$/;
 
@@ -442,7 +444,7 @@ export function media() {
 
 export function addMedia(name, bytes) {
   if (!bytes.length) throw new UserError("That file is empty.");
-  const ext = extname(name).toLowerCase().replace(/[^.a-z0-9]/g, "");
+  const ext = extname(name).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 20);
   let stem = slugify(basename(name, extname(name))) || "file";
   if (reserved.test(stem)) stem = `file-${stem}`;
   const now = new Date();
