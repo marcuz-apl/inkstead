@@ -635,6 +635,13 @@ dialog h2 { font-size: 1.1875rem; }
 .ready ul { padding-left: 1.1rem; margin-bottom: 1rem; }
 .ready ul:empty { display: none; }
 .ready fieldset { display: grid; gap: .6rem; margin-bottom: 1.25rem; }
+#top .rows { margin: 1rem 0; border-block: 1px solid var(--line); max-height: 45vh; overflow-y: auto; }
+#top .rows li { padding: .6rem 0; }
+#top label.check { align-items: flex-start; width: 100%; overflow-wrap: anywhere; }
+#top label.check > input { flex: none; margin-top: .2rem; }
+#top .rows .hint { display: block; }
+#top .actions { margin-top: 1rem; }
+#pictures .button { flex: none; }
 .full { width: 96vw; height: 94vh; max-height: none; max-width: none; }
 .full[open] { display: flex; flex-direction: column; }
 .full > iframe, .compare iframe { flex: 1; width: 100%; max-width: 100%; margin: 0 auto; border: 1px solid var(--line); border-radius: 8px; }

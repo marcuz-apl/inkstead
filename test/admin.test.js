@@ -419,3 +419,15 @@ test("the scripts of the panel can share a page", () => { // two of them declari
   const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");
   new Script(["admin.js", "picker.js", "editor.js", "choices.js"].map(read).join("\n"));
 });
+test("the top of a pasted Markdown file is read, and the rest stays exactly as it was", async () => {
+  const top = async (text) => (await blog.post("/admin/api/read-markdown", JSON.stringify({ text }))).json(), rest = "Text \\* `a`  \n\n```yaml\n---\n# no title\n\tkey:   x\n```\n\n\n- [x] done\n";
+  const a = await top(`---\r\ntitle: One\r\ndate: 2024-05-06\r\ntags: [Linux, NAS]\r\ncategories:\r\n  - nas\r\n  - Home\r\nsummary: Short.\r\npermalink: /2024/one-more/\r\nlayout: post\r\n---\r\n\r\n# One\r\n\r\n${rest.replace(/\n/g, "\r\n")}`);
+  assert.deepEqual([a.found.title, a.found.date, a.found.description, a.found.slug, a.found.tags.length, a.ignored], ["One", "2024-05-06", "Short.", "one-more", 3, ["layout"]]);
+  assert.equal(a.body, rest);
+  const b = await top(`# Just *this*\n\n${rest}`);
+  assert.deepEqual([b.found, b.body], [{ title: "Just this" }, rest]);
+  assert.equal((await top("---\ntitle: One\n---\n\n# Two\n\nx")).body, "# Two\n\nx");
+  assert.equal((await top(rest)).body, rest);
+  assert.ok((await top("---\ntitle: [oops\n---\n\nx")).error);
+  assert.equal((await blog.post("/admin/api/read-markdown", "{}", { cookie: "" })).status, 401);
+});

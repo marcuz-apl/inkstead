@@ -143,6 +143,8 @@ $("publish").onclick = () => {
   const notes = [];
   if (!text.value.trim()) notes.push("There is no text yet.");
   if (state.kind === "post" && !tagList().length) notes.push("It has no tags.");
+  const local = localPictures().length;
+  if (local) notes.push(`${local === 1 ? "One picture is" : `${local} pictures are`} still on your computer, so readers won't see ${local === 1 ? "it" : "them"}.`);
   if (image && !$("imageAlt").value.trim()) notes.push("The main image has no description for people who can't see it.");
   if (!future && date) notes.push(`It will carry the date ${new Date(date).toLocaleDateString()}.`);
   $("ready-notes").replaceChildren(...notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
@@ -242,7 +244,8 @@ $("settings").onclick = () => setSide($("editor").classList.contains("no-side"))
 function put(from, to, value, selectFrom, selectTo = selectFrom) {
   text.focus();
   text.setSelectionRange(from, to);
-  if (!(value ? document.execCommand("insertText", false, value) : from === to || document.execCommand("delete"))) { text.setRangeText(value, from, to, "end"); text.dispatchEvent(new Event("input", { bubbles: true })); }
+  // Chrome needs many seconds for a very long text this way, so only that goes in directly.
+  if (value.length > 60_000 || !(value ? document.execCommand("insertText", false, value) : from === to || document.execCommand("delete"))) { text.setRangeText(value, from, to, "end"); text.dispatchEvent(new Event("input", { bubbles: true })); }
   if (selectFrom !== undefined) text.setSelectionRange(selectFrom, selectTo);
 }
 function wrap(mark, sample) {
@@ -317,8 +320,115 @@ async function dropIn(files) {
     if (at >= 0) put(at, at + mark.length, result);
   }
 }
-text.addEventListener("paste", (e) => { const files = [...e.clipboardData.files]; if (files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); dropIn(files); } });
-text.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); dropIn([...e.dataTransfer.files]); } });
+const isMarkdown = (file) => /\.(md|markdown|mdown|mkd)$/i.test(file.name || "");
+// The text of .md files goes into the text; everything else is uploaded.
+async function takeFiles(files) {
+  for (const file of files.filter(isMarkdown)) {
+    const start = text.selectionStart, value = (await file.text()).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    put(start, text.selectionEnd, value);
+    await arrived(start);
+  }
+  const others = files.filter((f) => !isMarkdown(f));
+  if (others.length) await dropIn(others);
+}
+text.addEventListener("paste", (e) => {
+  const files = [...e.clipboardData.files], start = text.selectionStart;
+  if (files.length && !e.clipboardData.getData("text/plain")) { e.preventDefault(); takeFiles(files); }
+  else setTimeout(() => arrived(start)); // the browser pastes the plain text, exactly as it was copied
+});
+text.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); takeFiles([...e.dataTransfer.files]); } });
+
+// ---- A whole Markdown file ------------------------------------------------
+const names = { title: "Title", date: "Date", tags: "Tags", description: "Summary", slug: "Address", image: "Main image", imageAlt: "What the image shows", imageCaption: "Caption", seoTitle: "Title for search engines", seoDescription: "Description for search engines", canonical: "Original address" };
+const onWeb = (url) => /^(https?:)?\/\//i.test(url) || /^\/content\//.test(url);
+// A date without a time means that day everywhere, so it gets the middle of the day.
+const dateOf = (value) => { const day = value.match(/^(\d{4})-(\d\d?)-(\d\d?)$/), at = day ? new Date(day[1], day[2] - 1, day[3], 12) : new Date(value); return Number.isNaN(at.getTime()) ? null : at; };
+
+// Something was pasted at "start". When it is the beginning of the text, its top may name a title, a date and so on.
+async function arrived(start) {
+  lookForPictures();
+  if (text.value.slice(0, start).trim() || !/^\s*(---[ \t]*\n|#[ \t]|\S[^\n]*\n=+[ \t]*(\n|$))/.test(text.value)) return;
+  const source = text.value;
+  let top;
+  try { top = await request("/admin/api/read-markdown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: source }) }); } catch { return; } // the text is there; this is only a help
+  if (text.value !== source || document.querySelector("dialog[open]")) return;
+  if (top.error) return banner(`The lines between --- at the top couldn't be read: ${top.error}. They are still in the text.`);
+  const now = read(), rows = [];
+  for (const [field, value] of Object.entries(top.found)) {
+    if (field === "image" ? !onWeb(value) : !$(field)) continue;
+    const at = field === "date" ? dateOf(value) : null;
+    if (field === "date" && !at) continue;
+    const shown = field === "tags" ? value.join(", ") : at ? at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : value;
+    const own = field === "slug" && autoSlug ? "" : field === "tags" ? now.tags.join(", ") : field === "date" ? (now.date ? new Date(now.date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "") : now[field] || "";
+    if (own !== shown) rows.push({ field, value: at || value, shown, own });
+  }
+  // Nothing to choose, but the lines still don't belong in the text.
+  if (!rows.length && top.body === source) return;
+  $("top-list").replaceChildren(...rows.map((r) => {
+    const li = document.createElement("li"), label = document.createElement("label"), box = document.createElement("input"), what = document.createElement("span"), hint = document.createElement("span");
+    label.className = "check"; box.type = "checkbox"; box.checked = !r.own; r.box = box;
+    what.className = "grow"; what.append(Object.assign(document.createElement("strong"), { textContent: names[r.field] }), ` ${r.shown}`);
+    if (r.own) { hint.className = "hint"; hint.textContent = `Replaces: ${r.own}`; what.append(hint); }
+    label.append(box, what); li.append(label);
+    return li;
+  }));
+  $("top-list").hidden = !rows.length;
+  $("top-ignored").textContent = [!rows.length && "The fields already say the same, so the lines can simply leave the text.", top.ignored.length && `Not used here: ${top.ignored.join(", ")}.`].filter(Boolean).join(" ");
+  $("top-use").textContent = rows.length ? "Use the ticked ones" : "Take them out of the text";
+  $("top-use").onclick = () => {
+    const chosen = rows.filter((r) => r.box.checked), title = rows.find((r) => r.field === "title");
+    $("top").close();
+    // What stays is the end of what is there, so only the top goes. The rest isn't touched, however long it is.
+    const stays = top.fromHeading && title && !title.box.checked ? top.withHeading : top.body;
+    put(0, text.value.length - stays.length, "", 0);
+    for (const { field, value } of chosen) {
+      if (field === "image") setImage(value);
+      else if (field === "date") { keptMs = value.getTime(); keptDate = $("date").value = localTime(keptMs); }
+      else { $(field).value = field === "tags" ? value.join(", ") : value; if (field === "slug") autoSlug = false; }
+    }
+    showChips(); changed(); lookForPictures();
+  };
+  $("top").showModal();
+}
+
+// Pictures that a file from this computer names by their place there. A reader couldn't see them.
+function localPictures() {
+  const plain = text.value.replace(/^(\s*)(`{3,}|~{3,})[\s\S]*?^\s*\2[^\S\n]*$/gm, "").replace(/`[^`\n]*`/g, ""), found = new Set();
+  const add = (url) => { if (url && !onWeb(url) && !/^(data|blob|mailto):|^#/i.test(url)) found.add(url); };
+  for (const m of plain.matchAll(/!\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))/g)) add(m[1] || m[2]);
+  for (const m of plain.matchAll(/<(?:img|video|source)\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi)) add(m[1]);
+  for (const m of plain.matchAll(/^ {0,3}\[[^\]\n]+\]:\s*<?(\S+?)>?(?:\s|$)/gm)) if (/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(m[1])) add(m[1]);
+  return [...found];
+}
+const nameOf = (url) => { let name = url.split(/[?#]/)[0].split(/[\\/]/).pop(); try { name = decodeURIComponent(name); } catch { /* a % that means itself */ } return name; };
+function lookForPictures(note = "") {
+  const local = localPictures(), list = [...new Set(local.map(nameOf))];
+  $("pictures").hidden = !local.length;
+  $("pictures").firstElementChild.textContent = `${note}${list.length === 1 ? "One picture is" : `${list.length} pictures are`} still on your computer, so readers won't see ${list.length === 1 ? "it" : "them"}: ${list.slice(0, 6).join(", ")}${list.length > 6 ? " …" : ""}`;
+}
+text.addEventListener("input", () => { if (!$("pictures").hidden) lookForPictures(); });
+$("pictures-later").onclick = () => { $("pictures").hidden = true; };
+$("pictures-file").onchange = async () => {
+  const files = [...$("pictures-file").files], local = localPictures(), missed = [];
+  $("pictures-file").value = "";
+  for (const file of files) {
+    const refs = local.filter((url) => nameOf(url).toLowerCase() === file.name.toLowerCase());
+    if (!refs.length) { missed.push(file.name); continue; }
+    try {
+      const { url } = await uploadFile(file);
+      for (const ref of refs) for (let at = text.value.length; (at = text.value.lastIndexOf(ref, at - 1)) >= 0;) {
+        // only where it is an address: after (, <, a quote or a colon
+        if (/[(<"'\s]/.test(text.value[at - 1] || "") && /[)>"'\s?#]|^$/.test(text.value[at + ref.length] || "")) {
+          const angled = text.value[at - 1] === "<" && text.value[at + ref.length] === ">";
+          put(angled ? at - 1 : at, at + ref.length + (angled ? 1 : 0), url);
+        }
+        if (!at) break;
+      }
+    } catch (e) { missed.push(`${file.name}: ${e.message}`); }
+  }
+  changed();
+  lookForPictures(missed.length ? `Not used, because no picture in the text has that name: ${missed.join(", ")}. ` : "");
+};
 
 $("image-pick").onclick = $("image-swap").onclick = () => pick((f) => { setImage(f.url); changed(); }, "Choose the main image", "image");
 $("image-clear").onclick = () => { setImage(""); changed(); };

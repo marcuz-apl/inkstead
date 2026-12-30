@@ -267,6 +267,7 @@ export const adminRoutes = [
     const e = content.save(kind, await readJson(ctx.req));
     return { slug: e.slug, hash: e.hash, draft: e.draft, date: e.date, live: e.live, scheduled: e.scheduled, url: e.url };
   })],
+  ["POST", /^\/admin\/api\/read-markdown$/, api(async (ctx) => content.readMarkdown(String((await readJson(ctx.req)).text || "")))],
   ["POST", /^\/admin\/api\/render$/, api(async (ctx) => ({ html: render(String((await readJson(ctx.req)).body || "")) }))],
   ["GET", /^\/admin\/api\/versions\/(post|page)\/([^/]+)$/, api((ctx, kind, slug) => content.versions(kind, slug))],
   ["GET", /^\/admin\/api\/version\/(\d+)$/, api((ctx, id) => content.version(Number(id)))],

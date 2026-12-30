@@ -67,6 +67,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 ## The panel
 
 - Drafts save by themselves while you write. A published post changes only when you press Update.
+- Paste a whole `.md` file into the editor, or drop the file there. The Markdown stays exactly as it is. If the file begins with a title, date, tags or a summary, the editor offers to put them into the fields. Pictures that are still on your computer are listed, and you can choose them all at once.
 - Publish asks "now or later". A scheduled post appears by itself while the blog is running.
 - Ctrl+K finds any post, page, tag or setting. Inside the text it makes a link. Ctrl+S saves.
 - Tags can be added, renamed, merged and deleted on their own page. Posts left without a tag are listed there as Untagged.

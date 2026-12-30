@@ -6,7 +6,7 @@ import { isMap, parseDocument } from "yaml";
 import { config } from "./config.js";
 import { all, get, run, transaction } from "./db.js";
 import { UserError } from "./errors.js";
-import { plainText, render, summary } from "./markdown.js";
+import { plainText, render, renderInline, summary } from "./markdown.js";
 
 export const kinds = { post: "posts", page: "pages" };
 // A file may be in any folder below posts or pages; its name alone is the address. New posts go to posts/<year>/<month>.
@@ -44,6 +44,42 @@ export function parse(source, slug = "") {
     ...more, title: text(data.title) || slug, date, draft: data.draft === true, tags: [...new Set(tags)],
     image: text(data.image), imageAlt: text(data.imageAlt), description: text(data.description), body,
   };
+}
+
+// What the top of a Markdown file from somewhere else says, for text that is pasted or dropped into the editor.
+// Other programs use other names for the same things. Nothing is saved here.
+const alsoCalled = {
+  title: ["title"], date: ["date", "publishdate", "published", "publishedat", "pubdate", "created", "createdat"], tags: ["tags", "tag", "categories", "category", "keywords"], description: ["description", "summary", "excerpt", "abstract"],
+  slug: ["slug", "permalink"], image: ["image", "cover", "coverimage", "featuredimage", "featureimage", "thumbnail", "banner", "hero"], imageAlt: ["imagealt", "coveralt", "featureimagealt"], imageCaption: ["imagecaption", "featureimagecaption"],
+  seoTitle: ["seotitle", "metatitle"], seoDescription: ["seodescription", "metadescription"], canonical: ["canonical", "canonicalurl"],
+};
+export function readMarkdown(source) {
+  const start = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/^\s*\n/, "");
+  const { head, body } = split(start), found = {}, ignored = [];
+  let rest = start;
+  if (head.trim()) {
+    const doc = parseDocument(head);
+    if (doc.errors.length && /^[\w-]+:/m.test(head)) return { error: doc.errors[0].message.split("\n")[0].replace(/:$/, "") };
+    if (isMap(doc.contents)) {
+      const text = (v) => (v === null || v === undefined || typeof v === "object" ? "" : String(v).trim());
+      const one = (v) => (v && typeof v === "object" && !Array.isArray(v) ? text(v.url || v.src || v.image || v.path) : text(Array.isArray(v) ? v[0] : v));
+      const tags = [];
+      for (const [key, value] of Object.entries(doc.toJS() || {})) {
+        const name = key.toLowerCase().replace(/[^a-z]/g, ""), field = Object.keys(alsoCalled).find((f) => alsoCalled[f].includes(name));
+        if (field === "tags") tags.push(...(Array.isArray(value) ? value : text(value).split(",")).map((t) => (t && typeof t === "object" ? text(t.name) : text(t)).replace(/,/g, " ").replace(/^#/, "")).filter((t) => slugify(t)));
+        else if (field === "slug") found.slug ||= slugify(text(value).split("/").filter(Boolean).at(-1) || "");
+        else if (field) found[field] ||= field === "image" ? one(value) : text(value);
+        else ignored.push(key);
+      }
+      if (tags.length) found.tags = [...new Map(tags.map((t) => [slugify(t), t])).values()];
+      rest = body;
+    }
+  }
+  // The first line as a title: "# Title", or "Title" with ==== below it. The page shows the title by itself.
+  const line = rest.match(/^\s*(?:#[ \t]+([^\n]+?)(?:[ \t]+#+)?[ \t]*(?:\n|$)|([^\n#>|\-\s][^\n]*)\n=+[ \t]*(?:\n|$))/), heading = line ? plainText(renderInline(line[1] || line[2])) : "";
+  const isTitle = !!heading && (!found.title || slugify(found.title) === slugify(heading));
+  for (const k of Object.keys(found)) if (!found[k]?.length) delete found[k];
+  return { found: { ...(isTitle && { title: heading }), ...found }, ignored, fromHeading: isTitle && !found.title, body: isTitle ? rest.slice(line[0].length).replace(/^\n+/, "") : rest, withHeading: rest };
 }
 
 // Changes only the fields we know, so anything else written by hand at the top of a file stays.

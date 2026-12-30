@@ -20,6 +20,7 @@
   <div class="write">
     {%- if fileError %}<p class="notice bad" role="alert">There is a mistake at the top of this file: {{ fileError }}. The blog keeps showing the last good copy. Correct the file by hand, or save here to write a clean one.</p>{% endif %}
     <p class="notice" id="banner" role="alert" hidden></p>
+    <div class="notice" id="pictures" role="status" hidden><span class="grow"></span><label class="button">Choose them<input type="file" id="pictures-file" class="unseen" accept="image/*,video/*" multiple></label><button type="button" class="quiet-button" id="pictures-later">Later</button></div>
     <div class="cover">
       <button type="button" class="quiet-button" id="image-pick">{{ ui.icon("image") }} Add a main image</button>
       <img id="image-shown" alt="" hidden>
@@ -53,7 +54,7 @@
       </div>
     </div>
     <div class="panes" id="panes">
-      <textarea id="body" aria-label="Text, in Markdown" placeholder="Begin writing, in Markdown. Paste or drop images straight into the text." spellcheck="true"></textarea>
+      <textarea id="body" aria-label="Text, in Markdown" placeholder="Begin writing, in Markdown. Paste a whole .md file, or drop files and images straight into the text." spellcheck="true"></textarea>
       <iframe id="preview" title="Text as it will look" sandbox="allow-same-origin"></iframe>
     </div>
     </div>
@@ -109,6 +110,13 @@
   <h2 id="published-title"></h2>
   <p id="published-what"></p>
   <div class="actions"><a class="button main" id="published-view" target="_blank">View it</a><button type="button" id="published-copy" data-copy="">Copy link</button><button type="button" data-close>Close</button></div>
+</dialog>
+<dialog id="top" class="ready" aria-labelledby="top-title">
+  <h2 id="top-title">Use what is at the top of this text?</h2>
+  <p class="hint">The ticked lines go into the fields of this {{ kind }} and leave the text. Everything else stays exactly as you pasted it.</p>
+  <ul class="rows" id="top-list"></ul>
+  <p class="hint" id="top-ignored"></p>
+  <div class="actions"><button type="button" class="main" id="top-use">Use the ticked ones</button><button type="button" data-close>Leave the text as it is</button></div>
 </dialog>
 <dialog id="full" class="full" aria-labelledby="full-title">
   <div class="head"><h2 id="full-title">Preview</h2><div class="actions"><button type="button" data-width="" aria-pressed="true">Computer</button><button type="button" data-width="390px" aria-pressed="false">Phone</button><button type="button" data-close>Close</button></div></div>
