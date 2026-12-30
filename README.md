@@ -17,7 +17,7 @@ Blog: http://localhost:4400. Admin: http://localhost:4400/admin
 
 The first time, `/admin` asks for a setup code. It is in `data/setup-code.txt` and in the window where the blog runs. There is no default password. Forgot yours? Run `npm run reset-password`; posts and settings stay.
 
-Two-step sign-in with an authenticator app is under Account and backup: set it up with a QR code, turn it off, revoke a lost phone, or require it for everyone. If you lose your phone, sign in with a recovery code. If those are gone too, run `npm run reset-mfa` on the computer that runs the blog; the password stays.
+Two-step sign-in with an authenticator app is under Settings, Account: set it up with a QR code, turn it off, revoke a lost phone, or require it for everyone. If you lose your phone, sign in with a recovery code. If those are gone too, run `npm run reset-mfa` on the computer that runs the blog; the password stays.
 
 ## Write by hand
 

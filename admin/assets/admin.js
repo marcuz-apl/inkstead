@@ -56,12 +56,31 @@ if (upload) {
 // Small screens: the menu folds away.
 $("menu-button")?.addEventListener("click", () => $("menu-button").setAttribute("aria-expanded", $("side-bar").classList.toggle("open")));
 
+// The menu of the user opens above their name.
+const who = $("who"), whoMenu = $("who-menu");
+if (who) {
+  whoMenu.addEventListener("toggle", (e) => {
+    who.setAttribute("aria-expanded", e.newState === "open");
+    if (e.newState !== "open") return;
+    const at = who.getBoundingClientRect(), up = at.top > whoMenu.offsetHeight + 16;
+    whoMenu.style.left = `${at.left}px`;
+    whoMenu.style.top = `${up ? at.top - whoMenu.offsetHeight - 8 : at.bottom + 8}px`;
+  });
+  addEventListener("resize", () => whoMenu.hidePopover());
+  for (const b of whoMenu.querySelectorAll("[data-look]")) b.onclick = () => {
+    const { look } = b.dataset;
+    document.cookie = `look=${look}; path=/admin; samesite=lax; max-age=${look ? 31_536_000 : 0}${location.protocol === "https:" ? "; secure" : ""}`;
+    if (look) document.documentElement.dataset.look = look; else delete document.documentElement.dataset.look;
+    for (const o of whoMenu.querySelectorAll("[data-look]")) o.setAttribute("aria-pressed", o === b);
+  };
+}
+
 // Ctrl+K: jump to anything.
 const finder = $("finder");
 if (finder) {
   const places = [["New post", "/admin/posts/new"], ["New page", "/admin/pages/new"], ["Analytics: page views", "/admin"], ["Posts", "/admin/posts"], ["Pages", "/admin/pages"], ["Tags", "/admin/tags"], ["Media: images and files", "/admin/media"], ["Trash", "/admin/trash"],
-    ["Settings: name, language, time zone, author", "/admin/settings/general"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: hero on the home page", "/admin/settings/design#hero"], ["Settings: footer and social links", "/admin/settings/navigation#footerMenu"], ["Settings: count page views", "/admin/settings/general#counting"], ["Settings: meta data, search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
-    ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Download a backup", "/admin/account"]];
+    ["Settings: name, language, time zone", "/admin/settings/general"], ["Your profile: name, picture, about you", "/admin/settings/profile"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: hero on the home page", "/admin/settings/design#hero"], ["Settings: footer and social links", "/admin/settings/navigation#footerMenu"], ["Settings: count page views", "/admin/settings/general#counting"], ["Settings: meta data, search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
+    ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Download a backup", "/admin/account#backup"]];
   let turn = 0, at = 0;
   const links = () => [...$("finder-list").querySelectorAll("a")];
   const mark = (n) => { const all = links(); if (!all.length) return; at = (n + all.length) % all.length; all.forEach((l, i) => l.classList.toggle("on", i === at)); all[at].scrollIntoView({ block: "nearest" }); };

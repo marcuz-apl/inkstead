@@ -161,9 +161,9 @@ test("the author is the name chosen at setup, until another one is set", async (
   assert.match(await text("/old/"), /"name":"Tester"/);
   assert.match(await text("/feed.xml"), /<dc:creator>Tester</);
   assert.equal((await blog.get("/author/tester/")).status, 200);
-  await blog.form("/admin/settings/general", { authorName: "Someone Else", authorSlug: "" });
+  await blog.form("/admin/settings/profile", { authorName: "Someone Else", authorSlug: "" });
   assert.match(await text("/old/"), /by <a href="\/author\/someone-else\/">Someone Else<\/a>/);
-  await blog.form("/admin/settings/general", { authorName: "", authorSlug: "" });
+  await blog.form("/admin/settings/profile", { authorName: "", authorSlug: "" });
   assert.match(await text("/old/"), />Tester<\/a>/);
 });
 test("the icon colour can be changed", async () => {
@@ -293,7 +293,7 @@ test("added code loosens the rules for public pages only", async () => {
 });
 test("every admin page opens, and asks for a sign-in", async () => {
   await blog.save("post", { title: "Tagged", body: "x", tags: ["Topic"] });
-  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/members", "/media", "?days=365", "?days=x", "/trash", "/account", ...["general", "design", "navigation", "sharing", "code"].map((g) => `/settings/${g}`)];
+  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/members", "/media", "?days=365", "?days=x", "/trash", "/account", ...["general", "profile", "design", "navigation", "sharing", "code"].map((g) => `/settings/${g}`)];
   for (const p of pages) assert.equal((await blog.get(`/admin${p}`)).status, 200, p);
   for (const p of [...pages, "/backup"]) assert.equal((await blog.get(`/admin${p}`, { cookie: "" })).status, 303, p);
   for (const p of ["find", "media", "versions/post/tagged"]) assert.equal((await blog.get(`/admin/api/${p}`, { cookie: "" })).status, 401, p);
@@ -314,6 +314,11 @@ test("the design preview shows choices without saving them", async () => {
   assert.equal((await see("home", { accent: "red;}" })).status, 400);
   assert.doesNotMatch(await (await blog.get("/")).text(), /Not saved yet/);
   assert.match((await (await see("post", {})).json()).html, /class="prose"/);
+});
+test("the chosen appearance is used from the first moment", async () => {
+  const html = async (look) => (await blog.get("/admin", { cookie: `${blog.cookie}; look=${look}` })).text();
+  assert.match(await html("dark"), /<html lang="en" data-look="dark">/);
+  assert.match(await html('x"><b>'), /<html lang="en">/);
 });
 test("the scripts of the panel can share a page", () => { // two of them declaring the same name would stop the second
   const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");

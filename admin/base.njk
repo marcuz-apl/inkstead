@@ -1,6 +1,6 @@
 {% import "parts.njk" as ui %}
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if look %} data-look="{{ look }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,7 +29,7 @@
           <p class="nav-label" id="nav-0">General settings</p>
           <a href="/admin/settings/general#blog" data-words="name web address url description">{{ ui.icon("title") }}Title and tagline</a>
           <a href="/admin/settings/general#time" data-words="date">{{ ui.icon("clock") }}Language and time zone</a>
-          <a href="/admin/settings/general#author" data-words="name bio picture">{{ ui.icon("person") }}Author</a>
+          <a href="/admin/settings/profile#author" data-words="author name bio picture">{{ ui.icon("person") }}Your profile</a>
           <a href="/admin/settings/sharing#sharing" data-words="meta data seo image description">{{ ui.icon("layers") }}Meta data</a>
           <a href="/admin/settings/navigation#socialLinks" data-words="social links email linkedin x">{{ ui.icon("link") }}Social accounts</a>
           <a href="/admin/settings/general#counting" data-words="page views count statistics privacy">{{ ui.icon("trend") }}Analytics</a>
@@ -83,7 +83,14 @@
         {%- if section != "settings" and section != "account" %}
         {{ item("/admin/settings/general", "Settings", "settings", false) }}
         {%- endif %}
-        <form method="post" action="/admin/logout" class="who"><a class="who-link" href="/admin/account" title="Account and backup">{% if authorImage %}<img class="face" src="{{ authorImage }}" alt="">{% else %}<span class="face" aria-hidden="true">{{ user | first | upper }}</span>{% endif %}<span class="who-name">{{ user }}<small>Inkstead {{ appVersion }}</small></span></a><button class="icon" aria-label="Sign out {{ user }}" title="Sign out">{{ ui.icon("out") }}</button></form>
+        <button type="button" class="who" id="who" popovertarget="who-menu">{% if authorImage %}<img class="face" src="{{ authorImage }}" alt="">{% else %}<span class="face" aria-hidden="true">{{ user | first | upper }}</span>{% endif %}<span class="who-name">{{ user }}<small>Inkstead {{ appVersion }}</small></span>{{ ui.icon("updown") }}</button>
+        <div popover id="who-menu" class="who-menu" aria-label="Your menu">
+          <a href="/admin/settings/profile">{{ ui.icon("person") }}Your profile</a>
+          <div class="looks" role="group" aria-label="Appearance"><span>{{ ui.icon("moon") }}Appearance</span>
+            {%- for l in [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["", "System", "device"]] %}<button type="button" data-look="{{ l[0] }}" aria-pressed="{{ 'true' if l[0] == look else 'false' }}" aria-label="{{ l[1] }}" title="{{ l[1] }}">{{ ui.icon(l[2]) }}</button>{% endfor %}
+          </div>
+          <form method="post" action="/admin/logout"><button>{{ ui.icon("out") }}Sign out</button></form>
+        </div>
       </div>
     </div>
   </header>

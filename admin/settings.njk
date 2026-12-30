@@ -2,7 +2,11 @@
 {% import "parts.njk" as ui %}
 {% block content %}
 <div class="narrow">
+{%- if group == "profile" %}
+<header class="me">{% if form.authorImage %}<img src="{{ form.authorImage }}" alt="">{% else %}<span class="face" aria-hidden="true">{{ form.authorName | first | upper }}</span>{% endif %}<div><h1>{{ form.authorName }}</h1><p class="hint"><a href="/author/{{ form.authorSlug | urlencode }}/" target="_blank">/author/{{ form.authorSlug }}/</a></p></div></header>
+{%- else %}
 <h1>{{ heading or title }}</h1>
+{%- endif %}
 <nav class="tabs" aria-label="Settings">
   {%- for g in groups %}<a href="/admin/settings/{{ g[0] }}"{% if g[0] == group %} aria-current="page"{% endif %}>{{ g[1].title }}</a>{% endfor %}
 </nav>
@@ -21,18 +25,28 @@
     {% call ui.row("language", "Language", "A code such as en or zh-CN.") %}<input id="language" class="short" name="language" value="{{ form.language }}" required aria-describedby="language-hint">{% endcall %}
     {% call ui.row("timeZone", "Time zone", "") %}<input id="timeZone" class="medium" name="timeZone" value="{{ form.timeZone }}" list="zones" required><datalist id="zones"></datalist><p class="hint" id="local-time"></p>{% endcall %}
   </section>
-  <section class="sheet" id="author">
-    <h2>Author</h2>
-    <p class="hint">Who your readers see as the writer.</p>
-    {% call ui.row("authorName", "Name shown on posts") %}<input id="authorName" name="authorName" value="{{ form.authorName }}" placeholder="The name chosen at setup">{% endcall %}
-    {% call ui.row("authorSlug", "Address", "The end of the author page's address.") %}<div class="joined"><span>/author/</span><input id="authorSlug" name="authorSlug" value="{{ form.authorSlug }}" placeholder="made-from-the-name" aria-describedby="authorSlug-hint"></div>{% endcall %}
-    {% call ui.row("authorBio", "About the author", "Shown under every post. Leave empty to show nothing.", true) %}<textarea id="authorBio" name="authorBio" rows="3" aria-describedby="authorBio-hint">{{ form.authorBio }}</textarea>{% endcall %}
-    {{ ui.imageField("authorImage", form.authorImage, "Picture", "Shown beside the text about the author.") }}
-  </section>
   <section class="sheet" id="counting">
     <h2>Analytics</h2>
     <p class="hint">Decide what is counted on your blog.</p>
     <label class="switch"><span>Count page views<small class="hint" id="countViews-hint">One number per page and day. No cookies, and nothing about the visitor is kept.</small></span><input type="hidden" name="countViews" value="no"><input type="checkbox" name="countViews" value="yes"{% if form.countViews != "no" %} checked{% endif %} aria-describedby="countViews-hint"></label>
+  </section>
+  {%- elif group == "profile" %}
+  <section class="sheet" id="author">
+    <h2>Profile</h2>
+    <p class="hint">What your readers see about you.</p>
+    {% call ui.row("authorName", "Full name", "Shown on your posts.") %}<input id="authorName" name="authorName" aria-describedby="authorName-hint" value="{{ form.authorName }}" placeholder="The name chosen at setup">{% endcall %}
+    {% call ui.row("authorSlug", "Address", "The end of the author page's address.") %}<div class="joined"><span>/author/</span><input id="authorSlug" name="authorSlug" value="{{ form.authorSlug }}" placeholder="made-from-the-name" aria-describedby="authorSlug-hint"></div>{% endcall %}
+    {% call ui.row("authorBio", "About you", "Shown under every post. Leave empty to show nothing.", true) %}<textarea id="authorBio" name="authorBio" rows="3" aria-describedby="authorBio-hint">{{ form.authorBio }}</textarea>{% endcall %}
+    {{ ui.imageField("authorImage", form.authorImage, "Picture", "Shown beside the text about you, and at the bottom of the menu here.") }}
+  </section>
+  <section class="sheet" id="signing-in">
+    <h2>Signing in and links</h2>
+    <ul class="rows">
+      <li><div class="grow"><span class="row-title">User name</span><p class="hint">{{ user }}</p></div></li>
+      <li><div class="grow"><span class="row-title">Password</span><p class="hint">••••••••••••</p></div><a class="button quiet-button" href="/admin/account#password">Change</a></li>
+      <li><div class="grow"><span class="row-title">Two-step sign-in</span><p class="hint">{{ "On" if mfa else "Off" }}</p></div><a class="button quiet-button" href="/admin/account#mfa">{{ "Manage" if mfa else "Set up" }}</a></li>
+      <li><div class="grow"><span class="row-title">Social accounts</span><p class="hint">The icons in the footer of your blog.</p></div><a class="button quiet-button" href="/admin/settings/navigation#socialLinks">Edit</a></li>
+    </ul>
   </section>
   {%- elif group == "navigation" %}
   {%- for m in [["menu", "Main menu", "At the left of the header, and in the menu on phones."], ["footerMenu", "Footer menu", "At the left of the footer."], ["socialLinks", "Social accounts", "Icons at the right of the footer. Email, LinkedIn and X have their own icon, and any other address gets a globe. For email, write the address as <code>mailto:you@example.org</code>."]] %}

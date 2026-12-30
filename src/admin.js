@@ -3,10 +3,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import * as auth from "./auth.js";
 import { appVersion, config } from "./config.js";
+import { render } from "./markdown.js";
 import * as content from "./content.js";
 import { UserError } from "./errors.js";
 import { adminHeaders, clientOf, cookies, fromOwnPage, readBody, readForm, readJson, redirect, send, sendFile } from "./http.js";
-import { render } from "./markdown.js";
 import { postPage, sitePreview } from "./public.js";
 import { getSettings, keptTags, refreshSettings, saveSettings, withSettings, saveTagInfo, tagInfo } from "./settings.js";
 import { adminPage } from "./templates.js";
@@ -14,8 +14,9 @@ import { viewReport, viewsBySlug } from "./views.js";
 import { zip } from "./zip.js";
 
 const started = Date.now().toString(36);
+const lookOf = (req) => { const { look } = cookies(req); return ["light", "dark"].includes(look) ? look : ""; }; // chosen in the menu of the user, kept in the browser
 const show = (ctx, name, data = {}, status = 200) =>
-  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
+  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, look: lookOf(ctx.req), counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
 const json = (ctx, value, status = 200) => send(ctx, status, "application/json", JSON.stringify(value), adminHeaders);
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
 
@@ -359,7 +360,8 @@ function mfaPage(ctx, error) {
 }
 
 const settingsGroups = {
-  general: { title: "General", heading: "General settings", keys: ["countViews", "title", "description", "url", "language", "timeZone", "authorName", "authorSlug", "authorBio", "authorImage"] },
+  general: { title: "General", heading: "General settings", keys: ["countViews", "title", "description", "url", "language", "timeZone"] },
+  profile: { title: "Your profile", keys: ["authorName", "authorSlug", "authorBio", "authorImage"] },
   design: { title: "Design", keys: ["headerName", "iconColor", "home", "heroImage", "heroText", "accent", "logo", "icon", "announcement", "footer", "customCss"] },
   navigation: { title: "Navigation", heading: "Navigation and social accounts", keys: ["menu", "footerMenu", "socialLinks"] },
   sharing: { title: "Meta data", keys: ["seoTitle", "seoDescription", "shareImage"] },
@@ -367,5 +369,5 @@ const settingsGroups = {
 };
 function settingsPage(ctx, group, form = {}, error) {
   if (!Object.hasOwn(settingsGroups, group)) throw new UserError("There is no such page in the admin panel.", 404);
-  show(ctx, group === "design" ? "design.njk" : "settings.njk", { title: settingsGroups[group].title, heading: settingsGroups[group].heading, section: "settings", group, groups: Object.entries(settingsGroups), form: { ...getSettings(), ...form }, error: error?.message }, error?.status || 200);
+  show(ctx, group === "design" ? "design.njk" : "settings.njk", { title: settingsGroups[group].title, heading: settingsGroups[group].heading, section: "settings", group, mfa: ctx.session.mfa, groups: Object.entries(settingsGroups), form: { ...getSettings(), ...form }, error: error?.message }, error?.status || 200);
 }
