@@ -431,22 +431,13 @@ if (design) {
 }
 
 // ---- Email posting --------------------------------------------------------
-if ($("mail-form")) {
-  const form = $("mail-form"), said = $("mail-said"), test = $("mail-test"), make = $("mail-make");
+if ($("mail-test")) {
+  const said = $("mail-said"), test = $("mail-test");
   test.hidden = false;
-  if (make) make.hidden = false;
   test.onclick = async () => {
     said.classList.remove("bad-text"); said.textContent = "Connecting…"; test.disabled = true;
-    try { said.textContent = (await request("/admin/api/email/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) })).message; }
+    try { said.textContent = (await request("/admin/api/email/test", { method: "POST" })).message; }
     catch (e) { said.classList.add("bad-text"); said.textContent = e.message; }
     test.disabled = false;
-  };
-  // Without letters and numbers that look alike
-  if (make) make.onclick = () => {
-    const signs = "abcdefghjkmnpqrstuvwxyz23456789", bytes = crypto.getRandomValues(new Uint8Array(16));
-    $("mail-secret").value = [...bytes].map((n) => signs[n % signs.length]).join("").replace(/(.{4})(?=.)/g, "$1-");
-    $("mail-secret").focus(); $("mail-secret").select();
-    make.textContent = "Make another";
-    said.classList.remove("bad-text"); said.textContent = "Copy the secret word before you save. It isn't shown again.";
   };
 }

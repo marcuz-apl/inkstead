@@ -9,7 +9,8 @@ import { start } from "./helper.js";
 import { certificate, email, mailbox } from "./mailbox.js";
 
 const secret = "quiet-river-9", password = "app password of the mailbox", png = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.from("rest")]);
-const details = (more = {}) => ({ on: "yes", host: "localhost", port: String(box.port), user: "blog@blog.example", password, sender: "Me@example.org", secret, checker: "mx.blog.example", ...more });
+// What .env holds. The blog reads it again each time.
+const save = (more = {}) => writeFileSync(join(blog.dir, ".env"), Object.entries({ GMAIL_ADDRESS: "blog@blog.example", GMAIL_APP_PASSWORD: password, MAILBOX_SERVER: "localhost", MAILBOX_PORT: box.port, MAILBOX_CHECKER: "mx.blog.example", POST_SENDER: "Me@example.org", POST_SECRET: secret, ...more }).map(([k, v]) => `${k}=${v}\n`).join(""));
 let blog, box, dir;
 before(async () => {
   const tls = certificate();
@@ -22,46 +23,48 @@ before(async () => {
 after(async () => { await blog.stop(); await box.stop(); rmSync(dir, { recursive: true, force: true }); });
 
 const card = async () => (await (await blog.get("/admin/settings/advanced")).text()).match(/<section class="sheet" id="email">[\s\S]*?<\/section>/)[0];
-const save = (values) => blog.form("/admin/settings/email", values);
 const posts = () => readdirSync(join(blog.dir, "data/content/posts"), { recursive: true }).filter((f) => f.endsWith(".md")).map((f) => f.split(/[\\/]/).pop()).sort();
 const look = () => blog.form("/admin/settings/email/check", {});
 const send = async (mail, size) => { const was = posts(); box.deliver(typeof mail === "string" ? mail : email(mail), size); await look(); return { made: posts().filter((p) => !was.includes(p)), row: (await card()).match(/Latest emails[\s\S]*?<li>([\s\S]*?)<\/li>/)?.[1].replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ") }; };
 const refused = async (mail, reason, size) => { const r = await send(mail, size); assert.deepEqual(r.made, []); assert.match(r.row, reason); assert.match(r.row, /Refused/); return r.row; };
 const files = { "post.md": "Text" };
 
-test("email posting is off until it is set up, and only for the owner", async () => {
-  assert.match(await card(), /Off<\/span>/);
+test("email posting is off until .env is filled in, and only for the owner", async () => {
+  assert.match(await card(), /Off<\/span>[\s\S]*With a Gmail address instead/);
+  save({ GMAIL_APP_PASSWORD: "", POST_SECRET: "short" });
+  assert.match(await card(), /Off<\/span>[\s\S]*GMAIL_APP_PASSWORD is empty[\s\S]*POST_SECRET needs at least 10/);
+  save({ GMAIL_ADDRESS: "", GMAIL_APP_PASSWORD: "" });
+  assert.match(await card(), /RESEND_API_KEY is empty\. Fill it in, or GMAIL_ADDRESS/);
   await look();
-  assert.deepEqual(box.seen, []);
-  assert.equal((await save({ on: "yes" })).status, 400);
-  assert.equal((await save(details({ secret: "short" }))).status, 400);
-  assert.equal((await save(details({ sender: "me" }))).status, 400);
-  for (const [path, body] of [["/admin/api/email/test", "{}"], ["/admin/settings/email", ""], ["/admin/settings/email/check", ""]]) assert.notEqual((await blog.post(path, body, { cookie: "" })).status, 200);
-  assert.equal((await blog.post("/admin/settings/email", new URLSearchParams(details()), { origin: "https://evil.example" })).status, 403);
+  save();
+  for (const path of ["/admin/api/email/test", "/admin/settings/email", "/admin/settings/email/check"]) {
+    assert.notEqual((await blog.post(path, "", { cookie: "" })).status, 200);
+    assert.equal((await blog.post(path, "", { origin: "https://evil.example" })).status, 403);
+  }
   assert.deepEqual(box.seen, []);
 });
 test("the connection is tested, always encrypted, and nothing secret comes back", async () => {
-  const tryIt = async (v) => { const r = await blog.post("/admin/api/email/test", JSON.stringify(details(v))); return { status: r.status, ...(await r.json()) }; };
+  const tryIt = async (v) => { save(v); const r = await blog.post("/admin/api/email/test", ""); return { status: r.status, ...(await r.json()) }; };
   assert.match((await tryIt()).message, /Connected/);
-  assert.match((await tryIt({ password: "wrong" })).error, /refused/);
+  assert.match((await tryIt({ GMAIL_APP_PASSWORD: "wrong" })).error, /refused/);
   const other = await mailbox({ user: "x", password: "x", tls: certificate() }); // a certificate nobody vouches for
-  assert.match((await tryIt({ port: String(other.port) })).error, /could not prove/);
+  assert.match((await tryIt({ MAILBOX_PORT: other.port })).error, /could not prove/);
   assert.deepEqual(other.seen, []);
   await other.stop();
-  assert.match((await tryIt({ port: new URL(blog.base).port })).error, /encrypted/);
-  box.deliver(email({ files: { "old.md": "# Before it was on" } }));
-  assert.equal((await save(details())).status, 303);
-  assert.deepEqual(posts(), []); // what was there before doesn't count
+  assert.match((await tryIt({ MAILBOX_PORT: new URL(blog.base).port })).error, /encrypted/);
+  save();
   const page = await card();
-  assert.match(page, /On<\/span>/);
+  assert.match(page, /On<\/span>[\s\S]*Collected from a mailbox[\s\S]*blog@blog\.example[\s\S]*me@example\.org/);
   for (const s of [secret, password]) assert.ok(!page.includes(s));
-  // The saved password goes to no other server
-  assert.equal((await save(details({ password: "", host: "elsewhere.example" }))).status, 400);
-  assert.match((await tryIt({ password: "", host: "elsewhere.example" })).error, /password again/);
-  assert.match((await tryIt({ password: "" })).message, /Connected/);
   const zip = Buffer.from(await (await blog.get("/admin/backup")).arrayBuffer()), settingsFile = inflateRawSync(zip.subarray(30 + zip.readUInt16LE(26) + zip.readUInt16LE(28))).toString(); // the first file in it
   assert.match(settingsFile, /"title": "Inkstead"/);
-  for (const s of [secret, "mx.blog.example", "blog@blog.example", "me@example.org", "localhost"]) assert.ok(!settingsFile.toLowerCase().includes(s));
+  for (const s of [secret, password, "mx.blog.example", "blog@blog.example", "me@example.org", "localhost"]) assert.ok(!settingsFile.toLowerCase().includes(s));
+});
+test("the first look also takes emails of the last day, but nothing older", async () => {
+  box.deliver(email({ files: { "a.md": "# Too old" } }), undefined, Date.now() - 3 * 86_400_000);
+  box.deliver(email({ files: { "a.md": "# Just before" } }));
+  await look();
+  assert.deepEqual(posts(), ["just-before.md"]);
 });
 test("an email with a Markdown file becomes a draft, with its pictures", async () => {
   const text = "---\r\ntitle: From my phone\r\ndate: 2026-03-04\r\ntags: [Linux, NAS]\r\nsummary: Short.\r\ncover: img/top.png\r\nslug: phone\r\n---\r\n\r\n# From my phone\r\n\r\n![Rack](img/my%20rack.png \"T\") `![x](img/top.png)` ![no](gone.png)\r\n\r\n<script>alert(1)</script>\r\n\r\n<b onclick=\"x()\">bold</b> [a](javascript:alert(1))\r\n\r\n| a | b |\r\n| - | - |\r\n| 1 | 2 |\r\n";
@@ -134,28 +137,36 @@ test("the same email makes one post, and no post is ever replaced", async () => 
   assert.deepEqual((await send({ files: { "x.md": "---\ntitle: Login\nslug: admin\n---\nx" } })).made, ["login.md"]); // an address of the blog itself
   box.renumber(); // the server numbers its emails anew: nothing is read twice
   assert.equal((await look()).status, 303);
-  assert.equal(posts().length, 5);
+  assert.equal(posts().length, 6);
 });
 test("publishing at once is a choice, and a draft in the file stays a draft", async () => {
-  assert.equal((await save(details({ password: "", secret: "", publish: "yes" }))).status, 303);
+  assert.equal((await blog.form("/admin/settings/email", { publish: "yes" })).status, 303);
   assert.match((await send({ files: { "x.md": "# Out now\n\n<img src=x onerror=alert(1)>" } })).row, /Published/);
   const page = await (await blog.get("/out-now/")).text();
   assert.match(page, /&lt;img src=x/);
   assert.match((await send({ files: { "x.md": "---\ntitle: Wait\ndraft: true\n---\nx" } })).row, /Draft/);
   assert.match((await send({ files: { "x.md": "---\ntitle: Later\ndate: 2099-01-01\n---\nx" } })).row, /Scheduled/);
-  await save(details({ password: "", secret: "" }));
+  await blog.form("/admin/settings/email", {});
 });
-test("a wrong password stops the checks, and switching off stops everything", async () => {
-  await save(details({ password: "wrong", secret: "" }));
-  assert.match(await card(), /refused the user name or password[\s\S]*Checking has stopped/);
-  await save(details({ on: "", password, secret: "" }));
+test("a changed .env counts at once", async () => {
+  save({ GMAIL_APP_PASSWORD: "wrong" });
+  await look();
+  assert.match(await card(), /refused the address or password/);
+  save({ GMAIL_ADDRESS: "", GMAIL_APP_PASSWORD: "" });
   const n = box.seen.length;
   box.deliver(email({ files: { "x.md": "# While it was off" } }));
   await look();
   assert.equal(box.seen.length, n);
-  await save(details({ secret: "" }));
-  assert.ok(!posts().includes("while-it-was-off.md"));
-  assert.deepEqual((await send({ files: { "x.md": "# On again" } })).made, ["on-again.md"]);
+  assert.match(await card(), /Off<\/span>/);
+  save();
+  await look();
+  assert.ok(posts().includes("while-it-was-off.md"));
+  // With a Resend key as well, the mailbox is left alone
+  const m = box.seen.length;
+  save({ RESEND_API_KEY: "re_x y" });
+  assert.match(await card(), /Collected from Resend[\s\S]*isn't used, because there is a Resend key/);
+  await look();
+  assert.equal(box.seen.length, m);
 });
 test("nothing secret is in the log, and there are no unexpected errors", () => {
   for (const s of [secret, password]) assert.ok(!blog.log().includes(s));

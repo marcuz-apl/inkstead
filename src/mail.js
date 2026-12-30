@@ -1,5 +1,5 @@
-// Email posting: reads the emails that came in for the blog, and turns those of the owner into drafts. They come from
-// Resend, set up in the file .env, or else from a mailbox, set up in the panel.
+// Email posting: collects the emails that came in for the blog, and turns those of the owner into drafts. They come from
+// Resend, or else from a Gmail address or another mailbox. Which one, and its key or password, is in the file .env.
 // Both are only read. Nothing there is changed, and the blog never sends an email.
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
@@ -14,84 +14,70 @@ import { oneEmail, original, received, tryKey } from "./resend.js";
 
 const every = 5 * 60_000, day = 86_400_000, largest = 25 * 1024 * 1024, atOnce = 100, perDay = 20, keptRejected = 50;
 
-// These are in a table of their own, not among the settings, so they are never part of a backup or sent to the browser.
-const blank = { on: "", host: "", port: "993", user: "", password: "", sender: "", secret: "", checker: "", publish: "", place: "", next: "", resendSince: "", resendSeen: "", via: "", checkedAt: "", problem: "", stopped: "" };
+// How far it got and what happened. In a table of its own, so it is never part of a backup.
+const blank = { publish: "", place: "", next: "", resendSince: "", resendSeen: "", via: "", checkedAt: "", problem: "" };
 const read = () => ({ ...blank, ...Object.fromEntries(all("SELECT key, value FROM mail").map((r) => [r.key, r.value])) });
 const write = (values) => transaction(() => { for (const [k, v] of Object.entries(values)) run("INSERT INTO mail VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", k, String(v)); });
-const tellable = ({ password, secret, place, next, resendSince, resendSeen, ...rest }) => ({ ...rest, hasPassword: !!password, hasSecret: !!secret, knownChecker: checkerFor(rest.host) });
 
-// With a key in .env, everything but "Publish at once" comes from there, and the mailbox in the panel isn't used.
-function viaResend() {
-  const get = (name) => env(name).trim(), key = get("RESEND_API_KEY");
-  if (!key) return null;
-  const r = { key, address: get("RESEND_ADDRESS").toLowerCase(), sender: get("POST_SENDER").toLowerCase(), secret: get("POST_SECRET"), wrong: [] };
-  if (!/^[\x21-\x7e]+$/.test(key)) r.wrong.push("RESEND_API_KEY holds a space or a sign that no key has.");
-  if (r.address && !isAddress(r.address)) r.wrong.push("RESEND_ADDRESS must be a whole address, such as post@example.resend.app.");
-  if (!r.sender) r.wrong.push("POST_SENDER is empty. It is the address you send from.");
-  else if (!isAddress(r.sender)) r.wrong.push("POST_SENDER must be one whole address, such as you@example.org.");
-  if (!r.secret) r.wrong.push("POST_SECRET is empty. It is the secret word for the subject.");
-  else if (!isSecret(r.secret)) r.wrong.push("POST_SECRET needs at least 10 characters and no spaces.");
-  return r;
-}
-
-// For the settings page: everything but the key, the password and the secret word.
-function state() {
-  const s = tellable(read()), r = viaResend(), via = r ? "resend" : "";
-  if (s.via !== via) Object.assign(s, { checkedAt: "", problem: "", stopped: "" }); // that was about the other way
-  return r ? { ...s, on: r.wrong.length ? "" : "yes", sender: r.sender, resend: { address: r.address, wrong: r.wrong, hasSecret: !!r.secret } } : s;
-}
-export const mailState = () => ({ ...state(), log: all("SELECT * FROM mail_log ORDER BY id DESC LIMIT 20").map((r) => ({ ...r, there: !!r.slug && !!content.entry("post", r.slug) })) });
-
-// ---- Settings -------------------------------------------------------------
+// ---- What .env says -------------------------------------------------------
 
 const isSecret = (v) => v.length >= 10 && !/\s/.test(v);
 const isAddress = (v) => /^[^\s@<>",;:]+@[^\s@<>",;:]+\.[^\s@<>",;:]+$/.test(v);
-function checked(form, needAll) {
-  const old = read(), text = (k) => (typeof form[k] === "string" ? form[k].trim() : old[k]);
-  const s = { host: text("host").toLowerCase(), port: text("port") || "993", user: text("user"), sender: text("sender").toLowerCase(), checker: text("checker").toLowerCase(), password: form.password || "", secret: (form.secret || "").trim() };
-  if (s.host && !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(s.host)) throw new UserError("The mail server must be a name such as imap.gmail.com.");
-  if (!/^\d{1,5}$/.test(s.port) || Number(s.port) < 1 || Number(s.port) > 65535) throw new UserError("The port must be a number. It is nearly always 993.");
-  // A saved password belongs to one mailbox. It must not go to another server because someone changed the name of it.
-  const moved = s.host !== old.host || s.port !== old.port || s.user !== old.user;
-  if (!s.password) {
-    if (moved && old.password && needAll) throw new UserError("You changed the mailbox, so enter its password again.");
-    s.password = moved ? "" : old.password;
+
+// Read again each time, so a change works at once. "wrong" lists what is missing. null: nothing is filled in.
+// With both a Resend key and a mailbox, Resend is used.
+function setup() {
+  const get = (name) => env(name).trim(), key = get("RESEND_API_KEY"), user = get("GMAIL_ADDRESS"), password = get("GMAIL_APP_PASSWORD"), wrong = [];
+  const s = { via: key || !(user || password) ? "resend" : "mailbox", sender: get("POST_SENDER").toLowerCase(), secret: get("POST_SECRET"), wrong };
+  if (![key, user, password, s.sender, s.secret].some(Boolean)) return null;
+  if (s.via === "resend") {
+    Object.assign(s, { key, address: get("RESEND_ADDRESS").toLowerCase(), spare: !!(user && password) });
+    if (!key) wrong.push("RESEND_API_KEY is empty. Fill it in, or GMAIL_ADDRESS and GMAIL_APP_PASSWORD instead.");
+    else if (!/^[\x21-\x7e]+$/.test(key)) wrong.push("RESEND_API_KEY holds a space or a sign that no key has.");
+    if (s.address && !isAddress(s.address)) wrong.push("RESEND_ADDRESS must be a whole address, such as post@example.resend.app.");
+  } else {
+    const host = get("MAILBOX_SERVER").toLowerCase() || "imap.gmail.com", port = get("MAILBOX_PORT") || "993";
+    // Google shows an app password in four groups. The spaces between them don't belong to it.
+    Object.assign(s, { host, port, address: user, password: host === "imap.gmail.com" ? password.replace(/\s/g, "") : password, checker: get("MAILBOX_CHECKER").toLowerCase() || checkerFor(host) });
+    if (!user) wrong.push("GMAIL_ADDRESS is empty. It is the address of the blog's mailbox.");
+    else if (!isAddress(user)) wrong.push("GMAIL_ADDRESS must be a whole address, such as yourblog@gmail.com.");
+    if (!password) wrong.push("GMAIL_APP_PASSWORD is empty. It is an app password, not your normal one.");
+    if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(host)) wrong.push("MAILBOX_SERVER must be a name such as imap.example.org.");
+    if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) wrong.push("MAILBOX_PORT must be a number. It is nearly always 993.");
+    if (s.checker && !/^[a-z0-9.-]+$/.test(s.checker)) wrong.push("MAILBOX_CHECKER can only hold letters, numbers, points and hyphens.");
   }
-  s.secret ||= old.secret;
-  if (needAll && !(s.host && s.user && s.password)) throw new UserError("Fill in the mail server, the user name and the password first.");
-  return { s, old, moved };
+  if (!s.sender) wrong.push("POST_SENDER is empty. It is the address you send from.");
+  else if (!isAddress(s.sender)) wrong.push("POST_SENDER must be one whole address, such as you@example.org.");
+  if (!s.secret) wrong.push("POST_SECRET is empty. It is the secret word for the subject.");
+  else if (!isSecret(s.secret)) wrong.push("POST_SECRET needs at least 10 characters and no spaces.");
+  return s;
 }
 
-export function saveMail(form) {
-  const publish = form.publish === "yes" ? "yes" : "";
-  if (viaResend()) return write({ publish });
-  const on = form.on === "yes" ? "yes" : "", { s, old, moved } = checked(form, on === "yes");
-  if (s.sender && !isAddress(s.sender)) throw new UserError("Your own address must be complete, such as you@example.org.");
-  if (s.checker && !/^[a-z0-9.-]+$/.test(s.checker)) throw new UserError("The name of your mail server can only hold letters, numbers, points and hyphens.");
-  if (form.secret?.trim() && !isSecret(s.secret)) throw new UserError("The secret word needs at least 10 characters and no spaces.");
-  if (on && !s.sender) throw new UserError("Enter the address you will send from.");
-  if (on && !s.secret) throw new UserError("Choose a secret word first.");
-  // Emails from before it was switched on are not for the blog.
-  const fresh = moved || !old.on;
-  write({ ...s, on, publish, problem: "", stopped: "", ...(fresh && { place: "", next: "" }) });
+// For the settings page: whether the key, the password and the secret word are there, but never what they are.
+export function mailState() {
+  const { publish, via, checkedAt, problem } = read(), s = setup();
+  const known = s && via === s.via ? { checkedAt, problem } : {}; // otherwise that was about the other way
+  return { publish, ...known, on: !!s && !s.wrong.length, set: s && { via: s.via, gmail: s.host === "imap.gmail.com", address: s.address, sender: s.sender, spare: !!s.spare, wrong: s.wrong, hasKey: !!(s.key || s.password), hasSecret: !!s.secret },
+    log: all("SELECT * FROM mail_log ORDER BY id DESC LIMIT 20").map((r) => ({ ...r, there: !!r.slug && !!content.entry("post", r.slug) })) };
 }
+export const saveMail = (form) => write({ publish: form.publish === "yes" ? "yes" : "" });
 
 // ---- The connection -------------------------------------------------------
 
 // Always encrypted from the first byte, and only with a server that can prove its name. The library writes no log,
 // since a log could hold the password.
 const connection = (s) => {
-  const client = new ImapFlow({ host: s.host, port: Number(s.port), secure: true, auth: { user: s.user, pass: s.password }, logger: false, disableAutoIdle: true, connectionTimeout: 15_000, greetingTimeout: 10_000, socketTimeout: 60_000, tls: { minVersion: "TLSv1.2", rejectUnauthorized: true } });
+  const client = new ImapFlow({ host: s.host, port: Number(s.port), secure: true, auth: { user: s.address, pass: s.password }, logger: false, disableAutoIdle: true, connectionTimeout: 15_000, greetingTimeout: 10_000, socketTimeout: 60_000, tls: { minVersion: "TLSv1.2", rejectUnauthorized: true } });
   client.on("error", () => {}); // the waiting command fails too, and that one is reported
   return client;
 };
 function explain(e, host) {
   if (e instanceof UserError) return e.message;
   if (host === "Resend") return `Resend didn't answer, or this computer is offline${/^[A-Z_]{3,40}$/.test(e.cause?.code || "") ? ` (${e.cause.code})` : ""}.`;
-  if (e.authenticationFailed) return "The mail server refused the user name or password. Gmail and many others need an app password here, not your normal one.";
+  if (e.authenticationFailed) return "The mail server refused the address or password. Gmail needs an app password here, not your normal one. Checking goes on when the password in .env changes.";
   if (["ENOTFOUND", "EAI_AGAIN"].includes(e.code)) return `There is no mail server called ${host}, or this computer is offline.`;
   if (/CERT|SELF_SIGNED|ISSUER|ALTNAME|SIGNATURE/.test(e.code || "")) return `${host} could not prove that it is the right server, so nothing was sent to it.`;
-  if (/SSL|TLS|EPROTO/.test(e.code || "")) return "The mail server didn't offer an encrypted connection on this port. Use port 993.";
+  if (/SSL|TLS|EPROTO/.test(e.code || "")) return "The mail server didn't offer an encrypted connection on this port. It is nearly always 993.";
   return `The mail server at ${host} didn't answer${/^[A-Z_]{3,40}$/.test(e.code || "") ? ` (${e.code})` : ""}.`;
 }
 async function withInbox(s, work) {
@@ -103,18 +89,15 @@ async function withInbox(s, work) {
   } finally { try { await client.logout(); } catch { client.close(); } }
 }
 
-export async function testMail(form) {
-  const r = viaResend();
-  if (r) {
-    if (r.wrong.length) throw new UserError(r.wrong.join(" "));
-    try { await tryKey(r.key); } catch (e) { throw new UserError(explain(e, "Resend")); }
-    return { message: "Connected. Resend accepted the key, and the blog can read the emails that came in." };
-  }
-  const { s } = checked(form, true);
+export async function testMail() {
+  const s = setup();
+  if (!s) throw new UserError("Nothing is filled in yet. The steps are above.");
+  if (s.wrong.length) throw new UserError(s.wrong.join(" "));
   try {
+    if (s.via === "resend") { await tryKey(s.key); return { message: "Connected. Resend accepted the key, and the blog can collect the emails that came in." }; }
     const count = await withInbox(s, (c) => c.mailbox.exists);
     return { message: `Connected. The connection is encrypted, and the inbox holds ${count} email${count === 1 ? "" : "s"}.` };
-  } catch (e) { throw new UserError(explain(e, s.host)); }
+  } catch (e) { throw new UserError(explain(e, s.via === "resend" ? "Resend" : s.host)); }
 }
 
 // ---- Emails ---------------------------------------------------------------
@@ -160,11 +143,11 @@ function makePost({ subject }, { name, text, pictures, ignored }, publish) {
   }
 }
 
-async function take(client, uid, s) {
+async function take(client, uid, s, publish) {
   const mail = await client.fetchOne(uid, { headers: true, size: true }, { uid: true });
   if (!mail || !mail.headers) return;
-  const who = await checkSender(mail.headers, { sender: s.sender, secret: s.secret, checker: s.checker || checkerFor(s.host) });
-  await accept(who, { top: mail.headers, size: mail.size, publish: s.publish, source: async () => (await client.fetchOne(uid, { source: { maxLength: largest } }, { uid: true })).source });
+  const who = await checkSender(mail.headers, s);
+  await accept(who, { top: mail.headers, size: mail.size, publish, source: async () => (await client.fetchOne(uid, { source: { maxLength: largest } }, { uid: true })).source });
 }
 
 async function takeFromResend({ id }, r, publish) {
@@ -204,37 +187,44 @@ async function accept(who, { top, size, source, publish }) {
   run("UPDATE mail_log SET state = ?, reason = ?, slug = ? WHERE id = ?", r.state || "rejected", r.reason || "", r.slug || "", id);
 }
 
-let running;
-// "after": also wait for a look that is going on, which may still use older settings
-export async function checkMail(after = false) { if (after) while (running) await running; return (running ||= look().finally(() => { running = undefined; })); }
+let running, refused = ""; // the mailbox and password that were refused: asking again and again can lock a mailbox
+const which = (s) => JSON.stringify([s?.via, s?.key, s?.host, s?.port, s?.address, s?.password, s?.sender, s?.secret]);
+export const checkMail = () => (running ||= look().finally(() => { running = undefined; }));
 async function look() {
-  const r = viaResend();
-  if (r) return r.wrong.length ? undefined : lookAtResend(r);
-  const s = read();
-  if (!s.on) return;
-  let problem = "", stopped = "";
+  const s = setup();
+  if (s && !s.wrong.length) await (s.via === "resend" ? lookAtResend(s) : lookInMailbox(s));
+}
+
+// The first look goes back a day: someone who has just set this up may have sent an email already.
+async function lookInMailbox(s) {
+  let problem = "";
+  refused = "";
   try {
     await withInbox(s, async (client) => {
-      const { uidValidity, uidNext } = client.mailbox, place = String(uidValidity);
-      if (s.place !== place) return write({ place, next: uidNext }); // the first look: only what comes from now on counts
-      const uids = (client.mailbox.exists ? await client.search({ uid: `${s.next}:*` }, { uid: true }) : []) || [];
-      for (const uid of uids.filter((n) => n >= Number(s.next)).sort((a, b) => a - b).slice(0, atOnce)) {
-        const now = read();
-        if (!now.on || now.place !== place) return; // switched off or changed meanwhile
-        await take(client, uid, now);
+      const { uidValidity, uidNext, exists } = client.mailbox, place = `${s.host} ${s.address} ${uidValidity}`;
+      let { place: was, next } = read();
+      if (was !== place) {
+        const recent = (exists ? await client.search({ since: new Date(Date.now() - day) }, { uid: true }) : []) || [];
+        next = recent.reduce((a, b) => Math.min(a, b), uidNext);
+        write({ place, next });
+      }
+      const uids = (exists ? await client.search({ uid: `${next}:*` }, { uid: true }) : []) || [];
+      for (const uid of uids.filter((n) => n >= Number(next)).sort((a, b) => a - b).slice(0, atOnce)) {
+        if (which(setup()) !== which(s)) return; // changed meanwhile
+        await take(client, uid, s, read().publish);
         write({ next: uid + 1 });
       }
     });
   } catch (e) {
     problem = explain(e, s.host);
-    if (e.authenticationFailed) stopped = "yes"; // asking again and again with a wrong password can lock a mailbox
+    if (e.authenticationFailed) refused = which(s);
     else if (!e.code) console.error("Email posting:", e.message);
   }
-  write({ via: "", checkedAt: Date.now(), problem, stopped });
+  write({ via: "mailbox", checkedAt: Date.now(), problem });
 }
 
-// An email can show up a little late, so each look goes back ten minutes and leaves out what it has seen. The first look
-// goes back a day: someone who has just set this up may have sent an email already.
+// An email can show up a little late, so each look goes back ten minutes and leaves out what it has seen.
+// The first look goes back a day here too.
 async function lookAtResend(r) {
   let problem = "";
   try {
@@ -243,6 +233,7 @@ async function lookAtResend(r) {
     if (!s.resendSince) write({ resendSince: since });
     const mails = await received(r.key, new Date(since - (s.resendSince ? 600_000 : 0)).toISOString());
     for (const mail of mails.filter((m) => !seen.some(([id]) => id === m.id)).slice(0, atOnce)) {
+      if (which(setup()) !== which(r)) return; // changed meanwhile
       const at = Date.parse(mail.created_at) || newest;
       await takeFromResend(mail, r, read().publish);
       newest = Math.max(newest, at);
@@ -256,7 +247,8 @@ async function lookAtResend(r) {
   write({ via: "resend", checkedAt: Date.now(), problem });
 }
 export function startMail() {
-  const turn = () => { const s = read(); if (viaResend() || (s.on && !s.stopped)) checkMail().catch((e) => console.error("Email posting:", e)); };
+  run(`DELETE FROM mail WHERE key NOT IN (${Object.keys(blank).map(() => "?").join()})`, ...Object.keys(blank)); // version 0.6.0 kept the mailbox and its password here
+  const turn = () => { const s = setup(); if (s && which(s) !== refused) checkMail().catch((e) => console.error("Email posting:", e)); };
   setTimeout(turn, 10_000).unref();
   setInterval(turn, every).unref();
 }

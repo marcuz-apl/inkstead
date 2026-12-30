@@ -54,7 +54,7 @@ export async function checkSender(head, { sender: allowed, secret, checker, verd
     // Only the topmost line counts: the receiving server puts its own above anything the sender wrote.
     const [line] = of("authentication-results"), { server, results } = readResults(line || "");
     if (!line) return no("The mail server didn't say whether the sender is real.");
-    if (!within(server, checker.toLowerCase())) return no(checker ? "The check of the sender didn't come from your mail server." : "Your mail server isn't named yet, so its check of the sender can't be trusted. If you sent this email yourself, put this name in the field Name of your mail server.", { server: clean(server).slice(0, 100) });
+    if (!within(server, checker.toLowerCase())) return no(checker ? "The check of the sender didn't come from your mail server." : "Your mail server isn't named yet, so its check of the sender can't be trusted. If you sent this email yourself, put this name in .env as MAILBOX_CHECKER.", { server: clean(server).slice(0, 100) });
     const about = (method) => results.filter((r) => r.method === method);
     const dmarc = about("dmarc"), dkim = about("dkim").some((r) => {
       const by = r.props["header.d"] || (r.props["header.i"] || "").split("@").pop();

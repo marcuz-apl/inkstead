@@ -35,7 +35,7 @@ export async function mailbox({ user, password, tls }) {
       if (what === "LIST" || what === "LSUB") { say(`* ${what} (\\HasNoChildren) "/" INBOX`); return ok(); }
       if (what === "SELECT" || what === "EXAMINE") { say(`* ${mails.length} EXISTS`); say("* FLAGS (\\Seen)"); say(`* OK [UIDVALIDITY ${validity}] ok`); say(`* OK [UIDNEXT ${next}] ok`); return ok(what === "EXAMINE" ? "[READ-ONLY] done" : "[READ-WRITE] done"); }
       const wanted = (set) => { const [a, b] = set.split(":"), last = mails.at(-1)?.uid || 0, end = b === "*" ? Math.max(last, 0) : Number(b || a), from = Math.min(Number(a), end); return mails.filter((m) => m.uid >= from && m.uid <= Math.max(Number(a), end)); };
-      if (what === "UID SEARCH") { say(`* SEARCH ${wanted(rest.at(-1)).map((m) => m.uid).join(" ")}`.trim()); return ok(); }
+      if (what === "UID SEARCH") { say(`* SEARCH ${(/ SINCE /i.test(line) ? mails.filter((m) => m.at >= Date.parse(rest.at(-1).replace(/"/g, ""))) : wanted(rest.at(-1))).map((m) => m.uid).join(" ")}`.trim()); return ok(); }
       if (what === "UID FETCH") {
         for (const m of wanted(rest[1])) {
           const part = /BODY(?:\.PEEK)?\[HEADER\]/i.test(line) ? ["BODY[HEADER]", m.raw.slice(0, m.raw.indexOf("\r\n\r\n") + 4)] : /BODY(?:\.PEEK)?\[\]/i.test(line) ? [/\[\]<0/.test(line) ? "BODY[]<0>" : "BODY[]", m.raw] : null;
@@ -48,7 +48,7 @@ export async function mailbox({ user, password, tls }) {
     }
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  return { port: server.address().port, seen, renumber: () => { validity++; }, deliver: (raw, size) => { mails.push({ uid: next++, raw, size }); }, stop: () => { for (const s of sockets) s.destroy(); return new Promise((r) => server.close(r)); } };
+  return { port: server.address().port, seen, renumber: () => { validity++; }, deliver: (raw, size, at = Date.now()) => { mails.push({ uid: next++, raw, size, at }); }, stop: () => { for (const s of sockets) s.destroy(); return new Promise((r) => server.close(r)); } };
 }
 
 // A stand-in for Resend: the list of emails that came in, one of them, and the original for download.

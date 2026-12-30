@@ -96,51 +96,43 @@
     <p class="hint">For posts that you send to the blog. Email it an <code>.md</code> file with its pictures, and it becomes a draft. <strong>The blog only receives emails. It never sends any</strong>, not even an answer.</p>
     {%- if mail.on %}
     <div class="mail-state" role="status">
-      <p>{% if mail.problem %}<strong class="bad-text">{{ mail.problem }}</strong>{% if mail.stopped %} Checking has stopped until you save new details.{% endif %}{% elif mail.checkedAt %}Last checked {{ mail.checkedAt | int | dateTime }}. The blog looks for new emails every five minutes.{% else %}Not checked yet.{% endif %}</p>
+      <p>{% if mail.problem %}<strong class="bad-text">{{ mail.problem }}</strong>{% elif mail.checkedAt %}Last checked {{ mail.checkedAt | int | dateTime }}. The blog looks for new emails every five minutes.{% else %}Not checked yet.{% endif %}</p>
       <button type="submit" form="mail-check">Check now</button>
     </div>
     {%- endif %}
-    {%- if mail.resend %}
-    <h3>Received through Resend</h3>
-    <p class="hint">Set in the file <code>.env</code> in the blog's folder. Change it there and load this page again.</p>
-    {%- if mail.resend.wrong.length %}
-    <div class="mail-state" role="status"><div><strong class="bad-text">Not finished yet</strong><ul>{% for w in mail.resend.wrong %}<li>{{ w }}</li>{% endfor %}</ul></div></div>
+    {%- if mail.set %}
+    {%- set how = "Resend" if mail.set.via == "resend" else ("Gmail" if mail.set.gmail else "a mailbox") %}
+    <h3>Collected from {{ how }}</h3>
+    <p class="hint">Set in the file <code>.env</code> in the blog's folder. Change it there and load this page again. The {{ "key" if mail.set.via == "resend" else ("app password" if mail.set.gmail else "password") }} only lets Inkstead open the mailbox and collect the emails.{% if mail.set.spare %} The Gmail address in <code>.env</code> isn't used, because there is a Resend key.{% endif %}</p>
+    {%- if mail.set.wrong.length %}
+    <div class="mail-state" role="status"><div><strong class="bad-text">Not finished yet</strong><ul>{% for w in mail.set.wrong %}<li>{{ w }}</li>{% endfor %}</ul></div></div>
     {%- endif %}
     <dl class="mail-set">
-      <div><dt>API key</dt><dd>Set, and never shown here</dd></div>
-      <div><dt>Send posts to</dt><dd>{{ mail.resend.address or "Any name at your .resend.app address" }}</dd></div>
-      <div><dt>Your address</dt><dd>{{ mail.sender or "Missing" }}</dd></div>
-      <div><dt>Secret word</dt><dd>{{ "Set, and never shown here" if mail.resend.hasSecret else "Missing" }}</dd></div>
+      <div><dt>{{ "Key" if mail.set.via == "resend" else ("App password" if mail.set.gmail else "Password") }}</dt><dd>{{ "Set, and never shown here" if mail.set.hasKey else "Missing" }}</dd></div>
+      <div><dt>Send posts to</dt><dd>{{ mail.set.address or ("Any name at your .resend.app address" if mail.set.via == "resend" else "Missing") }}</dd></div>
+      <div><dt>Your address</dt><dd>{{ mail.set.sender or "Missing" }}</dd></div>
+      <div><dt>Secret word</dt><dd>{{ "Set, and never shown here" if mail.set.hasSecret else "Missing" }}</dd></div>
     </dl>
     <label class="switch"><span>Publish at once<small class="hint">Off: every email becomes a draft, and you publish it here. On: it is public as soon as it arrives, so anyone who gets into your mail account could publish.</small></span><input type="checkbox" name="publish" value="yes"{% if mail.publish %} checked{% endif %}></label>
     <div class="actions after"><button class="main">Save email posting</button><button type="button" id="mail-test" hidden>Test connection</button></div>
+    <p class="hint after" id="mail-said" role="status"></p>
     {%- else %}
     <h3>With Resend <span class="state scheduled">Recommended</span></h3>
-    <p class="hint"><a href="https://resend.com" target="_blank" rel="noopener">Resend</a> gives you an address that receives emails, so you need no mailbox and no domain. The free plan is enough: up to 100 emails a day.</p>
+    <p class="hint">An email needs a mailbox that is always online. <a href="https://resend.com" target="_blank" rel="noopener">Resend</a> gives you one, with an address that is ready to use. The free plan is enough: up to 100 emails a day. The key only lets Inkstead open the mailbox and collect the emails.</p>
     <ol class="mail-steps">
       <li>Make a Resend account only for this blog, because the key opens everything in the account.</li>
       <li>Find your address in Resend under <a href="https://resend.com/emails/receiving" target="_blank" rel="noopener">Emails, Receiving</a>: three dots, Receiving address. Any name in front of it works, such as <code>post@abc123.resend.app</code>.</li>
       <li>Make a key under <a href="https://resend.com/api-keys" target="_blank" rel="noopener">API keys</a>. Choose Full access: Sending access can't read emails.</li>
-      <li>In the blog's folder, copy <code>.env.example</code> to <code>.env</code>, unless <code>.env</code> is there already. Fill in the four lines, save it, and load this page again.</li>
+      <li>In the blog's folder, copy <code>.env.example</code> to <code>.env</code>, unless <code>.env</code> is there already. Fill in <code>RESEND_API_KEY</code>, <code>RESEND_ADDRESS</code>, <code>POST_SENDER</code> and <code>POST_SECRET</code>, save it, and load this page again.</li>
     </ol>
-    <details class="more" id="mail-imap"{% if mail.host or mail.on %} open{% endif %}><summary>With a mailbox instead</summary>
-    <label class="switch"><span>Take posts from a mailbox<small class="hint">Off until you switch it on. Only emails that arrive after that count.</small></span><input type="checkbox" name="on" value="yes"{% if mail.on %} checked{% endif %}></label>
-    <p class="hint">Make a new address for this. Don't use your own mailbox. For Gmail, turn on 2-Step Verification in the new account and make an <a href="https://support.google.com/accounts/answer/185833" target="_blank" rel="noopener">app password</a>. Outlook.com and Hotmail addresses can't be used, because Microsoft no longer allows a password here.</p>
-    {% call ui.row("mail-host", "Mail server", "The IMAP server. For Gmail: imap.gmail.com") %}<input id="mail-host" name="host" value="{{ mail.host }}" placeholder="imap.gmail.com" spellcheck="false" autocapitalize="off" aria-describedby="mail-host-hint">{% endcall %}
-    {% call ui.row("mail-user", "User name", "Nearly always the whole address of the mailbox.") %}<input id="mail-user" name="user" value="{{ mail.user }}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="mail-user-hint">{% endcall %}
-    {% call ui.row("mail-password", "Password", "Never shown again after saving. Leave it empty to keep the saved one." if mail.hasPassword else "For Gmail, the app password.") %}<input type="password" id="mail-password" name="password" autocomplete="new-password" aria-describedby="mail-password-hint"{% if mail.hasPassword %} placeholder="Saved"{% endif %}>{% endcall %}
-    <h3>Who may post</h3>
-    {% call ui.row("mail-sender", "Your address", "Emails from any other address are refused.") %}<input type="email" id="mail-sender" name="sender" value="{{ mail.sender }}" autocomplete="off" aria-describedby="mail-sender-hint">{% endcall %}
-    {% call ui.row("mail-secret", "Secret word", ("Never shown again after saving. Leave it empty to keep the saved one. " if mail.hasSecret else "") + "At least 10 characters, no spaces. Write it as the first or the last word of the subject; it is left out of the title. Capitals don't matter.") %}<input id="mail-secret" name="secret" minlength="10" maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="mail-secret-hint"{% if mail.hasSecret %} placeholder="Saved"{% endif %}><button type="button" class="plain" id="mail-make" hidden>Make one for me</button>{% endcall %}
-    <label class="switch"><span>Publish at once<small class="hint">Off: every email becomes a draft, and you publish it here. On: it is public as soon as it arrives, so anyone who gets into your mail account could publish.</small></span><input type="checkbox" name="publish" value="yes"{% if mail.publish %} checked{% endif %}></label>
-    <details class="more"{% if mail.host and not mail.knownChecker and not mail.checker %} open{% endif %}><summary>Port and check of the sender</summary>
-      {% call ui.row("mail-port", "Port", "993 for an encrypted connection. Nothing else is used.") %}<input id="mail-port" name="port" value="{{ mail.port }}" inputmode="numeric" aria-describedby="mail-port-hint">{% endcall %}
-      {% call ui.row("mail-checker", "Name of your mail server", "Known for Gmail and Fastmail, so leave it empty there. For others, send yourself one email: the list below then shows the name to put here.") %}<input id="mail-checker" name="checker" value="{{ mail.checker }}" placeholder="{{ mail.knownChecker or 'mx.example.org' }}" spellcheck="false" autocapitalize="off" aria-describedby="mail-checker-hint">{% endcall %}
-    </details>
-    <div class="actions after"><button class="main">Save mailbox</button><button type="button" id="mail-test" hidden>Test connection</button></div>
+    <details class="more"><summary>With a Gmail address instead</summary>
+      <ol class="mail-steps">
+        <li>Make a new Gmail address only for this blog. Don't use your own.</li>
+        <li>Turn on 2-Step Verification there, and make an <a href="https://support.google.com/accounts/answer/185833" target="_blank" rel="noopener">app password</a>.</li>
+        <li>In <code>.env</code>, leave <code>RESEND_API_KEY</code> empty, take the <code>#</code> away in front of <code>GMAIL_ADDRESS</code> and <code>GMAIL_APP_PASSWORD</code>, and fill those in with <code>POST_SENDER</code> and <code>POST_SECRET</code>.</li>
+      </ol>
     </details>
     {%- endif %}
-    <p class="hint after" id="mail-said" role="status"></p>
     {%- if mail.log.length %}
     <h3>Latest emails</h3>
     <ul class="rows">

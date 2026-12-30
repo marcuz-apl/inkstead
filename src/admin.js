@@ -42,7 +42,7 @@ const settingsMenu = [
     { id: "devices", name: "Signed-in devices", icon: "device", words: "sessions sign out" }] },
   { id: "advanced", name: "Advanced", url: "/admin/settings/advanced", items: [
     { id: "backup", name: "Backup and restore", icon: "download", words: "zip export import" },
-    { id: "email", name: "Email posting", icon: "mail", words: "resend env imap mailbox post by mail secret sender" },
+    { id: "email", name: "Email posting", icon: "mail", words: "resend gmail env app password imap mailbox post by mail secret sender" },
     { id: "code", name: "Added code", icon: "code", words: "head script html injection" }] },
 ];
 
@@ -343,13 +343,11 @@ export const adminRoutes = [
   ["GET", /^\/admin\/settings\/sharing$/, page((ctx) => go(ctx, "/admin/settings/general#sharing"))],
   ["GET", /^\/admin\/settings\/code$/, page((ctx) => go(ctx, "/admin/settings/advanced#code"))],
   ["POST", /^\/admin\/settings\/email$/, page(async (ctx) => {
-    const form = await readForm(ctx.req);
-    try { await saveMail(form); } catch (e) { if (!(e instanceof UserError)) throw e; return settingsPage(ctx, "advanced", {}, e, form); }
-    await checkMail(true);
+    saveMail(await readForm(ctx.req));
     go(ctx, "/admin/settings/advanced?done=email#email");
   })],
   ["POST", /^\/admin\/settings\/email\/check$/, page(async (ctx) => { await checkMail(); go(ctx, "/admin/settings/advanced?done=email-looked#email"); })],
-  ["POST", /^\/admin\/api\/email\/test$/, api(async (ctx) => testMail(await readJson(ctx.req)))],
+  ["POST", /^\/admin\/api\/email\/test$/, api(() => testMail())],
   ["GET", /^\/admin\/settings\/([a-z]+)$/, page((ctx, group) => settingsPage(ctx, group))],
   ["POST", /^\/admin\/settings\/([a-z]+)$/, page(async (ctx, group) => {
     const all = await readForm(ctx.req);
@@ -428,8 +426,8 @@ const settingsGroups = {
   design: ["headerName", "iconColor", "home", "heroImage", "heroText", "accent", "logo", "icon", "announcement", "footer", "customCss"],
   advanced: ["codeHead", "codeFoot"],
 };
-function settingsPage(ctx, group, form = {}, error, mailForm) {
+function settingsPage(ctx, group, form = {}, error) {
   if (!Object.hasOwn(settingsGroups, group)) throw new UserError("There is no such page in the admin panel.", 404);
   show(ctx, group === "design" ? "design.njk" : "settings.njk", { title: settingsMenu.find((g) => g.id === group)?.name || "Design", section: "settings", group, form: { ...getSettings(), ...form },
-    ...(group === "advanced" && { saved: savedBackups(), now: countNow(), mail: mailForm ? { ...mailState(), ...Object.fromEntries(["on", "host", "port", "user", "sender", "checker", "publish"].map((k) => [k, mailForm[k] || ""])) } : mailState() }), error: error?.message }, error?.status || 200);
+    ...(group === "advanced" && { saved: savedBackups(), now: countNow(), mail: mailState() }), error: error?.message }, error?.status || 200);
 }

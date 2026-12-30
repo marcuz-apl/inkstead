@@ -7,7 +7,7 @@ import { config } from "./config.js";
 
 const file = join(config.dataDir, "inkstead.db");
 export const db = new DatabaseSync(file, { timeout: 5000 });
-// It holds the sign-in and the password of the mailbox, so other users of this computer can't read it. Windows has
+// It holds the sign-in, so other users of this computer can't read it. Windows has
 // other rules, set on the folder. The two files beside it get the same rights from SQLite, unless they are older.
 if (process.platform !== "win32") for (const f of [file, `${file}-wal`, `${file}-shm`]) try { if (existsSync(f)) chmodSync(f, 0o600); } catch (e) { console.error(`Others on this computer may be able to read ${f}: ${e.message}`); }
 db.exec(`

@@ -30,7 +30,7 @@ const tryIt = async () => (await blog.post("/admin/api/email/test", "{}")).json(
 
 test("without a key nothing is asked, and the page says that the blog never sends", async () => {
   assert.match(await card(), /only receives emails\. It never sends any/);
-  assert.match(await card(), /Recommended[\s\S]*With a mailbox instead/);
+  assert.match(await card(), /Recommended[\s\S]*key only lets Inkstead open the mailbox[\s\S]*With a Gmail address instead/);
   await look();
   assert.deepEqual(box.seen, []);
 });
@@ -117,5 +117,5 @@ test("Resend is only read, the key goes nowhere else, and nothing secret is in t
   env({ RESEND_API_KEY: "" });
   await look();
   assert.equal(box.seen.length, n);
-  assert.match(await card(), /Off<\/span>/);
+  assert.match(await card(), /Off<\/span>[\s\S]*RESEND_API_KEY is empty/);
 });

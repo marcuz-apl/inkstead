@@ -82,48 +82,54 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 
 ## Posts by email
 
-You send an email to the blog, with one `.md` file and the pictures it uses, and it becomes a draft. The blog only receives emails. It never sends any, not even an answer. This is off until you set it up in one of two ways.
+You send an email to the blog, with one `.md` file and the pictures it uses, and it becomes a draft. The blog only receives emails. It never sends any, not even an answer.
 
-### With Resend (recommended)
+An email needs a mailbox that is always online, and the blog isn't one. So Resend or Gmail takes the email in, and the blog collects it there. The key or password only lets Inkstead open that mailbox and collect the emails.
 
-[Resend](https://resend.com) gives you an address that receives emails, so you need no mailbox and no domain. The free plan takes 100 emails a day.
-
-1. Make a Resend account only for the blog. The key below opens everything in the account.
-2. Find your address under [Emails, Receiving](https://resend.com/emails/receiving): three dots, Receiving address. Any name in front of it works, such as `post@abc123.resend.app`.
-3. Make a key under [API keys](https://resend.com/api-keys). It needs Full access, because Sending access can't read emails and there is nothing in between.
-4. Copy `.env.example` to `.env` in the same folder, and fill in these four lines:
+It is off until you fill in the file `.env`. Copy `.env.example` to `.env` in the same folder and open the copy in a text editor. What you save there works at once, without a restart. In a container, set the same names as environment variables instead.
 
 | Line | What |
 | --- | --- |
-| `RESEND_API_KEY` | The key |
-| `RESEND_ADDRESS` | The address you send your posts to. Emails to other addresses in the account are left alone. Empty: every address counts |
 | `POST_SENDER` | Your own address, the one you send from |
 | `POST_SECRET` | A secret word: at least 10 characters, no spaces and no `#` |
+| `RESEND_API_KEY` | For Resend: the key |
+| `RESEND_ADDRESS` | For Resend: the address you send your posts to. Emails to other addresses in the account are left alone. Empty: every address counts |
+| `GMAIL_ADDRESS` | For Gmail: the address of the blog's mailbox |
+| `GMAIL_APP_PASSWORD` | For Gmail: its app password |
 
-These lines work as soon as the file is saved, without a restart. Settings, Advanced, Email posting shows whether anything is missing and has a Test connection button. In a container, set them as environment variables instead.
+If both are filled in, Resend is used. Settings, Advanced, Email posting shows which one is in use and whether anything is missing, and has a Test connection button.
 
-The blog asks Resend for new emails, so it needs no public address of its own. The first time, it also takes emails of the last 24 hours. Resend keeps emails for 30 days on the free plan, so nothing is lost while the blog is off for a while. With a key in `.env`, a mailbox set up in the panel isn't used.
+### With Resend (recommended)
 
-### With a mailbox instead
+1. Make an account at [Resend](https://resend.com) only for the blog, because the key opens everything in the account. The free plan takes 100 emails a day, and you need no domain.
+2. Find your address under [Emails, Receiving](https://resend.com/emails/receiving): three dots, Receiving address. Any name in front of it works, such as `post@abc123.resend.app`.
+3. Make a key under [API keys](https://resend.com/api-keys). It needs Full access, because Sending access can't read emails and there is nothing in between.
+4. Fill in `RESEND_API_KEY`, `RESEND_ADDRESS`, `POST_SENDER` and `POST_SECRET`.
 
-1. Make a mailbox only for the blog. It needs IMAP and a password that works there. For Gmail: turn on 2-Step Verification in the new account and make an [app password](https://support.google.com/accounts/answer/185833). Outlook.com and Hotmail addresses don't work, since Microsoft no longer allows a password for this.
-2. Enter the mail server (`imap.gmail.com`), the user name and that password, and press Test connection.
-3. Enter the address you send from, and a secret word. Switch it on and save.
+Your emails pass through Resend, which keeps them for 30 days on the free plan. So nothing is lost while the blog is off for a while.
+
+### With a Gmail address
+
+1. Make a new Gmail address only for the blog. Don't use your own.
+2. Turn on 2-Step Verification there, and make an [app password](https://support.google.com/accounts/answer/185833).
+3. In `.env`, leave `RESEND_API_KEY` empty, take away the `#` in front of `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD`, and fill those in with `POST_SENDER` and `POST_SECRET`.
+
+Another mailbox works too if it has IMAP with a password. Fill in the two Gmail lines with its address and password, and add `MAILBOX_SERVER` (such as `imap.example.org`), `MAILBOX_PORT` if it isn't 993, and `MAILBOX_CHECKER` (see below). Outlook.com and Hotmail don't work, since Microsoft no longer allows a password for this.
 
 ### Sending a post
 
-Put the secret word first or last in the subject. Attach one `.md` file, and the pictures it uses. The blog looks for new emails every five minutes, while it is running. The email becomes a draft. "Publish at once" is a separate choice in the panel.
+Put the secret word first or last in the subject. Attach one `.md` file, and the pictures it uses. The blog looks for new emails every five minutes, while it is running. The first time, it also takes emails of the last 24 hours. The email becomes a draft. "Publish at once" is a separate choice in the panel.
 
 What keeps others out:
 
 - The connection is always encrypted, and Resend or the mail server has to prove its name.
-- Only your address is accepted, and only when Resend or the mail server confirms that it is real (DMARC or DKIM). Without a clear answer, the email is refused. A From line alone proves nothing. For a mail server other than Gmail or Fastmail, the blog has to know the name under which it writes this down: send yourself one email, and the list of refused emails shows that name. Enter it only if you recognise it.
+- Only your address is accepted, and only when Resend or the mail server confirms that it is real (DMARC or DKIM). Without a clear answer, the email is refused. A From line alone proves nothing. For a mail server other than Gmail or Fastmail, the blog has to know the name under which it writes this down: send yourself one email, and the list of refused emails shows that name. Put it in `MAILBOX_CHECKER`, but only if you recognise it.
 - The secret word must be right. It is taken out of the subject.
 - Pictures are recognised by what is in them, and SVG files are left out. HTML in the text is shown as text until you press Allow HTML in the editor (the line `html: false` in the file).
 - An email makes at most one post and never replaces one. The limits are 25 MB for each email, 1 MB for its text and 20 posts a day.
 - Refused emails get no answer, but are listed in the panel. Resend and the mailbox are only read, so nothing there changes.
 
-With Resend, the key and the secret word are only in `.env`, which Git leaves out and the backup file doesn't hold. The password and secret word for a mailbox are in `data/inkstead.db`, never shown again and not in the backup file. They are not encrypted there, because the blog has to use them, so keep `.env` and `data/` private.
+The key, the password and the secret word are only in `.env`. Git leaves that file out, the backup file doesn't hold it, and the panel never shows them. They are not encrypted there, because the blog has to use them, so keep `.env` private.
 
 ## Where things are
 
@@ -143,7 +149,7 @@ With Resend, the key and the secret word are only in `.env`, which Git leaves ou
 
 `data/` is made at the first start and is not part of the repository, so your posts and sign-in stay on your computer. Web addresses such as `/content/images/…` don't depend on where the folder is.
 
-To back up or move everything, stop the blog and copy the one folder `data/`, and the file `.env` if you made one. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, the mailbox for email posting, page views or earlier versions.
+To back up or move everything, stop the blog and copy the one folder `data/`, and the file `.env` if you made one. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, `.env`, page views or earlier versions.
 
 To bring a blog back, or move it to another computer, use Restore a backup under Settings, Backup and restore. It shows what is in the file before it replaces anything, and saves the blog of now to `data/backups/` first. The sign-in stays as it is.
 
