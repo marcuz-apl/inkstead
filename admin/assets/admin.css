@@ -123,6 +123,9 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .in-settings main { padding-top: 3.25rem; }
 .narrow > h1 { margin-bottom: 2.25rem; font-size: 1.4375rem; letter-spacing: -.015em; }
 .narrow .sheet { margin-bottom: 3rem; }
+/* Every other card has a tint of the ink blue, to tell them apart */
+.narrow section.sheet:nth-of-type(even) { background: color-mix(in srgb, var(--accent) 9%, var(--paper)); border-color: color-mix(in srgb, var(--accent) 20%, var(--line)); }
+.narrow section.sheet:nth-of-type(even) :is(.row, .rows li, .action) { border-color: color-mix(in srgb, var(--accent) 20%, var(--line)); }
 .narrow .sheet > h2 + .hint { color: var(--ink); }
 .narrow .row { grid-template-columns: minmax(0, 1fr); gap: .45rem; padding: 0; border: 0; margin-top: 1.6rem !important; }
 .narrow .row-about { padding: 0 !important; }
