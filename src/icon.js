@@ -19,7 +19,7 @@ export function iconSvg(colour) {
 
 // The sizes that browsers and phones ask for. 32 and 48 are the drawing alone; the larger ones fill the whole square.
 // A palette runs from the background colour to white, or from clear to the colour, so a new palette is a new colour.
-export function iconPng(size, colour) {
+function iconPng(size, colour) {
   const png = readFileSync(join(config.themeDir, `icon-${size}.png`)), at = png.indexOf("PLTE");
   if (!colour || at < 0) return png;
   const length = png.readUInt32BE(at - 4), clear = png.includes("tRNS");
@@ -31,9 +31,9 @@ export function iconPng(size, colour) {
 // ---- The app icons of the blog --------------------------------------------
 // Made from the Inkstead icon, or from a picture chosen as the blog's icon. The Design window makes the sizes
 // of a chosen picture in the browser, since resizing pictures would need a large library here.
-export const madeSizes = [32, 48, 180, 192, 512];
+const madeSizes = [32, 48, 180, 192, 512];
 const folder = join(config.contentDir, "images", madeFolder);
-export const isAppIcon = (url) => /^\/(?:icon(?:-\d+)?\.(?:svg|png)|favicon\.ico)(?:\?|$)/.test(url || "");
+const isAppIcon = (url) => /^\/(?:icon(?:-\d+)?\.(?:svg|png)|favicon\.ico)(?:\?|$)/.test(url || "");
 const ownIcon = () => { const { icon } = getSettings(); return icon && !isAppIcon(icon) ? icon : ""; };
 const sizeOf = (png) => (png.length > 33 && png.subarray(0, 8).toString("latin1") === "\x89PNG\r\n\x1a\n" && png.toString("latin1", 12, 16) === "IHDR" && png.readUInt32BE(16) === png.readUInt32BE(20) ? png.readUInt32BE(16) : 0);
 

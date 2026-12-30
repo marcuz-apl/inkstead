@@ -34,7 +34,7 @@ async function checkPassword(password, stored) {
 }
 const nobody = `${randomBytes(16).toString("base64url")}.${randomBytes(32).toString("base64url")}`;
 
-export function checkNewPassword(password, username = "") {
+function checkNewPassword(password, username = "") {
   if (typeof password !== "string" || password.length < 12) throw new UserError("The password needs at least 12 characters. A few random words work well.");
   if (password.length > 200) throw new UserError("The password can have at most 200 characters.");
   if (new Set(password.toLowerCase()).size < 5 || (username && password.toLowerCase() === username.toLowerCase())) throw new UserError("That password is too easy to guess.");

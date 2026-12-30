@@ -77,7 +77,7 @@ export async function checkSender(head, { sender: allowed, secret, checker, verd
 const starts = (bytes, text, at = 0) => bytes.subarray(at, at + text.length).toString("latin1") === text;
 // By its first bytes, not by its name. SVG isn't taken, since it can hold scripts.
 const pictureKind = (b) => (starts(b, "\x89PNG\r\n\x1a\n") ? ".png" : starts(b, "\xff\xd8\xff") ? ".jpg" : starts(b, "GIF87a") || starts(b, "GIF89a") ? ".gif" : starts(b, "RIFF") && starts(b, "WEBP", 8) ? ".webp" : starts(b, "ftypavif", 4) ? ".avif" : "");
-export const maxText = 1024 * 1024, maxPictures = 30;
+const maxText = 1024 * 1024, maxPictures = 30;
 
 export async function readAttachments(source) {
   const mail = await PostalMime.parse(source, { attachmentEncoding: "arraybuffer" }), pictures = new Map(), ignored = [], texts = [];

@@ -65,7 +65,6 @@ button.danger { color: var(--bad); }
 .icon > .i { margin: 0; }
 .icon:is(button, .button):hover { color: var(--accent); background: var(--tint); }
 .icon.danger:is(button, .button):hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); }
-.icon-space { width: 2.25rem; }
 button.plain { padding: 0; min-height: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
 button:disabled { opacity: .5; cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }

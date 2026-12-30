@@ -422,8 +422,8 @@ export function changeTag(oldName, newName) {
 
 export const imageTypes = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
 export const videoTypes = { ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".ogv": "video/ogg" };
-export const isVideo = (name) => extname(name).toLowerCase() in videoTypes;
-export const isImage = (name) => extname(name).toLowerCase() in imageTypes;
+const isVideo = (name) => extname(name).toLowerCase() in videoTypes;
+const isImage = (name) => extname(name).toLowerCase() in imageTypes;
 
 // Turns /content/images/… or /content/files/… into a path, or null for anything outside those two folders.
 export function mediaPath(url) {

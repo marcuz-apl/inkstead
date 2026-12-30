@@ -24,7 +24,7 @@ const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, 
 
 // The menu of the settings. Each group is one page, and each item is one card on it, with the same name and in the same order.
 // "words" also find it in the search. A test compares this with the pages.
-export const settingsMenu = [
+const settingsMenu = [
   { id: "general", name: "General settings", url: "/admin/settings/general", items: [
     { id: "blog", name: "Title and tagline", icon: "title", words: "name web address url description" },
     { id: "time", name: "Language and time zone", icon: "clock", words: "date" },
