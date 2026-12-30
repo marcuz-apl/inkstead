@@ -8,7 +8,7 @@ import { UserError } from "./errors.js";
 import { adminHeaders, clientOf, cookies, fromOwnPage, readBody, readForm, readJson, redirect, send, sendFile } from "./http.js";
 import { render } from "./markdown.js";
 import { postPage } from "./public.js";
-import { getSettings, refreshSettings, saveSettings, saveTagInfo, tagInfo } from "./settings.js";
+import { getSettings, keptTags, refreshSettings, saveSettings, saveTagInfo, tagInfo } from "./settings.js";
 import { adminPage } from "./templates.js";
 import { viewReport, viewsBySlug } from "./views.js";
 import { zip } from "./zip.js";
@@ -23,7 +23,7 @@ const messages = {
   settings: "Settings saved.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
   "mfa-off": "Two-step sign-in is off.", revoked: "The phone was unlinked and other devices were signed out. Link your new phone here.", required: "Two-step sign-in is now required for everyone.", optional: "Two-step sign-in is now optional.",
   recovered: "You signed in with a recovery code, which no longer works. If your phone is lost, revoke it below.",
-  trashed: "Moved to the trash.", restored: "Restored.", deleted: "Deleted for good.", tag: "Tag updated.", bulk: "Done.",
+  trashed: "Moved to the trash.", restored: "Restored.", deleted: "Deleted for good.", tag: "Tag updated.", "tag-added": "Tag added.", "tag-deleted": "Tag deleted. Posts with no other tag are now under Untagged.", bulk: "Done.",
 };
 
 // ---- Session cookie -------------------------------------------------------
@@ -86,6 +86,23 @@ const open = (name, title, work) => async (ctx) => {
 
 // ---- Pages ----------------------------------------------------------------
 
+// Tags of posts, and tags made on the Tags page that no post has yet.
+const allTags = () => {
+  const used = content.tagsOf(content.entries("post")), slugs = new Set(used.map((t) => t.slug));
+  return [...used, ...keptTags().filter((t) => !slugs.has(t.slug)).map((t) => ({ ...t, posts: [] }))].sort((a, b) => a.name.localeCompare(b.name));
+};
+const noTag = "-"; // stands for "Untagged" in the address of the post list; no real tag can have it
+const checkTagName = (name) => {
+  if (!content.slugify(name)) throw new UserError("Type a name for the tag, with at least one letter or number.");
+  if (name.includes(",")) throw new UserError("A tag can't hold a comma, since commas separate tags.");
+  if (content.slugify(name) === "untagged") throw new UserError("Posts without a tag are already listed as Untagged. Choose another name.");
+};
+function tagsPage(ctx, error, name) {
+  const posts = content.entries("post");
+  const tags = allTags().map((t) => ({ ...t, info: tagInfo(t.slug), only: t.posts.filter((p) => p.tags.every((x) => content.slugify(x) === t.slug)).length }));
+  show(ctx, "tags.njk", { title: "Tags", section: "tags", tags, untagged: posts.filter((p) => !p.tags.length).length, name, error: error?.message }, error?.status || 200);
+}
+
 const kindOf = { posts: "post", pages: "page" };
 
 const stateOf = (e) => (e.draft ? "draft" : e.scheduled ? "scheduled" : "published");
@@ -114,11 +131,12 @@ function listPage(ctx, section) {
   let items = query ? content.search(query, { onlyLive: false }).filter((e) => e.kind === kind) : every;
   items = items.map((e) => ({ ...e, about: e.about, state: stateOf(e), views: views.get(e.slug) || 0 }));
   if (status) items = items.filter((e) => e.state === status);
-  if (tag) items = items.filter((e) => e.tags.some((t) => content.slugify(t) === tag));
+  if (tag === noTag) items = items.filter((e) => !e.tags.length);
+  else if (tag) items = items.filter((e) => e.tags.some((t) => content.slugify(t) === tag));
   if (featured) items = items.filter((e) => e.featured);
   const order = { newest: (a, b) => b.date - a.date, oldest: (a, b) => a.date - b.date, changed: (a, b) => b.mtime - a.mtime, title: (a, b) => a.title.localeCompare(b.title), views: (a, b) => b.views - a.views }[sort];
   if (order) items.sort(order); // a search without a chosen order stays sorted by how well it matches
-  show(ctx, "list.njk", { title: kind === "post" ? "Posts" : "Pages", section, kind, items, query, status, tag, featured, sort, sorts: Object.entries(sorts), tags: content.tagsOf(every), count: countStates(every), total: every.length, here: ctx.url.search });
+  show(ctx, "list.njk", { title: kind === "post" ? "Posts" : "Pages", section, kind, items, query, status, tag, featured, sort, sorts: Object.entries(sorts), tags: allTags(), untagged: every.filter((e) => !e.tags.length).length, count: countStates(every), total: every.length, here: ctx.url.search });
 }
 
 function editPage(ctx, kind, slug) {
@@ -131,7 +149,7 @@ function editPage(ctx, kind, slug) {
     : { kind, slug: "", hash: "", title: "", date: null, tags: [], image: "", imageAlt: "", description: "", draft: true, body: "",
       featured: false, hideHeader: false, imageCaption: "", seoTitle: "", seoDescription: "", canonical: "", autoSlug: true };
   if (e?.error && !e.body) state.body = readFileSync(join(config.contentDir, content.kinds[kind], `${slug}.md`), "utf8");
-  show(ctx, "edit.njk", { title: e ? e.title : `New ${kind}`, section: content.kinds[kind], kind, fileError: e?.error, state, tagNames: content.tagsOf(content.entries("post")).map((t) => t.name) });
+  show(ctx, "edit.njk", { title: e ? e.title : `New ${kind}`, section: content.kinds[kind], kind, fileError: e?.error, state, tagNames: allTags().map((t) => t.name) });
 }
 
 const deviceName = (ua) => {
@@ -204,7 +222,7 @@ export const adminRoutes = [
   ["GET", /^\/admin\/api\/find$/, api((ctx) => {
     const q = (ctx.url.searchParams.get("q") || "").trim();
     const found = q ? content.search(q, { onlyLive: false }) : [...content.entries("post"), ...content.entries("page")].sort((a, b) => b.mtime - a.mtime);
-    const tags = q ? content.tagsOf(content.entries("post")).filter((t) => t.name.toLowerCase().includes(q.toLowerCase())) : [];
+    const tags = q ? allTags().filter((t) => t.name.toLowerCase().includes(q.toLowerCase())) : [];
     return [...found.slice(0, 8).map((e) => ({ title: e.title, note: `${e.kind}, ${stateOf(e)}`, url: `/admin/${content.kinds[e.kind]}/edit/${encodeURIComponent(e.slug)}` })),
       ...tags.slice(0, 4).map((t) => ({ title: t.name, note: "tag", url: `/admin/tags/${encodeURIComponent(t.slug)}` }))];
   })],
@@ -223,23 +241,32 @@ export const adminRoutes = [
   ["POST", /^\/admin\/media\/trash$/, page(async (ctx) => { content.trashMedia((await readForm(ctx.req)).url || ""); go(ctx, "/admin/media?done=trashed"); })],
 
   // Tags
-  ["GET", /^\/admin\/tags\/?$/, page((ctx) => show(ctx, "tags.njk", { title: "Tags", section: "tags", tags: content.tagsOf(content.entries("post")).map((t) => ({ ...t, info: tagInfo(t.slug) })) }))],
+  ["GET", /^\/admin\/tags\/?$/, page((ctx) => tagsPage(ctx))],
+  ["POST", /^\/admin\/tags\/?$/, page(async (ctx) => {
+    const name = ((await readForm(ctx.req)).name || "").trim(), slug = content.slugify(name);
+    try {
+      checkTagName(name);
+      if (allTags().some((t) => t.slug === slug)) throw new UserError(`The tag ${name} already exists.`);
+    } catch (e) { if (!(e instanceof UserError)) throw e; return tagsPage(ctx, e, name); }
+    saveTagInfo(slug, slug, { name, description: "", image: "" });
+    go(ctx, "/admin/tags?done=tag-added");
+  })],
   ["GET", /^\/admin\/tags\/([^/]+)$/, page((ctx, slug) => {
-    const tag = content.tagsOf(content.entries("post")).find((t) => t.slug === slug);
-    if (!tag) throw new UserError("No post has this tag any more.", 404);
+    const tag = allTags().find((t) => t.slug === slug);
+    if (!tag) throw new UserError("This tag no longer exists.", 404);
     show(ctx, "tag.njk", { title: tag.name, section: "tags", tag, info: tagInfo(slug) });
   })],
   ["POST", /^\/admin\/tags\/([^/]+)$/, page(async (ctx, slug) => {
     const form = await readForm(ctx.req);
     const remove = form.action === "remove", name = (form.name || "").trim();
-    if (!remove && !name) throw new UserError("Type a name for the tag.");
+    if (!remove) checkTagName(name);
     const image = (form.image || "").trim();
     if (image && !/^(\/(?!\/)|https:\/\/)/i.test(image)) throw new UserError("The image address must start with / or https://");
-    const tag = content.tagsOf(content.entries("post")).find((t) => t.slug === slug);
-    if (!tag) throw new UserError("No post has this tag any more.", 404);
+    const tag = allTags().find((t) => t.slug === slug);
+    if (!tag) throw new UserError("This tag no longer exists.", 404);
     if (remove || name !== tag.name || tag.posts.some((p) => !p.tags.includes(name))) content.changeTag(slug, remove ? "" : name);
-    saveTagInfo(slug, remove ? "" : content.slugify(name), { description: (form.description || "").trim(), image });
-    go(ctx, "/admin/tags?done=tag");
+    saveTagInfo(slug, remove ? "" : content.slugify(name), { name, description: (form.description || "").trim(), image });
+    go(ctx, `/admin/tags?done=${remove ? "tag-deleted" : "tag"}`);
   })],
 
   // Trash

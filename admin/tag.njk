@@ -10,7 +10,7 @@
   {{ parts.imageField("image", info.image, "Image for sharing", "Shown when someone shares the tag's page.") }}
   <div class="actions"><button class="main">Save tag</button></div>
 </form>
-<h2>Remove</h2>
-<form method="post" action="/admin/tags/{{ tag.slug | urlencode }}" data-confirm="Remove the tag {{ tag.name }} from {{ tag.posts.length }} post{{ '' if tag.posts.length == 1 else 's' }}? The posts stay."><button name="action" value="remove" class="danger">Remove this tag from every post</button></form>
+<h2>Delete</h2>
+<form method="post" action="/admin/tags/{{ tag.slug | urlencode }}" data-confirm="Delete the tag {{ tag.name }} and take it off {{ tag.posts.length }} post{{ '' if tag.posts.length == 1 else 's' }}? The posts stay."><button name="action" value="remove" class="danger">Delete this tag</button></form>
 {{ parts.picker(version) }}
 {% endblock %}

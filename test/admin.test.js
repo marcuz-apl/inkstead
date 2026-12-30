@@ -77,6 +77,27 @@ test("tags can be renamed, merged and removed", async () => {
   await blog.form("/admin/tags/linux", { action: "remove" });
   assert.doesNotMatch(blog.read("posts/old.md"), /tags:/);
 });
+test("tags can be added and deleted, and posts left without one are listed as untagged", async () => {
+  const text = async (path) => (await blog.get(path)).text();
+  await blog.save("post", { title: "Only one", body: "x", tags: ["Solo"], draft: false });
+  await blog.save("post", { title: "Has two", body: "x", tags: ["Solo", "Other"], draft: false });
+  assert.equal((await blog.form("/admin/tags", { name: "Fresh idea" })).status, 303);
+  assert.match(await text("/admin/tags"), /tags\/fresh-idea"[\s\S]*?>0 posts</);
+  assert.match(await text("/admin/posts/new"), />Fresh idea<\/button>/);
+  assert.equal((await blog.get("/tag/fresh-idea/")).status, 404); // nothing to read there yet
+  for (const name of ["fresh IDEA", "", "a, b", "Untagged", "!?"]) assert.equal((await blog.form("/admin/tags", { name })).status, 400, name);
+  assert.match(await text("/admin/tags"), /Delete the tag Solo\? It is taken off 2 posts\. No post is deleted\. 1 of them, without another tag, will be listed as Untagged/);
+  assert.equal((await blog.form("/admin/tags/solo", { action: "remove" })).headers.get("location"), "/admin/tags?done=tag-deleted");
+  await blog.form("/admin/tags/fresh-idea", { action: "remove" });
+  const page = await text("/admin/tags");
+  assert.doesNotMatch(page, /tags\/solo|fresh-idea/);
+  assert.match(page, /Untagged/);
+  const list = await text("/admin/posts?tag=-");
+  assert.match(list, /Only one/);
+  assert.doesNotMatch(list, /Has two/);
+  assert.match(blog.read("posts/has-two.md"), /tags: \[ ?Other ?\]/);
+  assert.equal((await blog.get("/only-one/")).status, 200);
+});
 test("trash and restore", async () => {
   await blog.save("page", { title: "Gone", body: "bye" });
   await blog.form("/admin/pages/trash/gone", {});

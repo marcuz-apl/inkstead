@@ -13,6 +13,7 @@
   <select name="tag" aria-label="Tag" data-autosubmit>
     <option value="">Every tag</option>
     {%- for t in tags %}<option value="{{ t.slug }}"{% if tag == t.slug %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    {%- if untagged or tag == "-" %}<option value="-"{% if tag == "-" %} selected{% endif %}>Untagged</option>{% endif %}
   </select>
   <select name="featured" aria-label="Featured" data-autosubmit>
     <option value="">Featured or not</option><option value="yes"{% if featured %} selected{% endif %}>Featured only</option>
@@ -53,7 +54,7 @@
       {%- if e.image %}<img class="thumb" src="{{ e.image }}" alt="" loading="lazy">{% else %}<span class="thumb"></span>{% endif %}
       <div class="grow">
         <a class="row-title" href="/admin/{{ section }}/edit/{{ e.slug | urlencode }}">{{ e.title }}</a>
-        <p class="hint">{% if e.state != "published" %}<span class="state {{ e.state }}">{{ e.state | capitalize }}</span> · {% endif %}{% if e.featured %}<span class="state">Featured</span> · {% endif %}{% if kind == "page" %}{{ e.url }}{% elif e.dated or not e.draft %}{{ (e.date | dateTime) if e.state == "scheduled" else (e.date | longDate) }}{% else %}Changed {{ e.mtime | dateTime }}{% endif %}{% if e.tags.length %} · {{ e.tags | join(", ") }}{% endif %}</p>
+        <p class="hint">{% if e.state != "published" %}<span class="state {{ e.state }}">{{ e.state | capitalize }}</span> · {% endif %}{% if e.featured %}<span class="state">Featured</span> · {% endif %}{% if kind == "page" %}{{ e.url }}{% elif e.dated or not e.draft %}{{ (e.date | dateTime) if e.state == "scheduled" else (e.date | longDate) }}{% else %}Changed {{ e.mtime | dateTime }}{% endif %}{% if e.tags.length %} · {{ e.tags | join(", ") }}{% elif kind == "post" %} · Untagged{% endif %}</p>
         {%- if e.error %}<p class="hint bad-text">Mistake at the top of the file: {{ e.error }}</p>{% endif %}
       </div>
       {%- if e.state == "published" %}<span class="hint views">{{ e.views }} view{{ "" if e.views == 1 else "s" }}</span>{% endif %}

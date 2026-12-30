@@ -50,6 +50,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 - Drafts save by themselves while you write. A published post changes only when you press Update.
 - Publish asks "now or later". A scheduled post appears by itself while the blog is running.
 - Ctrl+K finds any post, page, tag or setting. Inside the text it makes a link. Ctrl+S saves.
+- Tags can be added, renamed, merged and deleted on their own page. Posts left without a tag are listed there as Untagged.
 - In a list, tick several posts to publish, feature, tag, duplicate or trash them together.
 - History shows how each earlier version looked before you bring it back.
 - Overview counts page views per day without cookies. Known bots are left out.

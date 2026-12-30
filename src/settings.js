@@ -30,7 +30,7 @@ export const defaults = {
   codeHead: "",
   codeFoot: "",
   requireMfa: "", // "yes": nobody gets in without two-step sign-in
-  tagInfo: "{}", // descriptions and images of tags, as JSON
+  tagInfo: "{}", // names, descriptions and images of tags, as JSON; a tag listed here stays when no post has it
 };
 
 let cached;
@@ -86,10 +86,11 @@ export function saveSettings(input) {
 }
 
 // ---- Tags -----------------------------------------------------------------
+export const keptTags = () => Object.entries(JSON.parse(getSettings().tagInfo)).filter(([, t]) => t.name).map(([slug, t]) => ({ slug, name: t.name }));
 export const tagInfo = (slug) => { const all = JSON.parse(getSettings().tagInfo); return Object.hasOwn(all, slug) ? all[slug] : { description: "", image: "" }; };
 export function saveTagInfo(oldSlug, slug, info) {
   const all = JSON.parse(getSettings().tagInfo);
   delete all[oldSlug];
-  if (slug && (info.description || info.image)) all[slug] = { description: info.description, image: info.image };
+  if (slug) all[slug] = { name: info.name, description: info.description, image: info.image };
   saveSettings({ tagInfo: JSON.stringify(all) });
 }
