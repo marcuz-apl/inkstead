@@ -204,7 +204,7 @@ if (finder) {
     mark(0);
   };
   const openFinder = () => { if (document.querySelector("dialog[open]")) return; $("finder-text").value = ""; finder.showModal(); look(); };
-  document.querySelector("[data-find]")?.addEventListener("click", openFinder);
+  for (const b of document.querySelectorAll("[data-find]")) b.addEventListener("click", openFinder);
   $("finder-text").addEventListener("input", look);
   $("finder-text").addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); mark(at + (e.key === "ArrowDown" ? 1 : -1)); }
