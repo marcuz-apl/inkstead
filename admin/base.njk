@@ -17,12 +17,20 @@
   <a class="skip" href="#main">Skip to content</a>
   {%- if bodyClass != "editing" and bodyClass != "designing" %}
   {%- macro item(address, name, icon, current) %}<a href="{{ address }}"{% if current %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg>{{ name }}</a>{% endmacro %}
-  <header class="side-bar" id="side-bar">
-    <div class="side-top">
-      <a class="brand" href="/admin"><img src="{{ mark }}" alt="" width="26" height="26">{{ site.title }}</a>
-      <button type="button" class="menu-button" id="menu-button" aria-expanded="false" aria-controls="side-nav">{{ ui.icon("menu") }} Menu</button>
+  {#- The same order as in the header of the blog, with the light/dark button last. #}
+  <header class="bar">
+    <a class="brand" href="/admin"><img src="{{ mark }}" alt="" width="28" height="28">{{ site.title }}</a>
+    <a class="bar-icon" href="/" target="_blank" aria-label="View site" title="View site">{{ ui.icon("open") }}</a>
+    <button type="button" class="who" id="who" data-name="{{ user }}" popovertarget="who-menu" aria-label="Your menu, {{ user }}" title="{{ user }}"><img class="face" src="{{ site.authorImage }}" alt=""{% if not site.authorImage %} hidden{% endif %}><span class="face" aria-hidden="true"{% if site.authorImage %} hidden{% endif %}>{{ user | first | upper }}</span></button>
+    <button type="button" class="bar-icon look-button" data-look-button aria-label="Light or dark colours"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/><path class="sun" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg></button>
+    <button type="button" class="bar-icon menu-button" id="menu-button" aria-expanded="false" aria-controls="side-bar" aria-label="Menu" title="Menu">{{ ui.icon("menu") }}</button>
+    <div popover id="who-menu" class="who-menu" aria-label="Your menu">
+      <p class="who-name">{{ user }}</p>
+      <button type="button" id="profile-open">{{ ui.icon("person") }}Your profile</button>
+      <form method="post" action="/admin/logout"><button>{{ ui.icon("out") }}Sign out</button></form>
     </div>
-    <div class="side-nav" id="side-nav">
+  </header>
+  <div class="side-bar" id="side-bar">
       {%- if section == "settings" or section == "account" %}
       <div class="settings-top"><a class="button" href="/admin" aria-label="Leave the settings" title="Leave the settings">{{ ui.icon("back") }}</a><label class="settings-search">{{ ui.icon("search") }}<input type="search" id="settings-search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"><kbd>/</kbd></label></div>
       <nav aria-label="Settings" class="settings-nav" id="settings-nav">
@@ -40,7 +48,6 @@
       <button type="button" class="find-button" data-find>{{ ui.icon("search") }} Search site <kbd>Ctrl K</kbd></button>
       <nav aria-label="Admin">
         {{ item("/admin", "Analytics", "trend", section == "overview") }}
-        <a href="/" target="_blank">{{ ui.icon("window") }}View site</a>
         <div class="with-add gap">
           {{ item("/admin/posts", "Posts", "pen", section == "posts" and not status) }}
           <a class="add" href="/admin/posts/new" aria-label="New post" title="New post">{{ ui.icon("plus") }}</a>
@@ -62,14 +69,9 @@
         {%- if section != "settings" and section != "account" %}
         {{ item("/admin/settings/general", "Settings", "settings", false) }}
         {%- endif %}
-        <button type="button" class="who" id="who" data-name="{{ user }}" popovertarget="who-menu"><img class="face" src="{{ site.authorImage }}" alt=""{% if not site.authorImage %} hidden{% endif %}><span class="face" aria-hidden="true"{% if site.authorImage %} hidden{% endif %}>{{ user | first | upper }}</span><span class="who-name">{{ user }}<small>Inkstead {{ appVersion }}</small></span>{{ ui.icon("updown") }}</button>
-        <div popover id="who-menu" class="who-menu" aria-label="Your menu">
-          <button type="button" id="profile-open">{{ ui.icon("person") }}Your profile</button>
-          <form method="post" action="/admin/logout"><button>{{ ui.icon("out") }}Sign out</button></form>
-        </div>
+        <p class="version">Inkstead {{ appVersion }}</p>
       </div>
-    </div>
-  </header>
+  </div>
   {%- endif %}
 {%- endif %}
   <main id="main">

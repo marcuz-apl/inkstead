@@ -86,17 +86,20 @@ if (restoreFile) {
 }
 
 // Small screens: the menu folds away.
-$("menu-button")?.addEventListener("click", () => $("menu-button").setAttribute("aria-expanded", $("side-bar").classList.toggle("open")));
+const openMenu = (open) => { $("side-bar").classList.toggle("open", open); document.body.classList.toggle("menu-open", open); $("menu-button").setAttribute("aria-expanded", open); };
+$("menu-button")?.addEventListener("click", () => openMenu(!$("side-bar").classList.contains("open")));
+$("side-bar")?.addEventListener("click", (e) => { if (e.target.closest("a")) openMenu(false); }); // also when it leads to a card on this page
+addEventListener("keydown", (e) => { if (e.key === "Escape" && $("side-bar")?.classList.contains("open") && !document.querySelector("dialog[open]")) { openMenu(false); $("menu-button").focus(); } });
 
-// The menu of the user opens above their name.
+// The menu of the user opens below their picture.
 const who = $("who"), whoMenu = $("who-menu");
 if (who) {
   whoMenu.addEventListener("toggle", (e) => {
     who.setAttribute("aria-expanded", e.newState === "open");
     if (e.newState !== "open") return;
-    const at = who.getBoundingClientRect(), up = at.top > whoMenu.offsetHeight + 16;
-    whoMenu.style.left = `${at.left}px`;
-    whoMenu.style.top = `${up ? at.top - whoMenu.offsetHeight - 8 : at.bottom + 8}px`;
+    const at = who.getBoundingClientRect();
+    whoMenu.style.left = `${Math.max(8, at.right - whoMenu.offsetWidth)}px`;
+    whoMenu.style.top = `${at.bottom + 8}px`;
   });
   addEventListener("resize", () => whoMenu.hidePopover());
 }
@@ -296,7 +299,7 @@ if (spy) {
   let chosen = null; // a part near the end of the page can't scroll to the top, so a click decides
   const markPart = () => {
     const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-    const read = parts.filter(([, part]) => part.getBoundingClientRect().top < 160).at(-1) || parts[0];
+    const read = parts.filter(([, part]) => part.getBoundingClientRect().top < 200).at(-1) || parts[0];
     const now = chosen || (atEnd && scrollY > 0 ? parts.at(-1) : read);
     for (const [a] of parts) a.toggleAttribute("aria-current", false);
     now?.[0].setAttribute("aria-current", "true");
