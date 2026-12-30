@@ -93,6 +93,12 @@ if (finder) {
   addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "k" && document.activeElement?.id !== "body") { e.preventDefault(); openFinder(); } });
 }
 
+$("filter-button")?.addEventListener("click", () => {
+  $("filters").hidden = !$("filters").hidden;
+  $("filter-button").setAttribute("aria-expanded", !$("filters").hidden);
+  if (!$("filters").hidden) $("filters").elements.q.focus();
+});
+
 // Lists: choose several and do one thing with them.
 const bulk = $("bulk-bar");
 if (bulk) {
@@ -100,6 +106,7 @@ if (bulk) {
   const show = () => {
     const n = boxes.filter((b) => b.checked).length;
     bulk.classList.toggle("on", n > 0);
+    $("bulk").classList.toggle("picking", n > 0);
     $("picked").textContent = n ? `${n} selected` : "Select all";
     $("pick-all").checked = n === boxes.length;
     $("pick-all").indeterminate = n > 0 && n < boxes.length;

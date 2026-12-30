@@ -1,57 +1,68 @@
 {% extends "base.njk" %}
 {% import "parts.njk" as ui %}
+{%- macro about(e, author) %}By {{ author }}{% if e.tags.length %} in {{ e.tags | join(", ") }}{% endif %} – {{ (e.date | date) if e.dated else e.url }}{% endmacro %}
+{%- macro count(n) %}<span class="views" title="Page views">{{ ui.icon("eye") }}{{ n }}<span class="unseen"> view{{ "" if n == 1 else "s" }}</span></span>{% endmacro %}
 {% block content %}
-<div class="head"><h1>Analytics</h1><span class="site-link">{{ ui.icon("window") }}<a href="/" target="_blank">{{ site.url | replace("https://", "") | replace("http://", "") }}</a></span></div>
+<div class="head"><h1>Analytics</h1>
+  <form class="period" action="/admin">{{ ui.icon("calendar") }}<select name="days" aria-label="Period" data-autosubmit>{% for p in periods %}<option value="{{ p[0] }}"{% if p[0] == report.days %} selected{% endif %}>{{ p[1] }}</option>{% endfor %}</select><noscript><button>Show</button></noscript></form>
+</div>
+{%- set period %}{% for p in periods %}{% if p[0] == report.days %}{{ p[1] | lower }}{% endif %}{% endfor %}{% endset %}
 {%- for e in broken %}
 <p class="notice bad">“{{ e.title }}” has a mistake at the top of its file: {{ e.error }} <a href="/admin/{{ e.kind }}s/edit/{{ e.slug | urlencode }}">Open it</a></p>
 {%- endfor %}
-<section class="sheet kpi" aria-label="Page views">
+<section class="sheet" aria-label="Page views">
   <dl class="kpis">
-    {%- for k in [["30 days", report.total], ["7 days", report.week], ["Today", report.today]] %}
-    <div><dt>{% if loop.first %}{{ ui.icon("eye") }}Views, {{ k[0] }}{% else %}{{ k[0] }}{% endif %}</dt><dd>{{ k[1] }}</dd></div>
-    {%- endfor %}
+    <div><dt>{{ ui.icon("eye") }}Page views</dt><dd>{{ report.total }}{% if report.change !== null %} <span class="change{{ ' up' if report.change > 0 else (' down' if report.change < 0) }}" title="Compared with the {{ period | replace('last', 'previous') }}">{{ "+" if report.change > 0 }}{{ report.change }}%</span>{% endif %}</dd></div>
+    <div><dt>Today</dt><dd>{{ report.today }}</dd></div>
   </dl>
-  <div class="area" role="img" aria-label="Page views per day over the last 30 days, {{ report.total }} in total">
-    <div class="area-lines" aria-hidden="true"><span>{{ report.max if report.total else "" }}</span><span></span><span>0</span></div>
+  <div class="area" role="img" aria-label="Page views per day over the {{ period }}, {{ report.total }} in total">
+    <div class="area-lines" aria-hidden="true"><span>{{ report.max if report.total }}</span><span></span><span></span></div>
     <svg viewBox="0 0 {{ (report.counts.length - 1) * 10 }} 100" preserveAspectRatio="none" aria-hidden="true">
       {%- set points %}{% for d in report.counts %}{{ loop.index0 * 10 }},{{ 100 - 100 * d.n / report.max }} {% endfor %}{% endset %}
       <polygon points="0,100 {{ points }}{{ (report.counts.length - 1) * 10 }},100"/><polyline points="{{ points }}"/>
     </svg>
-    <div class="area-days">{% for d in report.counts %}<span title="{{ d.day | shortDay }}: {{ d.n }}" style="--y: {{ 100 - 100 * d.n / report.max }}%"></span>{% endfor %}</div>
+    <div class="area-days" style="--gaps: {{ report.counts.length - 1 }}">{% for d in report.counts %}<span title="{{ d.day | shortDay }}: {{ d.n }}" style="--y: {{ 100 - 100 * d.n / report.max }}%"></span>{% endfor %}</div>
   </div>
   <p class="hint ends"><span>{{ (report.counts | first).day | shortDay }}</span><span>{{ (report.counts | last).day | shortDay }}</span></p>
 </section>
-<section class="sheet">
-  <h2>Top content</h2>
-  <p class="hint">Most viewed in the last 30 days</p>
-  <table class="table">
-    <thead><tr><th scope="col">Post or page</th><th scope="col" class="end">Views</th></tr></thead>
-    <tbody>
-      {%- for t in report.top %}
-      <tr><td><a class="row-title" href="/admin/{{ t.entry.kind }}s/edit/{{ t.slug | urlencode }}">{{ t.entry.title }}</a></td><td class="end">{{ t.n }}</td></tr>
-      {%- else %}<tr><td colspan="2" class="empty">No views yet.</td></tr>{% endfor %}
-    </tbody>
-  </table>
+{%- if latest %}
+<section class="sheet" aria-labelledby="latest-title">
+  <h2 class="card-title" id="latest-title">Latest post performance</h2>
+  <div class="latest">
+    {% if latest.image %}<img src="{{ latest.image }}" alt="">{% else %}<span class="thumb">{{ ui.icon("image") }}</span>{% endif %}
+    <div class="grow">
+      <a class="row-title" href="/admin/posts/edit/{{ latest.slug | urlencode }}">{{ latest.title }}</a>
+      <p class="hint">{{ about(latest, author) }}</p>
+      <p class="status-line">Published</p>
+      <div class="actions"><button type="button" class="main" data-copy="{{ site.url }}{{ latest.url }}">Copy link</button><a class="button" href="{{ latest.url }}" target="_blank">{{ ui.icon("open") }} View post</a></div>
+    </div>
+    <dl class="kpis"><div><dt>{{ ui.icon("eye") }}Page views</dt><dd>{{ latest.views }}</dd></div></dl>
+  </div>
 </section>
-<div class="{{ 'columns' if scheduled.length }}">
-  <section class="sheet">
-    <h2>Drafts to finish</h2>
-    <ul class="rows">
-      {%- for e in drafts %}
-      <li><a class="grow row-title" href="/admin/{{ e.kind }}s/edit/{{ e.slug | urlencode }}">{{ e.title }}</a><span class="hint">{{ e.mtime | longDate }}</span></li>
-      {%- else %}<li class="empty">No drafts.</li>{% endfor %}
-    </ul>
-  </section>
-  {%- if scheduled.length %}
-  <section class="sheet">
-    <h2>Scheduled</h2>
-    <ul class="rows">
-      {%- for e in scheduled %}
-      <li><a class="grow row-title" href="/admin/{{ e.kind }}s/edit/{{ e.slug | urlencode }}">{{ e.title }}</a><span class="hint">{{ e.date | dateTime }}</span></li>
-      {%- endfor %}
-    </ul>
-  </section>
-  {%- endif %}
+{%- endif %}
+<section class="sheet" aria-labelledby="top-title">
+  <h2 class="card-title" id="top-title">Top posts and pages in the {{ period }}</h2>
+  <ul class="rows posts">
+    {%- for t in report.top %}
+    <li>{% if t.entry.image %}<img class="thumb" src="{{ t.entry.image }}" alt="" loading="lazy">{% else %}<span class="thumb">{{ ui.icon("image") }}</span>{% endif %}
+      <div class="grow"><a class="row-title" href="/admin/{{ t.entry.kind }}s/edit/{{ t.slug | urlencode }}">{{ t.entry.title }}</a><p class="hint">{{ about(t.entry, author) }}</p></div>
+      {{ count(t.n) }}</li>
+    {%- else %}<li class="empty">No views yet.</li>{% endfor %}
+  </ul>
+</section>
+{%- macro waiting(title, items, scheduled) %}
+<section class="sheet">
+  <h2 class="card-title">{{ title }}</h2>
+  <ul class="rows">
+    {%- for e in items %}
+    <li><a class="grow row-title" href="/admin/{{ e.kind }}s/edit/{{ e.slug | urlencode }}">{{ e.title }}</a><span class="hint">{{ (e.date | dateTime) if scheduled else (e.mtime | longDate) }}</span></li>
+    {%- endfor %}
+  </ul>
+</section>
+{%- endmacro %}
+<div class="{{ 'columns' if drafts.length and scheduled.length }}">
+  {%- if drafts.length %}{{ waiting("Drafts to finish", drafts, false) }}{% endif %}
+  {%- if scheduled.length %}{{ waiting("Scheduled", scheduled, true) }}{% endif %}
 </div>
 <p class="hint">Views are counted without cookies. Known bots are left out; your own visits are included.</p>
 {% endblock %}

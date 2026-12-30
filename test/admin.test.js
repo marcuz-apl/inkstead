@@ -277,7 +277,7 @@ test("views are counted for people, not for bots", async () => {
   await blog.get("/counted/", { "user-agent": "Googlebot/2.1" });
   await blog.get("/counted/", { ...person, "sec-purpose": "prefetch" });
   assert.match(await (await blog.get("/admin/posts?q=counted")).text(), /2<span class="unseen"> views/);
-  assert.match(await (await blog.get("/admin")).text(), /Top content[\s\S]*Counted<\/a><\/td><td class="end">2</);
+  assert.match(await (await blog.get("/admin")).text(), /Top posts and pages in the last 30 days[\s\S]*Counted<\/a>[\s\S]*?>2<span class="unseen"> views/);
 });
 test("added code loosens the rules for public pages only", async () => {
   const csp = async (path) => (await blog.get(path)).headers.get("content-security-policy");
@@ -289,7 +289,7 @@ test("added code loosens the rules for public pages only", async () => {
 });
 test("every admin page opens, and asks for a sign-in", async () => {
   await blog.save("post", { title: "Tagged", body: "x", tags: ["Topic"] });
-  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/media", "/trash", "/account", ...["general", "design", "navigation", "sharing", "code"].map((g) => `/settings/${g}`)];
+  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/media", "?days=365", "?days=x", "/trash", "/account", ...["general", "design", "navigation", "sharing", "code"].map((g) => `/settings/${g}`)];
   for (const p of pages) assert.equal((await blog.get(`/admin${p}`)).status, 200, p);
   for (const p of [...pages, "/backup"]) assert.equal((await blog.get(`/admin${p}`, { cookie: "" })).status, 303, p);
   for (const p of ["find", "media", "versions/post/tagged"]) assert.equal((await blog.get(`/admin/api/${p}`, { cookie: "" })).status, 401, p);

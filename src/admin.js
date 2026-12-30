@@ -109,14 +109,18 @@ const stateOf = (e) => (e.draft ? "draft" : e.scheduled ? "scheduled" : "publish
 const states = ["draft", "scheduled", "published"];
 const countStates = (items) => Object.fromEntries(states.map((s) => [s, items.filter((e) => stateOf(e) === s).length]));
 
+const periods = { 7: "Last 7 days", 30: "Last 30 days", 90: "Last 90 days", 365: "Last 12 months" };
+
 function overviewPage(ctx) {
+  const asked = ctx.url.searchParams.get("days"), days = Object.hasOwn(periods, asked) ? Number(asked) : 30;
   const every = [...content.entries("post"), ...content.entries("page")];
   const bySlug = new Map(every.map((e) => [e.slug, e]));
-  const report = viewReport();
+  const report = viewReport(days), views = viewsBySlug(), latest = content.livePosts()[0];
   report.top = report.top.map((t) => ({ ...t, entry: bySlug.get(t.slug) })).filter((t) => t.entry);
   show(ctx, "overview.njk", { title: "Analytics", section: "overview", report,
     drafts: every.filter((e) => e.draft).sort((a, b) => b.mtime - a.mtime).slice(0, 5), scheduled: every.filter((e) => e.scheduled).sort((a, b) => a.date - b.date),
-    broken: every.filter((e) => e.error), latest: content.livePosts()[0] });
+    broken: every.filter((e) => e.error), periods: Object.entries(periods), author: getSettings().authorName,
+    latest: latest && { ...latest, views: views.get(latest.slug) || 0 } });
 }
 
 const sorts = { newest: "Newest first", oldest: "Oldest first", changed: "Recently changed", title: "Title", views: "Most viewed" };
@@ -168,7 +172,7 @@ function* backupFiles() {
 }
 
 export const adminRoutes = [
-  ["GET", /^\/admin\/assets\/([a-z-]+\.(?:css|js))$/, (ctx, name) => { if (!sendFile(ctx, join(config.adminDir, "assets", name), { trusted: true, cache: "no-cache" })) throw new UserError("Not found", 404); }],
+  ["GET", /^\/admin\/assets\/([a-z-]+\.(?:css|js|woff2))$/, (ctx, name) => { if (!sendFile(ctx, join(config.adminDir, "assets", name), { trusted: true, cache: "no-cache" })) throw new UserError("Not found", 404); }],
 
   // Setup and sign-in
   ["GET", /^\/admin\/setup\/?$/, (ctx) => (auth.hasAdmin() ? go(ctx, "/admin/login") : (auth.prepareSetup(), show(ctx, "setup.njk", { title: "Create your admin sign-in" })))],

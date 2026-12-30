@@ -16,9 +16,12 @@ export function viewReport(days = 30) {
   const list = Array.from({ length: days }, (_, i) => dayOf(Date.now() - (days - 1 - i) * 86_400_000));
   const perDay = new Map(all("SELECT day, sum(n) AS n FROM views WHERE day >= ? GROUP BY day", list[0]).map((r) => [r.day, r.n]));
   const counts = list.map((day) => ({ day, n: perDay.get(day) || 0 }));
+  const before = all("SELECT sum(n) AS n FROM views WHERE day >= ? AND day < ?", dayOf(Date.now() - (2 * days - 1) * 86_400_000), list[0])[0].n || 0;
   const sum = (part) => part.reduce((t, d) => t + d.n, 0);
+  const total = sum(counts);
   return {
-    counts, max: Math.max(1, ...counts.map((d) => d.n)), today: counts.at(-1).n, week: sum(counts.slice(-7)), total: sum(counts),
+    days, change: before ? Math.round(100 * (total - before) / before) : total ? null : 0, // null: nothing to compare with
+    counts, max: Math.max(1, ...counts.map((d) => d.n)), today: counts.at(-1).n, total,
     top: all("SELECT slug, sum(n) AS n FROM views WHERE day >= ? AND slug <> '' GROUP BY slug ORDER BY n DESC LIMIT 8", list[0]),
   };
 }
