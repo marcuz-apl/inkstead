@@ -1,0 +1,7 @@
+{
+  "name": "inkstead-email",
+  "main": "email-worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false, // it has no web address of its own
+  "observability": { "enabled": true } // so its errors can be read in the dashboard
+}

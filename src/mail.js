@@ -1,7 +1,8 @@
 // Email posting: collects the emails that came in for the blog, and turns those of the owner into drafts. They come from
-// Resend, or else from a Gmail address or another mailbox. Which one, and its key or password, is in the file .env.
-// Both are only read. Nothing there is changed, and the blog never sends an email.
-import { createHash } from "node:crypto";
+// Resend, or else from a Gmail address or another mailbox. Both are only read, and nothing there is changed. Cloudflare can
+// also hand emails over by itself: see cloudflare/. Which way, and its key or password, is in the file .env.
+// The blog never sends an email.
+import { createHash, timingSafeEqual } from "node:crypto";
 import { rmSync } from "node:fs";
 import { ImapFlow } from "imapflow";
 import { addressParser } from "postal-mime";
@@ -9,13 +10,14 @@ import { env } from "./config.js";
 import * as content from "./content.js";
 import { all, get, run, transaction } from "./db.js";
 import { UserError } from "./errors.js";
+import { readBody, send } from "./http.js";
 import { checkSender, checkerFor, isDue, nameIn, nextLook, readAttachments, replacePictures, rhythm, rhythms, sentAt } from "./mail-check.js";
 import { oneEmail, original, received, tryKey } from "./resend.js";
 
 const day = 86_400_000, largest = 25 * 1024 * 1024, atOnce = 100, perDay = 20, keptRejected = 50;
 
 // How far it got and what happened. In a table of its own, so it is never part of a backup.
-const blank = { publish: "", every: "", place: "", next: "", resendSince: "", resendSeen: "", via: "", checkedAt: "", problem: "" };
+const blank = { publish: "", every: "", place: "", next: "", resendSince: "", resendSeen: "", via: "", checkedAt: "", problem: "", handedAt: "" };
 const read = () => ({ ...blank, ...Object.fromEntries(all("SELECT key, value FROM mail").map((r) => [r.key, r.value])) });
 const write = (values) => transaction(() => { for (const [k, v] of Object.entries(values)) run("INSERT INTO mail VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", k, String(v)); });
 
@@ -25,17 +27,17 @@ const isSecret = (v) => v.length >= 10 && !/\s/.test(v);
 const isAddress = (v) => /^[^\s@<>",;:]+@[^\s@<>",;:]+\.[^\s@<>",;:]+$/.test(v);
 
 // Read again each time, so a change works at once. "wrong" lists what is missing. null: nothing is filled in.
-// With both a Resend key and a mailbox, Resend is used.
+// With both a Resend key and a mailbox, Resend is used. Cloudflare works beside them, or alone ("cloudflare").
 function setup() {
-  const get = (name) => env(name).trim(), key = get("RESEND_API_KEY"), user = get("GMAIL_ADDRESS"), password = get("GMAIL_APP_PASSWORD"), wrong = [];
-  const s = { via: key || !(user || password) ? "resend" : "mailbox", sender: get("POST_SENDER").toLowerCase(), secret: get("POST_SECRET"), wrong };
-  if (![key, user, password, s.sender, s.secret].some(Boolean)) return null;
+  const get = (name) => env(name).trim(), key = get("RESEND_API_KEY"), user = get("GMAIL_ADDRESS"), password = get("GMAIL_APP_PASSWORD"), handKey = get("CLOUDFLARE_EMAIL_KEY"), wrong = [];
+  const s = { via: key ? "resend" : user || password ? "mailbox" : handKey ? "cloudflare" : "resend", handKey, sender: get("POST_SENDER").toLowerCase(), secret: get("POST_SECRET"), wrong };
+  if (![key, user, password, handKey, s.sender, s.secret].some(Boolean)) return null;
   if (s.via === "resend") {
     Object.assign(s, { key, address: get("RESEND_ADDRESS").toLowerCase(), spare: !!(user && password) });
     if (!key) wrong.push("RESEND_API_KEY is empty. Fill it in, or GMAIL_ADDRESS and GMAIL_APP_PASSWORD instead.");
     else if (!/^[\x21-\x7e]+$/.test(key)) wrong.push("RESEND_API_KEY holds a space or a sign that no key has.");
     if (s.address && !isAddress(s.address)) wrong.push("RESEND_ADDRESS must be a whole address, such as post@example.resend.app.");
-  } else {
+  } else if (s.via === "mailbox") {
     const host = get("MAILBOX_SERVER").toLowerCase() || "imap.gmail.com", port = get("MAILBOX_PORT") || "993";
     // Google shows an app password in four groups. The spaces between them don't belong to it.
     Object.assign(s, { host, port, address: user, password: host === "imap.gmail.com" ? password.replace(/\s/g, "") : password, checker: get("MAILBOX_CHECKER").toLowerCase() || checkerFor(host) });
@@ -46,6 +48,7 @@ function setup() {
     if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) wrong.push("MAILBOX_PORT must be a number. It is nearly always 993.");
     if (s.checker && !/^[a-z0-9.-]+$/.test(s.checker)) wrong.push("MAILBOX_CHECKER can only hold letters, numbers, points and hyphens.");
   }
+  if (handKey && !/^[\x21-\x7e]{32,}$/.test(handKey)) wrong.push("CLOUDFLARE_EMAIL_KEY needs at least 32 letters and numbers, without spaces.");
   if (!s.sender) wrong.push("POST_SENDER is empty. It is the address you send from.");
   else if (!isAddress(s.sender)) wrong.push("POST_SENDER must be one whole address, such as you@example.org.");
   if (!s.secret) wrong.push("POST_SECRET is empty. It is the secret word for the subject.");
@@ -55,9 +58,9 @@ function setup() {
 
 // For the settings page: whether the key, the password and the secret word are there, but never what they are.
 export function mailState() {
-  const kept = read(), { publish, via, checkedAt, problem } = kept, s = setup();
+  const kept = read(), { publish, via, checkedAt, problem, handedAt } = kept, s = setup();
   const known = s && via === s.via ? { checkedAt, problem, next: Math.max(nextLook(kept), Date.now()) } : {}; // otherwise that was about the other way
-  return { publish, every: rhythm(kept), rhythms, ...known, on: !!s && !s.wrong.length, set: s && { via: s.via, gmail: s.host === "imap.gmail.com", address: s.address, sender: s.sender, spare: !!s.spare, wrong: s.wrong, hasKey: !!(s.key || s.password), hasSecret: !!s.secret },
+  return { publish, every: rhythm(kept), rhythms, ...known, handedAt, on: !!s && !s.wrong.length, set: s && { via: s.via, collects: s.via !== "cloudflare", handed: !!s.handKey, gmail: s.host === "imap.gmail.com", address: s.address, sender: s.sender, spare: !!s.spare, wrong: s.wrong, hasKey: !!(s.key || s.password || (s.via === "cloudflare" && s.handKey)), hasSecret: !!s.secret },
     log: all("SELECT * FROM mail_log ORDER BY id DESC LIMIT 20").map((r) => ({ ...r, there: !!r.slug && !!content.entry("post", r.slug) })) };
 }
 export const saveMail = (form) => write({ publish: form.publish === "yes" ? "yes" : "", ...(Object.hasOwn(rhythms, form.every || "") && { every: form.every }) });
@@ -93,6 +96,7 @@ export async function testMail() {
   const s = setup();
   if (!s) throw new UserError("Nothing is filled in yet. The steps are above.");
   if (s.wrong.length) throw new UserError(s.wrong.join(" "));
+  if (s.via === "cloudflare") throw new UserError("Cloudflare hands the emails over by itself. To try it, send one.");
   try {
     if (s.via === "resend") { const whole = await tryKey(s.key); return { message: `Connected. Resend accepted the key, and ${whole ? "the blog can collect the emails that came in." : "no email could be downloaded as a try yet. Send one, then test again."}` }; }
     const count = await withInbox(s, (c) => c.mailbox.exists);
@@ -177,7 +181,14 @@ async function takeFromResend({ id }, r, publish) {
   await accept(who, { top, size: source.length, publish, arrived: Date.parse(mail.created_at), source: async () => source });
 }
 
-async function accept(who, { top, size, source, publish, arrived }) {
+// One after the other, so the same email can't become two posts when it comes twice at the same moment.
+let last = Promise.resolve();
+function accept(...email) {
+  const mine = last.then(() => decide(...email));
+  last = mine.catch(() => {});
+  return mine;
+}
+async function decide(who, { top, size, source, publish, arrived }) {
   const reject = (reason, extra = {}) => note({ ...who, state: "rejected", reason, ...extra });
   if (who.reason) return reject(who.server ? `${who.reason} (${who.server})` : who.reason);
   if (size > largest) return reject("It is larger than 25 MB.");
@@ -199,7 +210,7 @@ const which = (s) => JSON.stringify([s?.via, s?.key, s?.host, s?.port, s?.addres
 export const checkMail = () => (running ||= look().finally(() => { running = undefined; }));
 async function look() {
   const s = setup();
-  if (s && !s.wrong.length) await (s.via === "resend" ? lookAtResend(s) : lookInMailbox(s));
+  if (s && !s.wrong.length && s.via !== "cloudflare") await (s.via === "resend" ? lookAtResend(s) : lookInMailbox(s));
 }
 
 // The first look goes back a day: someone who has just set this up may have sent an email already.
@@ -253,11 +264,26 @@ async function lookAtResend(r) {
   }
   write({ via: "resend", checkedAt: Date.now(), problem });
 }
+
+// Cloudflare's Worker hands over one whole email, with the key that both know. 202 means that the blog has dealt with it,
+// also when it refused it: then it is in the list of refused emails. After any other answer the email is sent again later.
+// The check of the sender is the line that Cloudflare puts at the very top of each email.
+const sameKey = (a, b) => timingSafeEqual(...[a, b].map((t) => createHash("sha256").update(t).digest()));
+export async function handOver(ctx) {
+  const s = setup(), answer = (status, text) => send(ctx, status, "text/plain; charset=utf-8", text, { "cache-control": "no-store" });
+  if (!s?.handKey || s.wrong.length) return answer(404, "Email posting through Cloudflare is off.");
+  if (!sameKey(ctx.req.headers.authorization || "", `Bearer ${s.handKey}`)) return answer(401, "That isn't the key.");
+  const source = await readBody(ctx.req, largest + 1024 * 1024), end = source.indexOf("\r\n\r\n"), top = end < 0 ? source : source.subarray(0, end + 4);
+  const who = await checkSender(top, { sender: s.sender, secret: s.secret, checker: "mx.cloudflare.net" });
+  await accept(who, { top, size: source.length, publish: read().publish, source: async () => source });
+  write({ handedAt: Date.now() });
+  answer(202, "Received");
+}
 export function startMail() {
   run(`DELETE FROM mail WHERE key NOT IN (${Object.keys(blank).map(() => "?").join()})`, ...Object.keys(blank)); // version 0.6.0 kept the mailbox and its password here
   const turn = (first) => {
     const s = setup();
-    if (!s || s.wrong.length || which(s) === refused) return;
+    if (!s || s.wrong.length || s.via === "cloudflare" || which(s) === refused) return;
     const kept = read();
     if (first || kept.via !== s.via || isDue(kept)) checkMail().catch((e) => console.error("Email posting:", e));
   };

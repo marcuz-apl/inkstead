@@ -104,7 +104,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 
 You send an email to the blog, with one `.md` file and its pictures, and it becomes a draft. The blog only receives emails. It never sends any, not even an answer.
 
-An email needs a mailbox that is always online, and the blog isn't one. So Resend or Gmail takes the email in, and the blog collects it there. The key or password only lets Inkstead open that mailbox and collect the emails.
+An email needs a mailbox that is always online, and the blog isn't one. So Resend or Gmail takes the email in, and the blog collects it there. The key or password only lets Inkstead open that mailbox and collect the emails. If the blog is on the internet and you have a domain at Cloudflare, Cloudflare can hand the emails over instead.
 
 It is off until you fill in the file `.env`. Copy `.env.example` to `.env` in the same folder and open the copy in a text editor. What you save there works at once, without a restart. In a container, set the same names as environment variables instead.
 
@@ -116,8 +116,9 @@ It is off until you fill in the file `.env`. Copy `.env.example` to `.env` in th
 | `RESEND_ADDRESS` | For Resend: the address you send your posts to. Emails to other addresses in the account are left alone. Empty: every address counts |
 | `GMAIL_ADDRESS` | For Gmail: the address of the blog's mailbox |
 | `GMAIL_APP_PASSWORD` | For Gmail: its app password |
+| `CLOUDFLARE_EMAIL_KEY` | For Cloudflare: a long random key of your own, at least 32 letters and numbers |
 
-If both are filled in, Resend is used. Settings, Advanced, Email posting shows which one is in use and whether anything is missing, and has a Test connection button.
+If both Resend and Gmail are filled in, Resend is used. Cloudflare works alone or beside one of them. Settings, Advanced, Email posting shows which one is in use and whether anything is missing, and has a Test connection button.
 
 ### With Resend (recommended)
 
@@ -138,6 +139,27 @@ The blog asks `api.resend.com` for the list and downloads the emails from `cdn.r
 
 Another mailbox works too if it has IMAP with a password. Fill in the two Gmail lines with its address and password, and add `MAILBOX_SERVER` (such as `imap.example.org`), `MAILBOX_PORT` if it isn't 993, and `MAILBOX_CHECKER` (see below). Outlook.com and Hotmail don't work, since Microsoft no longer allows a password for this.
 
+### With your own domain at Cloudflare
+
+An email to one address of your domain goes to a small Cloudflare Worker, and that hands it to the blog at `/api/email`. There is nothing to collect, so a post is there within moments. You need a domain at Cloudflare with Email Routing, and the blog must be on the internet with https, for example through a Cloudflare Tunnel.
+
+1. Make a key: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+2. Give the blog `CLOUDFLARE_EMAIL_KEY`, `POST_SENDER` and `POST_SECRET`. Leave `RESEND_API_KEY` empty if you don't want to use Resend too.
+3. In the folder `cloudflare`, put the Worker into your Cloudflare account, and give it the web address of the blog (such as `https://blog.example.org`) and the same key. The last two commands ask for them:
+
+   ```
+   npx wrangler login
+   npx wrangler deploy
+   npx wrangler secret put BLOG_URL
+   npx wrangler secret put EMAIL_KEY
+   ```
+
+4. In the Cloudflare dashboard, under Compute, Email Service, Email Routing, Routing Rules, edit the rule of that one address, or make one. Choose the action Send to a Worker and the Worker `inkstead-email`.
+
+If Cloudflare Access protects the whole blog, `/api/email` needs an exception (a Bypass policy for that path). The key protects it.
+
+Cloudflare keeps no emails. When the blog is offline, the Worker fails, and Cloudflare [tells the mail server of the sender](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/#error-handling) to try again later. If that gives up, the sender gets a message that the email wasn't delivered. The errors are in the Worker's logs in the dashboard.
+
 ### Sending a post
 
 Put the secret word first or last in the subject. Attach one `.md` file and its pictures. A picture that the text names by its file name is put in that place. Pictures that the text doesn't name go into the post too: the first becomes the main image if the post has none, and the others are added at the end. The first time, the blog also takes emails of the last 24 hours.
@@ -150,7 +172,7 @@ Under Settings, Advanced, Email posting you choose:
 What keeps others out:
 
 - The connection is always encrypted, and Resend or the mail server has to prove its name.
-- Only your address is accepted, and only when Resend or the mail server confirms that it is real (DMARC or DKIM). Without a clear answer, the email is refused. A From line alone proves nothing. For a mail server other than Gmail or Fastmail, the blog has to know the name under which it writes this down: send yourself one email, and the list of refused emails shows that name. Put it in `MAILBOX_CHECKER`, but only if you recognise it.
+- Only your address is accepted, and only when Resend, Cloudflare or the mail server confirms that it is real (DMARC or DKIM). Without a clear answer, the email is refused. A From line alone proves nothing. For a mail server other than Gmail or Fastmail, the blog has to know the name under which it writes this down: send yourself one email, and the list of refused emails shows that name. Put it in `MAILBOX_CHECKER`, but only if you recognise it.
 - The secret word must be right. It is taken out of the subject.
 - Pictures are recognised by what is in them, and SVG files are left out. HTML in the text is shown as text until you press Allow HTML in the editor (the line `html: false` in the file).
 - An email makes at most one post and never replaces one. The limits are 25 MB for each email, 1 MB for its text and 20 posts a day.
@@ -173,7 +195,7 @@ The key, the password and the secret word are only in `.env`. Git leaves that fi
 | Sign-in and passwords | `src/auth.js` |
 | Authenticator and recovery codes | `src/mfa.js` |
 | Backup and restore | `src/restore.js` |
-| Posts by email, and the checks | `src/mail.js`, `src/resend.js`, `src/mail-check.js` |
+| Posts by email, and the checks | `src/mail.js`, `src/resend.js`, `src/mail-check.js`, and `cloudflare/` for the Worker |
 
 `data/` is made at the first start and is not part of the repository, so your posts and sign-in stay on your computer. Web addresses such as `/content/images/…` don't depend on where the folder is.
 

@@ -6,10 +6,10 @@ import { config } from "./config.js";
 import { sync, tidy } from "./content.js";
 import { UserError } from "./errors.js";
 import { redirect, send } from "./http.js";
-import { startMail } from "./mail.js";
+import { handOver, startMail } from "./mail.js";
 import { notFound, publicRoutes } from "./public.js";
 
-const routes = [...adminRoutes, ...publicRoutes];
+const routes = [...adminRoutes, ["POST", /^\/api\/email$/, handOver], ...publicRoutes];
 
 async function handle(req, res) {
   const ctx = { req, res };

@@ -11,3 +11,11 @@ data/
 *.zip
 .env*
 !.env.example
+
+# Copies that editors make while a file is open. One of .env holds the keys.
+*.sw?
+*~
+
+# What Cloudflare's tool keeps here
+.wrangler/
+.dev.vars*
