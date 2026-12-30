@@ -1,6 +1,7 @@
 // A small web server helper: routes, bodies, cookies, files and security headers.
 import { createHash } from "node:crypto";
 import { createReadStream, statSync } from "node:fs";
+import { isIPv6 } from "node:net";
 import { extname } from "node:path";
 import { pipeline } from "node:stream";
 import { gzipSync } from "node:zlib";
@@ -87,12 +88,21 @@ export async function readJson(req) {
 
 export const cookies = (req) => Object.fromEntries((req.headers.cookie || "").split(";").map((c) => c.trim().split("=")).filter((c) => c.length === 2));
 
+// One IPv6 connection has a whole network of addresses (its first four groups), so those count as one visitor.
+function network(address) {
+  const ip = address.replace(/^::ffff:(?=[\d.]+$)/i, "");
+  if (!isIPv6(ip)) return ip;
+  const [head, tail] = ip.split("::").map((part) => part.split(":").filter(Boolean));
+  const groups = tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head;
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
+}
+
 // Who is asking? Behind a proxy or tunnel every visit comes from a private address, so use the
 // address the proxy passes on. Only used to slow down password guesses.
 export function clientOf(req) {
   const direct = (req.socket.remoteAddress || "").replace(/^::ffff:/, "");
-  if (!/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i.test(direct)) return direct;
-  return String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"]?.split(",").at(-1) || direct).trim().slice(0, 60);
+  if (!/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i.test(direct)) return network(direct);
+  return network(String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"]?.split(",").at(-1) || direct).trim().slice(0, 60));
 }
 
 // A change must come from this blog's own pages. Only host names are compared, not http or https,

@@ -59,6 +59,14 @@ test("guessing is slowed down per visitor, also when tries arrive together", asy
   assert.equal((await login(password, { "cf-connecting-ip": "203.0.113.5" })).status, 429);
   assert.equal((await login(password, { "cf-connecting-ip": "203.0.113.6" })).status, 303);
 });
+test("many addresses of one IPv6 network count as one visitor", async () => {
+  await blog.setup();
+  const from = (ip) => blog.form("/admin/login", { username: "tester", password: "wrong wrong wrong" }, { "x-forwarded-for": ip }), statuses = [];
+  for (let i = 1; i <= 9; i++) statuses.push((await from(i % 2 ? `2001:db8:1:2::${i}` : `2001:0DB8:1:2:aaaa:bbbb:cccc:${i}`)).status);
+  assert.deepEqual(statuses, [...Array(8).fill(401), 429]);
+  assert.equal((await from("2001:db8:1:3::1")).status, 401);
+  assert.equal((await from("203.0.113.9")).status, 401);
+});
 test("sign-out ends the session; next can't point to another site", async () => {
   await blog.setup();
   const old = blog.cookie;
