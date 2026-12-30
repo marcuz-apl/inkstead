@@ -10,7 +10,7 @@ export const appVersion = JSON.parse(readFileSync(join(root, "package.json"), "u
 
 export const config = {
   host: process.env.HOST || "127.0.0.1", // only this computer; use 0.0.0.0 inside Docker
-  port: Number(process.env.PORT || 4400),
+  port: Number(process.env.PORT || 4080),
   contentDir: dir("CONTENT_DIR", "content"),
   dataDir: dir("DATA_DIR", "data"),
   themeDir: dir("THEME_DIR", "theme"),

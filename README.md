@@ -13,7 +13,7 @@ npm install
 npm start
 ```
 
-Blog: http://localhost:4400. Admin: http://localhost:4400/admin
+Blog: http://localhost:4080. Admin: http://localhost:4080/admin
 
 The first time, `/admin` asks for a setup code. It is in `data/setup-code.txt` and in the window where the blog runs. There is no default password. Forgot yours? Run `npm run reset-password`; posts and settings stay.
 
@@ -77,7 +77,7 @@ To back up everything, stop the blog and copy `content/` and `data/`. The backup
 
 ## Options
 
-Environment variables: `PORT` (4400), `HOST` (127.0.0.1, this computer only), `CONTENT_DIR`, `DATA_DIR`, `THEME_DIR`, `MAX_UPLOAD_MB` (50).
+Environment variables: `PORT` (4080), `HOST` (127.0.0.1, this computer only), `CONTENT_DIR`, `DATA_DIR`, `THEME_DIR`, `MAX_UPLOAD_MB` (50).
 
 ## Behind a proxy or tunnel
 
