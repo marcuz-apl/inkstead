@@ -128,6 +128,8 @@ If both are filled in, Resend is used. Settings, Advanced, Email posting shows w
 
 Your emails pass through Resend, which keeps them for 30 days on the free plan. So nothing is lost while the blog is off for a while.
 
+The blog asks `api.resend.com` for the list and downloads the emails from `cdn.resend.app`. Some routers and virus scanners block the second address. If the panel says that the emails can't be downloaded, allow it there.
+
 ### With a Gmail address
 
 1. Make a new Gmail address only for the blog. Don't use your own.

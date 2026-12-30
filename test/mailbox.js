@@ -54,10 +54,11 @@ export async function mailbox({ user, password, tls }) {
 // A stand-in for Resend: the list of emails that came in, one of them, and the original for download.
 export async function resend({ key, tls }) {
   const mails = [], seen = [];
-  let base, down = 0;
+  let base, down = 0, blocked = false;
   const server = createHttps(tls, (req, res) => {
     const url = new URL(req.url, base), say = (status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
     seen.push({ method: req.method, path: url.pathname, query: url.searchParams, key: req.headers.authorization });
+    if (url.pathname.startsWith("/raw/") && blocked) return req.socket.destroy();
     if (url.pathname.startsWith("/raw/")) { const m = mails.find((x) => x.id === url.pathname.slice(5)); res.writeHead(m.gone ? 404 : 200); return res.end(m.source); }
     if (!req.headers["user-agent"]) return say(403, { message: "1010" });
     if (down) return say(down, { message: "Oops" });
@@ -71,7 +72,7 @@ export async function resend({ key, tls }) {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = `https://localhost:${server.address().port}`;
-  return { base, seen, fail: (status) => { down = status; }, stop: () => { server.closeAllConnections(); return new Promise((r) => server.close(r)); },
+  return { base, seen, fail: (status) => { down = status; }, block: (on) => { blocked = on; }, stop: () => { server.closeAllConnections(); return new Promise((r) => server.close(r)); },
     deliver: (source, { authentication = { spf: "pass", dkim: "pass", dmarc: "pass" }, to = ["post@blog.example"], at = Date.now(), from = "me@example.org", ...more } = {}) => {
       const id = randomBytes(8).toString("hex");
       mails.push({ id, source, authentication, ...more, row: { id, to, from, cc: [], bcc: [], subject: "x", created_at: new Date(at).toISOString() } });

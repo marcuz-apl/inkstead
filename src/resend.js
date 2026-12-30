@@ -32,13 +32,33 @@ export async function received(key, start) {
   return found.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
 export const oneEmail = (key, id) => ask(key, `/emails/receiving/${encodeURIComponent(id)}?html_format=cid`);
-export const tryKey = (key) => ask(key, "/emails/receiving?limit=1");
+// The originals lie at another address than the rest, and a router or virus scanner can block only that one.
+async function fetchOriginal(url, options) {
+  const { hostname } = new URL(secure(url));
+  try { return await fetch(url, { redirect: "error", signal: AbortSignal.timeout(120_000), ...options }); }
+  catch (e) {
+    const code = e.cause?.code || "";
+    throw new UserError(`Resend answered, but the emails themselves can't be downloaded from ${hostname}${/^[A-Z_]{3,40}$/.test(code) ? ` (${code})` : ""}. ${/SSL|TLS|EPROTO|CERT|ALTNAME|ISSUER|SELF_SIGNED/.test(code) ? "Something on your network probably blocks that address, such as the security feature of your router or a virus scanner. Allow it there." : "Your network may block that address, or the connection failed."} Nothing is lost: the blog tries again every five minutes.`);
+  }
+}
+
+// Tries the newest email too, if there is one. Says whether it did.
+export async function tryKey(key) {
+  const { data } = await ask(key, "/emails/receiving?limit=1");
+  if (!data?.length) return false;
+  let url;
+  try { url = (await oneEmail(key, data[0].id)).raw?.download_url; } catch (e) { if (!e.skip) throw e; }
+  if (!url) return false;
+  const res = await fetchOriginal(url, {});
+  await res.body?.cancel();
+  return res.ok;
+}
 
 // The email as it was sent, with everything attached. The address is good for an hour, and the key isn't needed there.
 // Gives nothing if it is larger than allowed.
 export async function original({ raw }, largest) {
   if (!raw?.download_url) throw Object.assign(new UserError("Resend doesn't have the original of it."), { skip: true });
-  const res = await fetch(secure(raw.download_url), { redirect: "error", signal: AbortSignal.timeout(120_000) });
+  const res = await fetchOriginal(raw.download_url);
   if (res.status >= 400 && res.status < 500) throw Object.assign(new UserError(`Resend didn't hand over the original of it (${res.status}).`), { skip: true });
   if (!res.ok) throw new UserError(`Resend didn't hand over an email (${res.status}). The blog tries again in five minutes.`);
   const parts = [];

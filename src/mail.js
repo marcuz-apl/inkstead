@@ -94,7 +94,7 @@ export async function testMail() {
   if (!s) throw new UserError("Nothing is filled in yet. The steps are above.");
   if (s.wrong.length) throw new UserError(s.wrong.join(" "));
   try {
-    if (s.via === "resend") { await tryKey(s.key); return { message: "Connected. Resend accepted the key, and the blog can collect the emails that came in." }; }
+    if (s.via === "resend") { const whole = await tryKey(s.key); return { message: `Connected. Resend accepted the key, and ${whole ? "the blog can collect the emails that came in." : "no email could be downloaded as a try yet. Send one, then test again."}` }; }
     const count = await withInbox(s, (c) => c.mailbox.exists);
     return { message: `Connected. The connection is encrypted, and the inbox holds ${count} email${count === 1 ? "" : "s"}.` };
   } catch (e) { throw new UserError(explain(e, s.via === "resend" ? "Resend" : s.host)); }

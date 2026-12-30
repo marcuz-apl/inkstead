@@ -103,6 +103,16 @@ test("when Resend is down, nothing is lost", async () => {
   assert.ok(posts().includes("while-it-was-down.md"));
   assert.doesNotMatch(await card(), /didn't answer/);
 });
+test("when only the download is blocked, the page and the test say so, and nothing is lost", async () => {
+  box.block(true);
+  assert.deepEqual((await send({ files: { "a.md": "# Held up" } })).made, []);
+  assert.match(await card(), /can't be downloaded from localhost/);
+  assert.match((await tryIt()).error, /can't be downloaded from localhost/);
+  box.block(false);
+  assert.match((await tryIt()).message, /can collect/);
+  await look();
+  assert.ok(posts().includes("held-up.md"));
+});
 test("publishing at once is the only choice in the panel", async () => {
   assert.equal((await blog.form("/admin/settings/email", { publish: "yes" })).status, 303);
   assert.match((await send({ files: { "a.md": "# Out now" } })).row, /Published/);
