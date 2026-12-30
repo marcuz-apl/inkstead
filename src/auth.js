@@ -105,14 +105,15 @@ export async function signIn({ username = "", password = "", client }) {
 
 // Between the password and the code. Kept in memory only: after a restart, people start again.
 const tickets = new Map();
+// It stands for the password and phone of that moment. If either changes, also from the command line, it is worth nothing.
+const signInNow = (userId) => { const user = get("SELECT password, totp_secret FROM users WHERE id = ?", userId); return user && sha(`${user.password} ${user.totp_secret}`); };
 export function startTicket(userId, extra) {
   for (const [key, t] of tickets) if (t.expires < Date.now()) tickets.delete(key);
   const key = randomBytes(32).toString("base64url");
-  tickets.set(key, { ...extra, userId, expires: Date.now() + 10 * minute });
+  tickets.set(key, { ...extra, userId, signIn: signInNow(userId), expires: Date.now() + 10 * minute });
   return key;
 }
-export const findTicket = (key) => { const t = tickets.get(key); return t && t.expires > Date.now() ? t : null; };
-const dropTickets = (userId) => { for (const [key, t] of tickets) if (t.userId === userId) tickets.delete(key); };
+export const findTicket = (key) => { const t = tickets.get(key); return t && t.expires > Date.now() && t.signIn === signInNow(t.userId) ? t : null; };
 
 export function finishSignIn(key, { code = "", recovery = "", client }) {
   const ticket = findTicket(key), user = ticket && get("SELECT * FROM users WHERE id = ?", ticket.userId);
@@ -122,7 +123,7 @@ export function finishSignIn(key, { code = "", recovery = "", client }) {
   checkTries(account);
   countTry(client);
   countTry(account);
-  if (user.totp_secret && !(recovery ? mfa.useRecoveryCode(user.id, recovery) : mfa.useCode(user, code))) {
+  if (!(recovery ? mfa.useRecoveryCode(user.id, recovery) : mfa.useCode(user, code))) {
     throw new UserError(recovery ? "That recovery code isn't right, or it was used before." : "That code isn't right. Enter the one the app shows now. Each code works once.", 401);
   }
   run("DELETE FROM failures WHERE client IN (?, ?)", client, account);
@@ -156,7 +157,6 @@ export async function changePassword(session, { current = "", password = "" }, c
   const user = await confirmPassword(session, current, client);
   checkNewPassword(password, user.username);
   run("UPDATE users SET password = ? WHERE id = ?", await hashPassword(password), user.id);
-  dropTickets(user.id);
   endOtherSessions(user.id, session.id);
 }
 
@@ -196,7 +196,6 @@ export async function turnOffMfa(session, { current = "" }, client) {
 export async function revokeMfa(session, { current = "" }, client) {
   const user = await confirmPassword(session, current, client);
   mfa.unlink(user.id);
-  dropTickets(user.id);
   endOtherSessions(user.id, session.id);
 }
 export async function requireMfa(session, { required = "", current = "" }, client) {

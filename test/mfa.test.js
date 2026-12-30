@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, test } from "node:test";
 import { password, start } from "./helper.js";
 
@@ -105,6 +106,23 @@ test("when it is required, nothing opens until it is set up, and it can't be tur
   assert.equal((await blog.form("/admin/account/mfa/off", { current: password })).status, 400);
   await blog.form("/admin/account/mfa/require", { required: "", current: password });
   assert.equal((await blog.form("/admin/account/mfa/off", { current: password })).status, 303);
+});
+test("a sign-in that waits for its code ends when the sign-in is made anew or the phone is unlinked", async () => {
+  await turnOn();
+  const waiting = ticketIn(await text(login())), db = new DatabaseSync(join(blog.dir, "data/inkstead.db"));
+  // as npm run reset-mfa does, in another process
+  const secret = db.prepare("SELECT totp_secret FROM users").get().totp_secret;
+  db.exec("UPDATE users SET totp_secret = ''");
+  assert.equal((await enter(waiting, { code: "" })).status, 401);
+  // as npm run reset-password does: the new owner gets the number of the old one
+  db.prepare("UPDATE users SET totp_secret = ?").run(secret);
+  db.exec("DELETE FROM users");
+  db.close();
+  await blog.get("/admin/setup");
+  await blog.form("/admin/setup", { code: blog.code(), username: "owner", password: "another password 22", again: "another password 22" });
+  const res = await enter(waiting, { code: "" });
+  assert.equal(res.status, 401);
+  assert.equal(res.headers.get("set-cookie"), null);
 });
 test("npm run reset-mfa lets a locked-out owner in with the password", async () => {
   await turnOn();
