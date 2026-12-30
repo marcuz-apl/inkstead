@@ -1,6 +1,6 @@
 {% import "parts.njk" as ui %}
 <!doctype html>
-<html lang="en"{% if look %} data-look="{{ look }}"{% endif %}>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -86,9 +86,6 @@
         <button type="button" class="who" id="who" popovertarget="who-menu">{% if authorImage %}<img class="face" src="{{ authorImage }}" alt="">{% else %}<span class="face" aria-hidden="true">{{ user | first | upper }}</span>{% endif %}<span class="who-name">{{ user }}<small>Inkstead {{ appVersion }}</small></span>{{ ui.icon("updown") }}</button>
         <div popover id="who-menu" class="who-menu" aria-label="Your menu">
           <a href="/admin/settings/profile">{{ ui.icon("person") }}Your profile</a>
-          <div class="looks" role="group" aria-label="Appearance"><span>{{ ui.icon("moon") }}Appearance</span>
-            {%- for l in [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["", "System", "device"]] %}<button type="button" data-look="{{ l[0] }}" aria-pressed="{{ 'true' if l[0] == look else 'false' }}" aria-label="{{ l[1] }}" title="{{ l[1] }}">{{ ui.icon(l[2]) }}</button>{% endfor %}
-          </div>
           <form method="post" action="/admin/logout"><button>{{ ui.icon("out") }}Sign out</button></form>
         </div>
       </div>

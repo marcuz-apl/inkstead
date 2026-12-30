@@ -67,12 +67,6 @@ if (who) {
     whoMenu.style.top = `${up ? at.top - whoMenu.offsetHeight - 8 : at.bottom + 8}px`;
   });
   addEventListener("resize", () => whoMenu.hidePopover());
-  for (const b of whoMenu.querySelectorAll("[data-look]")) b.onclick = () => {
-    const { look } = b.dataset;
-    document.cookie = `look=${look}; path=/admin; samesite=lax; max-age=${look ? 31_536_000 : 0}${location.protocol === "https:" ? "; secure" : ""}`;
-    if (look) document.documentElement.dataset.look = look; else delete document.documentElement.dataset.look;
-    for (const o of whoMenu.querySelectorAll("[data-look]")) o.setAttribute("aria-pressed", o === b);
-  };
 }
 
 // Ctrl+K: jump to anything.

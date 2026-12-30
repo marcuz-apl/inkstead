@@ -25,9 +25,6 @@
   --gutter: clamp(1.25rem, 3vw, 2.25rem);
   --side: max(var(--gutter), (100% - var(--width)) / 2);
 }
-/* Chosen in the menu of the user; otherwise as the computer is set */
-:root[data-look=light] { color-scheme: light; }
-:root[data-look=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--ground); accent-color: var(--accent); }
@@ -165,13 +162,9 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .who:hover, .who[aria-expanded=true] { border-color: transparent; background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .who > .i { margin: 0; color: var(--quiet); }
 .who-menu { position: fixed; inset: auto; width: 15rem; margin: 0; padding: .4rem; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 34px light-dark(rgb(0 0 0 / .15), rgb(0 0 0 / .55)); }
-.who-menu > a, .who-menu form button, .looks > span { display: flex; align-items: center; justify-content: flex-start; gap: .65rem; width: 100%; min-height: 2.25rem; padding: .3rem .65rem; color: var(--ink); font-size: .8125rem; font-weight: 500; text-decoration: none; border: 0; border-radius: 8px; background: none; }
+.who-menu > a, .who-menu form button { display: flex; align-items: center; justify-content: flex-start; gap: .65rem; width: 100%; min-height: 2.25rem; padding: .3rem .65rem; color: var(--ink); font-size: .8125rem; font-weight: 500; text-decoration: none; border: 0; border-radius: 8px; background: none; }
 .who-menu > a:hover, .who-menu form button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent) !important; }
-.who-menu :is(a, form, span) .i { width: 1.125rem; height: 1.125rem; margin: 0; color: var(--quiet); }
-.looks { display: flex; align-items: center; padding-right: .3rem; }
-.looks > button { flex: none; width: 1.9rem; min-height: 1.9rem; padding: 0; color: var(--quiet); border-color: transparent; background: none; }
-.looks > button .i { width: 1rem; height: 1rem; margin: 0; }
-.looks > [aria-pressed=true] { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.who-menu .i { width: 1.125rem; height: 1.125rem; margin: 0; color: var(--quiet); }
 .who-menu form { margin-top: .3rem; padding-top: .3rem; border-top: 1px solid var(--line); }
 .me { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 2.25rem; }
 .me :is(img, .face) { width: 5rem; height: 5rem; font-size: 1.75rem; object-fit: cover; border-radius: 50%; }

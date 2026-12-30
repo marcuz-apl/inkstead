@@ -14,9 +14,8 @@ import { viewReport, viewsBySlug } from "./views.js";
 import { zip } from "./zip.js";
 
 const started = Date.now().toString(36);
-const lookOf = (req) => { const { look } = cookies(req); return ["light", "dark"].includes(look) ? look : ""; }; // chosen in the menu of the user, kept in the browser
 const show = (ctx, name, data = {}, status = 200) =>
-  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, look: lookOf(ctx.req), counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
+  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
 const json = (ctx, value, status = 200) => send(ctx, status, "application/json", JSON.stringify(value), adminHeaders);
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
 

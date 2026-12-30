@@ -315,11 +315,6 @@ test("the design preview shows choices without saving them", async () => {
   assert.doesNotMatch(await (await blog.get("/")).text(), /Not saved yet/);
   assert.match((await (await see("post", {})).json()).html, /class="prose"/);
 });
-test("the chosen appearance is used from the first moment", async () => {
-  const html = async (look) => (await blog.get("/admin", { cookie: `${blog.cookie}; look=${look}` })).text();
-  assert.match(await html("dark"), /<html lang="en" data-look="dark">/);
-  assert.match(await html('x"><b>'), /<html lang="en">/);
-});
 test("the scripts of the panel can share a page", () => { // two of them declaring the same name would stop the second
   const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");
   new Script(["admin.js", "picker.js", "editor.js"].map(read).join("\n"));
