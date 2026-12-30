@@ -105,50 +105,132 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 
 ## Posts by email
 
-You send an email to the blog, with one `.md` file and its pictures, and it becomes a draft. The blog only receives emails. It never sends any, not even an answer.
+You send an email with one `.md` file and its pictures to an address of the blog, and it becomes a post. The blog only receives emails. It never sends any, not even an answer.
 
-An email needs a mailbox that is always online, and the blog isn't one. So Resend or Gmail takes the email in, and the blog collects it there. The key or password only lets Inkstead open that mailbox and collect the emails. If the blog is on the internet and you have a domain at Cloudflare, Cloudflare can hand the emails over instead.
+It is off until you fill in the file `.env`. Copy `.env.example` to `.env` in the same folder, unless you have one already, and open it in a text editor. Settings, Advanced, Email posting then shows what is in use and what is still missing.
 
-It is off until you fill in the file `.env`. Copy `.env.example` to `.env` in the same folder and open the copy in a text editor. What you save there works at once, without a restart. In a container, set the same names as environment variables instead.
+- **Directly on a computer:** what you save in `.env` works at once, without a restart.
+- **With `docker-compose.yml`:** put `.env` beside that file, and run `docker compose up -d` after each change.
 
-| Line | What |
+### Choose one of three ways
+
+| | Resend | Gmail | Cloudflare |
+| --- | --- | --- | --- |
+| What you need | A free account | A second Gmail address with 2-Step Verification | Your own domain at Cloudflare, and the blog on the internet with https |
+| Work to set up | Little | Little | More: a key, a Worker and a rule |
+| How an email gets in | The blog collects it, every 5 minutes or less often | The same | Cloudflare hands it over within moments |
+| The blog must reach | `api.resend.com` and `cdn.resend.app` | `imap.gmail.com`, port 993 | Nothing. Cloudflare must reach the blog |
+| While the blog is off | Resend keeps the email for 30 days (free plan) | It stays in the mailbox | Nobody keeps it. The sender's mail server tries again for a while, and tells you if it gives up |
+
+- **Resend** is the quickest to start with, unless your network blocks `cdn.resend.app`.
+- **Gmail** is just as short, and good when Resend is blocked.
+- **Cloudflare** suits a blog that is already behind a Cloudflare Tunnel.
+
+### Two lines that all three need
+
+| Line in `.env` | What |
 | --- | --- |
-| `POST_SENDER` | Your own address, the one you send from |
-| `POST_SECRET` | A secret word: at least 10 characters, no spaces and no `#` |
-| `RESEND_API_KEY` | For Resend: the key |
-| `RESEND_ADDRESS` | For Resend: the address you send your posts to. Emails to other addresses in the account are left alone. Empty: every address counts |
-| `GMAIL_ADDRESS` | For Gmail: the address of the blog's mailbox |
-| `GMAIL_APP_PASSWORD` | For Gmail: its app password |
-| `CLOUDFLARE_EMAIL_KEY` | For Cloudflare: a long random key of your own, at least 32 letters and numbers |
+| `POST_SENDER` | The address you send from. Emails from any other are refused |
+| `POST_SECRET` | A secret word of your own for the subject: at least 10 characters, no spaces and no `#` |
 
-If both Resend and Gmail are filled in, Resend is used. Cloudflare works alone or beside one of them. Settings, Advanced, Email posting shows which one is in use and whether anything is missing, and has a Test connection button.
+They decide who may post. The key or password in the next part is something else: it lets the blog open the mailbox to collect what came in, or proves that an email really comes from your Worker. It is needed although the blog never sends anything.
 
-### With Resend (recommended)
+### With Resend
 
-1. Make an account at [Resend](https://resend.com) only for the blog, because the key opens everything in the account. The free plan takes 100 emails a day, and you need no domain.
-2. Find your address under [Emails, Receiving](https://resend.com/emails/receiving): three dots, Receiving address. Any name in front of it works, such as `post@abc123.resend.app`.
-3. Make a key under [API keys](https://resend.com/api-keys). It needs Full access, because Sending access can't read emails and there is nothing in between.
-4. Fill in `RESEND_API_KEY`, `RESEND_ADDRESS`, `POST_SENDER` and `POST_SECRET`.
+| Line in `.env` | What |
+| --- | --- |
+| `RESEND_API_KEY` | The key that opens the account. It starts with `re_` |
+| `RESEND_ADDRESS` | The address you send your posts to. Emails to other addresses in the account are left alone. Empty: every address counts |
 
-Your emails pass through Resend, which keeps them for 30 days on the free plan. So nothing is lost while the blog is off for a while.
+1. Make an account at [Resend](https://resend.com) only for the blog, because the key opens everything in it. The free plan takes 100 emails a day, and you need no domain.
+2. Open [Emails, Receiving](https://resend.com/emails/receiving), press the three dots and choose Receiving address. It looks like `<anything>@abc123.resend.app`. Put any name you like in the place of `<anything>`, without the `<` and `>`, for example `post@abc123.resend.app`.
+3. Make a key under [API keys](https://resend.com/api-keys). Choose Full access: Sending access can't read emails, and there is nothing in between.
+   Resend shows the whole key only once, so copy it right away.
+4. Fill in `.env`. With made-up values it looks like this:
 
-The blog asks `api.resend.com` for the list and downloads the emails from `cdn.resend.app`. Some routers and virus scanners block the second address. If the panel says that the emails can't be downloaded, allow it there.
+   ```
+   POST_SENDER=you@example.org
+   POST_SECRET=quiet-river-9
+   RESEND_API_KEY=re_AbCd1234_xxxxxxxxxxxxxxxxxxxx
+   RESEND_ADDRESS=post@abc123.resend.app
+   ```
 
-### With a Gmail address
+5. Open Settings, Advanced, Email posting. It says On and Collected from Resend. Press Test connection. Before the first email it can only try the key; after that it tries a download too.
+6. [Send a post](#sending-a-post) to the address in `RESEND_ADDRESS`, and press Check now. The email is in Resend under Emails, Receiving first, and then under Latest emails in the panel.
 
-1. Make a new Gmail address only for the blog. Don't use your own.
-2. Turn on 2-Step Verification there, and make an [app password](https://support.google.com/accounts/answer/185833).
-3. In `.env`, leave `RESEND_API_KEY` empty, take away the `#` in front of `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD`, and fill those in with `POST_SENDER` and `POST_SECRET`.
+**If the panel says that the emails can't be downloaded,** something on the network of the blog blocks `cdn.resend.app`, such as the security feature of a router or internet provider, or a virus scanner. Allow that address there. Every device at home has the same block, a NAS too. A tunnel doesn't help, because it only brings visitors in, while this download goes out from the blog. If you can't allow it for good, use one of the other two ways.
 
-Another mailbox works too if it has IMAP with a password. Fill in the two Gmail lines with its address and password, and add `MAILBOX_SERVER` (such as `imap.example.org`), `MAILBOX_PORT` if it isn't 993, and `MAILBOX_CHECKER` (see below). Outlook.com and Hotmail don't work, since Microsoft no longer allows a password for this.
+### With Gmail
+
+| Line in `.env` | What |
+| --- | --- |
+| `GMAIL_ADDRESS` | The address of the blog's own mailbox. You send your posts to it |
+| `GMAIL_APP_PASSWORD` | Its app password: 16 letters, with or without the spaces |
+
+1. Make a new Gmail address only for the blog. Don't use your own, because an app password opens the whole mailbox.
+2. In that new account, turn on [2-Step Verification](https://myaccount.google.com/security). Without it, Google offers no app passwords.
+3. Make an [app password](https://myaccount.google.com/apppasswords) there. Google shows it only once.
+4. Fill in `.env`. Take away the `#` in front of the two Gmail lines. Leave `RESEND_API_KEY` empty, because Resend goes first if both are filled in. `POST_SENDER` is your own address, not the new one:
+
+   ```
+   POST_SENDER=you@example.org
+   POST_SECRET=quiet-river-9
+   RESEND_API_KEY=
+   RESEND_ADDRESS=
+   GMAIL_ADDRESS=my-new-blog@gmail.com
+   GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
+   ```
+
+5. Open Settings, Advanced, Email posting. It says On and Collected from Gmail. Press Test connection. It tells how many emails are in the inbox.
+6. [Send a post](#sending-a-post) from your own address to the new one, and press Check now. It is under Latest emails in the panel.
+
+The blog only looks in the inbox, not in the Spam folder.
+
+Another mailbox works too if it has IMAP with a password. Fill in the two Gmail lines with its address and password, and add `MAILBOX_SERVER` (such as `imap.example.org`), `MAILBOX_PORT` if it isn't 993, and `MAILBOX_CHECKER` (see [What keeps others out](#what-keeps-others-out)). Outlook.com and Hotmail don't work, since Microsoft no longer allows a password for this.
 
 ### With your own domain at Cloudflare
 
-An email to one address of your domain goes to a small Cloudflare Worker, and that hands it to the blog at `/api/email`. There is nothing to collect, so a post is there within moments. You need a domain at Cloudflare with Email Routing, and the blog must be on the internet with https, for example through a Cloudflare Tunnel.
+| Line in `.env` | What |
+| --- | --- |
+| `CLOUDFLARE_EMAIL_KEY` | A long random key that you make yourself, at least 32 letters and numbers |
 
-1. Make a key: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-2. Give the blog `CLOUDFLARE_EMAIL_KEY`, `POST_SENDER` and `POST_SECRET`. Leave `RESEND_API_KEY` empty if you don't want to use Resend too.
-3. In the folder `cloudflare`, put the Worker into your Cloudflare account, and give it the web address of the blog (such as `https://blog.example.org`) and the same key. The last two commands ask for them:
+```
+Your email -> Cloudflare Email Routing -> a small Worker -> https://blog.example.org/api/email
+```
+
+You need two things first:
+
+- **The blog on the internet with https.** With a Cloudflare Tunnel, make a public hostname such as `blog.example.org` that points to the blog: `http://inkstead:4080` if the tunnel is a container on the same Docker network, or else the address of the machine with port 4080.
+- **Email Routing for your domain.** If it isn't on yet, choose Onboard Domain under Compute, Email Service, Email Routing. It adds mail records (MX) to the domain, so don't do this for a domain whose mail is somewhere else.
+
+The blog and the Worker share one key, so nobody else can hand in emails.
+
+1. **Make the key,** on any computer. It doesn't come from Cloudflare. Either command prints 64 letters and numbers:
+
+   ```
+   openssl rand -hex 32
+   ```
+   ```
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+2. **Give it to the blog** in `.env`. Take away the `#` in front of the line. Resend and Gmail can stay empty:
+
+   ```
+   POST_SENDER=you@example.org
+   POST_SECRET=quiet-river-9
+   CLOUDFLARE_EMAIL_KEY=the 64 letters and numbers of step 1
+   ```
+
+   Settings, Advanced, Email posting now says On, and that Cloudflare hands over new emails right away.
+3. **Check that the blog can be reached,** with your own web address. On Windows, write `curl.exe` and `NUL` instead of `curl` and `/dev/null`:
+
+   ```
+   curl -s -o /dev/null -w "%{http_code}" -X POST https://blog.example.org/api/email
+   ```
+
+   It must print 401: the blog is there, and asks for the key. 404 means that the blog has no key yet. 403 usually means that something at Cloudflare stands before the blog. If that is Cloudflare Access, add a Bypass policy for `/api/email`; the key protects it.
+4. **Install the Worker** from the folder `cloudflare` of this project, on a computer with Node.js:
 
    ```
    npx wrangler login
@@ -157,22 +239,58 @@ An email to one address of your domain goes to a small Cloudflare Worker, and th
    npx wrangler secret put EMAIL_KEY
    ```
 
-4. In the Cloudflare dashboard, under Compute, Email Service, Email Routing, Routing Rules, edit the rule of that one address, or make one. Choose the action Send to a Worker and the Worker `inkstead-email`.
+   - `login` opens the browser, where you allow it for your Cloudflare account. The first time, `npx` asks whether it may fetch the tool `wrangler`.
+   - `deploy` puts the Worker `inkstead-email` into your account.
+   - `secret put BLOG_URL` asks for a value: the web address of the blog, such as `https://blog.example.org`.
+   - `secret put EMAIL_KEY` asks for the same key as in step 2. It isn't shown while you paste it.
+5. **Send the emails to it.** In the Cloudflare dashboard, open Compute, Email Service, Email Routing, Routing Rules. Edit the rule of the one address that you want to post to, or make one. Choose the action Send to a Worker, and the Worker `inkstead-email`. Leave the rules of your other addresses as they are.
+6. **[Send a post](#sending-a-post)** to that address. Within moments it is under Latest emails in the panel. There is nothing to collect, so Check now, Test connection and the time between checks aren't there for this way.
 
-If Cloudflare Access protects the whole blog, `/api/email` needs an exception (a Bypass policy for that path). The key protects it.
+When the blog is off, the Worker fails, and Cloudflare [asks the sender's mail server](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/#error-handling) to try again later. The reasons are in the logs of the Worker in the dashboard.
 
-Cloudflare keeps no emails. When the blog is offline, the Worker fails, and Cloudflare [tells the mail server of the sender](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/#error-handling) to try again later. If that gives up, the sender gets a message that the email wasn't delivered. The errors are in the Worker's logs in the dashboard.
+### Change from one way to another
+
+`POST_SENDER`, `POST_SECRET` and your choices in the panel stay the same. Only the address you send to is another one. Posts that are already there don't change.
+
+- **From Resend to Gmail:** empty `RESEND_API_KEY`, and fill in the two Gmail lines.
+- **From Gmail or Resend to Cloudflare:** Cloudflare works beside either of them, so you can try it first. Follow the steps above and leave the old lines as they are. When a post has come in through Cloudflare, empty `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD`, or `RESEND_API_KEY`. Then delete the app password at Google, or the key at Resend.
+- **Back again:** fill in the old lines again.
 
 ### Sending a post
 
-Put the secret word first or last in the subject. Attach one `.md` file and its pictures. A picture that the text names by its file name is put in that place. Pictures that the text doesn't name go into the post too: the first becomes the main image if the post has none, and the others are added at the end. The first time, the blog also takes emails of the last 24 hours.
+```
+To:       the address of the blog
+Subject:  your-secret-word My first post
+Attached: my-first-post.md, photo.jpg
+```
+
+The secret word is the first or the last word of the subject, and is taken out. The title comes from the `.md` file, or else from the subject. A picture that the text names by its file name is put in that place. Pictures that the text doesn't name go into the post too: the first becomes the main image if the post has none, and the others are added at the end. What you write in the email itself isn't used.
 
 Under Settings, Advanced, Email posting you choose:
 
-- **How often the blog checks for new emails:** from every 5 minutes to once a day, while it is running. After a problem it tries again every five minutes. Check now looks right away.
-- **Whether it publishes them:** normally an email becomes a draft. With Publish automatically it is public as soon as the blog collects it, and its date is the time you sent the email, even if the file gives another date. A file with `draft: true` at the top stays a draft.
+- **Whether it publishes them:** normally an email becomes a draft. With Publish automatically it is public as soon as the blog has it, and its date is the time you sent the email, even if the file gives another date. A file with `draft: true` at the top stays a draft.
+- **How often the blog checks for new emails** (Resend and Gmail): from every 5 minutes to once a day, while it is running. After a problem it tries again every five minutes. Check now looks right away. The first time, it also takes emails of the last 24 hours.
 
-What keeps others out:
+### When a post doesn't show up
+
+Look at Settings, Advanced, Email posting first. The box at the top names a problem with the connection, and Latest emails says why an email was refused.
+
+| What you see | What to do |
+| --- | --- |
+| Off, or Not finished yet | A line in `.env` is missing or wrong. The list says which one. In a container, run `docker compose up -d` after a change |
+| This isn't your address | The email came from another address than `POST_SENDER`. In Gmail, look at the From line: you may have a second address there |
+| The secret word is missing, or it isn't right | It must be the first or last word of the subject, exactly as in `POST_SECRET`. Capital letters don't matter |
+| There is no .md file attached | Attach the file itself. A link to it, or its text in the email, doesn't count |
+| The sender could not be proved to be real | The mail service of your address doesn't sign its emails for your domain (DKIM or DMARC). Send from another address, such as Gmail |
+| Resend: this key can only send emails | Make a new key with Full access |
+| Resend: the emails themselves can't be downloaded | Allow `cdn.resend.app` on the network of the blog, or use Gmail or Cloudflare |
+| Gmail: refused the address or password | It needs an app password of the new account, not the normal password. The blog asks again when the line in `.env` changes |
+| Gmail: nothing is listed | Look in the Spam folder of the new mailbox. Drag the email to the inbox, and press Check now |
+| Cloudflare: nothing is listed | Look at the logs of the Worker `inkstead-email` in the dashboard. 401: the two keys aren't the same. 404: the blog has no key. 403: something stands before the blog, see step 3. If the log is empty, the rule doesn't send the emails to the Worker |
+
+A refused email isn't looked at again. Put it right and send it once more. The same email makes one post at most, so nothing appears twice.
+
+### What keeps others out
 
 - The connection is always encrypted, and Resend or the mail server has to prove its name.
 - Only your address is accepted, and only when Resend, Cloudflare or the mail server confirms that it is real (DMARC or DKIM). Without a clear answer, the email is refused. A From line alone proves nothing. For a mail server other than Gmail or Fastmail, the blog has to know the name under which it writes this down: send yourself one email, and the list of refused emails shows that name. Put it in `MAILBOX_CHECKER`, but only if you recognise it.
