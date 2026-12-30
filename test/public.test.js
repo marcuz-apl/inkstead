@@ -42,7 +42,7 @@ test("the header has the menu, the name, search and sign-in", async () => {
   assert.equal((await blog.get("/theme/icon.svg")).headers.get("content-type"), "image/svg+xml");
   assert.equal((await blog.get("/theme/site.js")).status, 200);
   // The light/dark button; its script runs before the page is drawn, here and in the admin panel.
-  assert.match(header, /<button[^>]*data-look-button/);
+  assert.match(header, />Sign in<\/a>\s*<button[^>]*data-look-button/); // the last item
   for (const page of [html, await (await blog.get("/admin/setup")).text()]) assert.match(page.split("</head>")[0], /<script src="\/theme\/look\.js[^>]*><\/script>/);
   assert.equal((await blog.get("/theme/look.js")).status, 200);
 });
