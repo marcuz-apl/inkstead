@@ -1,12 +1,12 @@
 {% extends "base.njk" %}
-{% import "parts.njk" as parts %}
+{% import "parts.njk" as ui %}
 {% set bodyClass = "editing" %}
 {% block content %}
 <h1 class="unseen">{{ title }}</h1>
 <form id="editor" class="editor" autocomplete="off">
   <header class="top">
-    <a href="/admin/{{ section }}" class="top-back">← {{ "Posts" if kind == "post" else "Pages" }}</a>
-    <p id="state" class="hint"></p>
+    <a href="/admin/{{ section }}" class="top-back">{{ ui.icon("back") }} {{ "Posts" if kind == "post" else "Pages" }}</a>
+    <p id="state" class="state off"></p>
     <p id="saved" class="hint" role="status"></p>
     <div class="actions">
       <button type="button" id="unpublish" hidden>Unpublish</button>
@@ -14,14 +14,14 @@
       <button type="button" id="see">Preview</button>
       <a class="button" id="view" target="_blank" hidden>View</a>
       <button type="button" class="main" id="publish">Publish</button>
-      <button type="button" id="settings" aria-expanded="true" aria-controls="side">Settings</button>
+      <button type="button" id="settings" aria-expanded="true" aria-controls="side">{{ ui.icon("panel") }} Settings</button>
     </div>
   </header>
   <div class="write">
     {%- if fileError %}<p class="notice bad" role="alert">There is a mistake at the top of this file: {{ fileError }}. The blog keeps showing the last good copy. Correct the file by hand, or save here to write a clean one.</p>{% endif %}
     <p class="notice" id="banner" role="alert" hidden></p>
     <div class="cover">
-      <button type="button" class="plain" id="image-pick">Add a main image</button>
+      <button type="button" class="quiet-button" id="image-pick">{{ ui.icon("image") }} Add a main image</button>
       <img id="image-shown" alt="" hidden>
       <div id="image-more" hidden>
         <input id="imageCaption" placeholder="Caption (optional)" aria-label="Caption of the main image">
@@ -30,21 +30,22 @@
       </div>
     </div>
     <input id="title" class="title" aria-label="Title" placeholder="{{ 'Post' if kind == 'post' else 'Page' }} title" maxlength="300">
+    <div class="paper">
     <div class="tools">
       <div role="toolbar" aria-label="Formatting">
-        <button type="button" data-do="bold" title="Bold (Ctrl+B)"><b>B</b></button>
-        <button type="button" data-do="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-        <button type="button" data-do="heading" title="Heading">Heading</button>
-        <button type="button" data-do="link" title="Link (Ctrl+K)">Link</button>
-        <button type="button" data-do="image" title="Image or file">Image</button>
-        <button type="button" data-do="list" title="Bulleted list">List</button>
-        <button type="button" data-do="numbers" title="Numbered list">1. 2.</button>
-        <button type="button" data-do="code" title="Code: one line inside the text, several lines as a block">Code</button>
-        <button type="button" data-do="quote" title="Quote">Quote</button>
-        <button type="button" data-do="note" title="Note box">Note</button>
-        <button type="button" data-do="table" title="Table">Table</button>
-        <button type="button" data-do="video" title="YouTube or Vimeo video">Video</button>
-        <button type="button" data-do="line" title="Dividing line">Line</button>
+        <button type="button" data-do="bold" title="Bold (Ctrl+B)" aria-label="Bold (Ctrl+B)">{{ ui.icon("bold") }}</button>
+        <button type="button" data-do="italic" title="Italic (Ctrl+I)" aria-label="Italic (Ctrl+I)">{{ ui.icon("italic") }}</button>
+        <button type="button" data-do="heading" title="Heading" aria-label="Heading">{{ ui.icon("heading") }}</button>
+        <button type="button" data-do="link" title="Link (Ctrl+K)" aria-label="Link (Ctrl+K)">{{ ui.icon("link") }}</button>
+        <button type="button" data-do="image" title="Image or file" aria-label="Image or file">{{ ui.icon("image") }}</button>
+        <button type="button" data-do="list" title="Bulleted list" aria-label="Bulleted list">{{ ui.icon("list") }}</button>
+        <button type="button" data-do="numbers" title="Numbered list" aria-label="Numbered list">{{ ui.icon("numbers") }}</button>
+        <button type="button" data-do="code" title="Code: one line inside the text, several lines as a block" aria-label="Code: one line inside the text, several lines as a block">{{ ui.icon("code") }}</button>
+        <button type="button" data-do="quote" title="Quote" aria-label="Quote">{{ ui.icon("quote") }}</button>
+        <button type="button" data-do="note" title="Note box" aria-label="Note box">{{ ui.icon("note") }}</button>
+        <button type="button" data-do="table" title="Table" aria-label="Table">{{ ui.icon("table") }}</button>
+        <button type="button" data-do="video" title="YouTube or Vimeo video" aria-label="YouTube or Vimeo video">{{ ui.icon("video") }}</button>
+        <button type="button" data-do="line" title="Dividing line" aria-label="Dividing line">{{ ui.icon("line") }}</button>
       </div>
       <div class="views" role="group" aria-label="View">
         <button type="button" data-view="write">Write</button>
@@ -54,6 +55,7 @@
     <div class="panes" id="panes">
       <textarea id="body" aria-label="Text, in Markdown" placeholder="Begin writing, in Markdown. Paste or drop images straight into the text." spellcheck="true"></textarea>
       <iframe id="preview" title="Text as it will look" sandbox="allow-same-origin"></iframe>
+    </div>
     </div>
     <p class="hint status" id="words"></p>
   </div>
@@ -81,13 +83,13 @@
       <label>Original address <input id="canonical" type="url" placeholder="Only if this first appeared elsewhere"></label>
     </details>
     <div class="actions quiet">
-      <button type="button" id="history" hidden>History</button>
-      <button type="button" id="trash" class="danger" hidden>Move to trash</button>
+      <button type="button" id="history" hidden>{{ ui.icon("clock") }} History</button>
+      <button type="button" id="trash" class="danger" hidden>{{ ui.icon("bin") }} Move to trash</button>
     </div>
   </aside>
 </form>
 <form id="trash-form" method="post" hidden></form>
-{{ parts.picker(version) }}
+{{ ui.picker(version) }}
 <dialog id="ready" class="ready" aria-labelledby="ready-title">
   <h2 id="ready-title">Ready to publish?</h2>
   <p id="ready-what"></p>

@@ -1,16 +1,18 @@
 {% extends "base.njk" %}
-{% import "parts.njk" as parts %}
+{% import "parts.njk" as ui %}
 {% block content %}
-<p class="back"><a href="/admin/tags">Tags</a></p>
-<div class="head"><h1>{{ tag.name }}</h1><a href="/admin/posts?tag={{ tag.slug | urlencode }}">{{ tag.posts.length }} post{{ "" if tag.posts.length == 1 else "s" }}</a></div>
-<form method="post" action="/admin/tags/{{ tag.slug | urlencode }}" class="stack wide">
-  <label>Name <input name="name" value="{{ tag.name }}" required></label>
-  <p class="hint">Give it the name of another tag to merge the two.</p>
-  <label>Description <textarea name="description" rows="3" placeholder="Shown on the tag's page and used by search engines">{{ info.description }}</textarea></label>
-  {{ parts.imageField("image", info.image, "Image for sharing", "Shown when someone shares the tag's page.") }}
-  <div class="actions"><button class="main">Save tag</button></div>
+<p class="back"><a href="/admin/tags">{{ ui.icon("back") }} Tags</a></p>
+<div class="head"><h1>{{ tag.name }}</h1><a class="button" href="/admin/posts?tag={{ tag.slug | urlencode }}">{{ tag.posts.length }} post{{ "" if tag.posts.length == 1 else "s" }}</a></div>
+<form method="post" action="/admin/tags/{{ tag.slug | urlencode }}" data-watch>
+  <section class="sheet">
+    {% call ui.row("name", "Name", "Give it the name of another tag to merge the two.") %}<input id="name" name="name" value="{{ tag.name }}" aria-describedby="name-hint" required>{% endcall %}
+    {% call ui.row("description", "Description", "Shown on the tag's page and used by search engines.", true) %}<textarea id="description" name="description" rows="3" aria-describedby="description-hint">{{ info.description }}</textarea>{% endcall %}
+    {{ ui.imageField("image", info.image, "Image for sharing", "Shown when someone shares the tag's page.") }}
+  </section>
+  {{ ui.saveBar("Save tag") }}
 </form>
-<h2>Delete</h2>
-<form method="post" action="/admin/tags/{{ tag.slug | urlencode }}" data-confirm="Delete the tag {{ tag.name }} and take it off {{ tag.posts.length }} post{{ '' if tag.posts.length == 1 else 's' }}? The posts stay."><button name="action" value="remove" class="danger">Delete this tag</button></form>
-{{ parts.picker(version) }}
+<section class="sheet">
+  {% call ui.row("", "Delete this tag", "The posts stay. You can restore the tag from the trash.") %}<form method="post" action="/admin/tags/{{ tag.slug | urlencode }}" data-confirm="Delete the tag {{ tag.name }} and take it off {{ tag.posts.length }} post{{ '' if tag.posts.length == 1 else 's' }}? The posts stay."><button name="action" value="remove" class="danger">{{ ui.icon("bin") }} Delete tag</button></form>{% endcall %}
+</section>
+{{ ui.picker(version) }}
 {% endblock %}

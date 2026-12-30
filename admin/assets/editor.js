@@ -78,6 +78,7 @@ function showState() {
   $("trash").hidden = $("history").hidden = !slug;
   $("view").hidden = !live;
   $("view").href = `/${encodeURIComponent(slug)}/`;
+  $("state").className = `state ${slug && !draft ? "scheduled" : "off"}`;
   $("state").textContent = !slug ? "New" : draft ? "Draft" : live ? "Published" : `Scheduled for ${new Date(state.date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
 }
 
@@ -193,7 +194,7 @@ async function preview() {
     if (page) { page.innerHTML = html; follow(); }
   } catch { /* the save button reports connection trouble */ }
 }
-frame.srcdoc = `<!doctype html><base target="_blank"><link rel="stylesheet" href="${site.style}"><link rel="stylesheet" href="/custom.css"><body><div class="prose" id="prose"></div>`;
+frame.srcdoc = `<!doctype html><base target="_blank"><link rel="stylesheet" href="${site.style}"><link rel="stylesheet" href="/custom.css"><style>body { display: block; min-height: 0; padding: 1.25rem 1.5rem; }</style><body><div class="prose" id="prose"></div>`;
 frame.addEventListener("load", preview);
 
 // Keeps the preview roughly beside the text.

@@ -1,17 +1,19 @@
 {% extends "base.njk" %}
+{% import "parts.njk" as ui %}
 {% block content %}
-<div class="head"><h1>{{ title }}</h1><label class="button main">Upload<input type="file" id="upload" class="unseen" multiple></label></div>
-<p class="hint" id="drop">Drop files anywhere on this page to upload them, up to {{ maxMb }} MB each. Images are shown in posts; any other file becomes a download.</p>
+<div class="head"><div><h1>{{ title }}</h1><p class="hint" id="drop">Drop files anywhere on this page to upload them, up to {{ maxMb }} MB each. Images are shown in posts; any other file becomes a download.</p></div><label class="button main">{{ ui.icon("upload") }} Upload<input type="file" id="upload" class="unseen" multiple></label></div>
 <p class="notice bad" id="upload-error" role="alert" hidden></p>
 <ul class="grid media">
   {%- for f in items %}
-  <li>
-    <a href="{{ f.url }}" target="_blank">{% if f.image %}<img src="{{ f.url }}" alt="" loading="lazy">{% else %}<span class="file">{{ f.name.split(".") | last | upper }}</span>{% endif %}</a>
-    <p class="name" title="{{ f.name }}">{{ f.name }}</p>
-    <p class="hint" title="{{ f.usedBy | join(', ') }}">{{ f.size | fileSize }} · {% if f.usedBy.length %}used in {{ f.usedBy.length }}{% else %}not used{% endif %}</p>
-    <div class="actions">
-      <button type="button" data-copy="{{ '![](' + f.url + ')' if f.image else '[' + f.name + '](' + f.url + ')' }}">Copy Markdown</button>
-      <form method="post" action="/admin/media/trash" data-confirm="{% if f.usedBy.length %}Still used in: {{ f.usedBy | join(', ') }}. {% endif %}Move {{ f.name }} to the trash?"><input type="hidden" name="url" value="{{ f.url }}"><button class="danger" aria-label="Move {{ f.name }} to the trash">Trash</button></form>
+  <li class="sheet">
+    <a class="tile-face" href="{{ f.url }}" target="_blank" aria-label="Open {{ f.name }}">{% if f.image %}<img src="{{ f.url }}" alt="" loading="lazy">{% else %}<span class="file">{{ ui.icon("file") }}{{ f.name.split(".") | last | upper }}</span>{% endif %}</a>
+    <div class="tile-foot">
+      <div class="grow">
+        <p class="name" title="{{ f.name }}">{{ f.name }}</p>
+        <p class="hint" title="{{ f.usedBy | join(', ') }}">{{ f.size | fileSize }} · {% if f.usedBy.length %}used in {{ f.usedBy.length }}{% else %}not used{% endif %}</p>
+      </div>
+      <button type="button" class="icon" data-copy="{{ '![](' + f.url + ')' if f.image else '[' + f.name + '](' + f.url + ')' }}" aria-label="Copy the Markdown for {{ f.name }}" title="Copy Markdown">{{ ui.icon("copy") }}</button>
+      <form method="post" action="/admin/media/trash" data-confirm="{% if f.usedBy.length %}Still used in: {{ f.usedBy | join(', ') }}. {% endif %}Move {{ f.name }} to the trash?"><input type="hidden" name="url" value="{{ f.url }}"><button class="icon danger" aria-label="Move {{ f.name }} to the trash" title="Delete">{{ ui.icon("bin") }}</button></form>
     </div>
   </li>
   {%- else %}<li class="empty">Nothing here yet.</li>

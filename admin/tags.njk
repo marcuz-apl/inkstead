@@ -1,25 +1,29 @@
 {% extends "base.njk" %}
-{% import "parts.njk" as parts %}
+{% import "parts.njk" as ui %}
 {% block content %}
-<h1>Tags</h1>
-<p class="hint">Open a tag to rename it, merge it or describe it. Typing a new tag in the editor adds it here too.</p>
-<form method="post" action="/admin/tags" class="add-tag">
-  <input name="name" value="{{ name }}" placeholder="New tag" aria-label="Name of the new tag" maxlength="100" required>
-  <button class="main">Add new tag</button>
-</form>
-<ul class="rows tags">
+<div class="head">
+  <div><h1>Tags</h1><p class="hint">Open a tag to rename it, merge it or describe it. Typing a new tag in the editor adds it here too.</p></div>
+  <form method="post" action="/admin/tags" class="add-tag">
+    <input name="name" value="{{ name }}" placeholder="New tag" aria-label="Name of the new tag" maxlength="100" required>
+    <button class="main">{{ ui.icon("plus") }} Add new tag</button>
+  </form>
+</div>
+<ul class="rows sheet tags">
   {%- for t in tags %}
   <li>
+    {{ ui.icon("tag") }}
     <div class="grow"><a class="row-title" href="/admin/tags/{{ t.slug | urlencode }}">{{ t.name }}</a>{% if t.info.description %}<p class="hint">{{ t.info.description }}</p>{% endif %}</div>
-    <a href="/admin/posts?tag={{ t.slug | urlencode }}">{{ t.posts.length }} post{{ "" if t.posts.length == 1 else "s" }}</a>
-    <form method="post" action="/admin/tags/{{ t.slug | urlencode }}" data-confirm="Delete the tag {{ t.name }}?{% if t.posts.length %} It is taken off {{ t.posts.length }} post{{ '' if t.posts.length == 1 else 's' }}. No post is deleted.{% if t.only %} {% if t.only == t.posts.length %}Without another tag, {{ 'it' if t.only == 1 else 'they' }}{% else %}{{ t.only }} of them, without another tag,{% endif %} will be listed as Untagged.{% endif %}{% endif %}"><button name="action" value="remove" class="icon" aria-label="Delete the tag {{ t.name }}" title="Delete">{{ parts.bin() }}</button></form>
+    <a class="count" href="/admin/posts?tag={{ t.slug | urlencode }}">{{ t.posts.length }} post{{ "" if t.posts.length == 1 else "s" }}</a>
+    <form method="post" action="/admin/tags/{{ t.slug | urlencode }}" data-confirm="Delete the tag {{ t.name }}?{% if t.posts.length %} It is taken off {{ t.posts.length }} post{{ '' if t.posts.length == 1 else 's' }}. No post is deleted.{% if t.only %} {% if t.only == t.posts.length %}Without another tag, {{ 'it' if t.only == 1 else 'they' }}{% else %}{{ t.only }} of them, without another tag,{% endif %} will be listed as Untagged.{% endif %}{% endif %}"><button name="action" value="remove" class="icon danger" aria-label="Delete the tag {{ t.name }}" title="Delete">{{ ui.icon("bin") }}</button></form>
   </li>
   {%- else %}<li class="empty">No tags yet.</li>
   {%- endfor %}
   {%- if untagged %}
   <li>
+    <span class="i"></span>
     <div class="grow"><strong>Untagged</strong><p class="hint">Posts without any tag. Select them in the list to add one.</p></div>
-    <a href="/admin/posts?tag=-">{{ untagged }} post{{ "" if untagged == 1 else "s" }}</a>
+    <a class="count" href="/admin/posts?tag=-">{{ untagged }} post{{ "" if untagged == 1 else "s" }}</a>
+    <span class="icon-space"></span>
   </li>
   {%- endif %}
 </ul>

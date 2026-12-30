@@ -1,7 +1,8 @@
 {% extends "base.njk" %}
 {% if forced %}{% set bodyClass = "door" %}{% endif %}
 {% block content %}
-<h1>Set up two-step sign-in</h1>
+<h1>Set up two-step sign-in</h1>{% if not forced %}
+<div class="sheet">{% endif %}
 {%- if forced %}<p>This blog asks everyone to use two-step sign-in. Set it up to go on.</p>{% endif %}
 <ol class="steps">
   <li>Open an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, Aegis or 1Password, and scan this code.
@@ -16,7 +17,7 @@
       <button class="main">Turn on</button>
     </form>
   </li>
-</ol>
+</ol>{% if not forced %}</div>{% endif %}
 {%- if forced %}
 <form method="post" action="/admin/logout"><button class="plain">Sign out</button></form>
 {%- else %}

@@ -1,65 +1,77 @@
 {% extends "base.njk" %}
-{% block content %}
-<h1>Account and backup</h1>
-<h2>Backup</h2>
-<p>One .zip file with every post, page, image, file and the settings. It holds no passwords.</p>
-<p><a class="button" href="/admin/backup">Download backup</a></p>
-<h2>Password</h2>
-<form method="post" action="/admin/account/password" class="stack">
-  <input type="hidden" name="username" value="{{ user }}" autocomplete="username">
-  <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
-  <label>New password <input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
-  <label>New password again <input type="password" name="again" autocomplete="new-password" minlength="12" required></label>
-  <button>Change password</button>
-</form>
-<h2 id="mfa">Two-step sign-in (MFA)</h2>
+{% import "parts.njk" as ui %}
 {%- macro ask(action, label, look, user) %}
-<form method="post" action="/admin/account/mfa/{{ action }}" class="stack">
+<form method="post" action="/admin/account/mfa/{{ action }}" class="ask">
   <input type="hidden" name="username" value="{{ user }}" autocomplete="username">
   <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
   <button{% if look %} class="{{ look }}"{% endif %}>{{ label }}</button>
 </form>
 {%- endmacro %}
-{%- if mfa %}
-<p><span class="state scheduled">On.</span> Signing in takes your password and a code from your authenticator app. You have {{ codesLeft }} recovery code{{ "" if codesLeft == 1 else "s" }} left.</p>
-<details class="action"><summary>Lost your phone? Revoke it</summary>
-  <p>Unlinks the phone and its codes, signs out every other device, and then shows a QR code to link a new phone.</p>
-  {{ ask("revoke", "Revoke", "danger", user) }}
-</details>
-<details class="action"><summary>Make new recovery codes</summary>
-  <p>The old recovery codes stop working.</p>
-  {{ ask("codes", "Make new codes", "", user) }}
-</details>
-<details class="action"><summary>Turn off two-step sign-in</summary>
-  {%- if mfaRequired %}
-  <p>It is required for everyone at the moment. Make it optional below first.</p>
-  {%- else %}
-  <p>Your password alone will be enough to sign in.</p>
-  {{ ask("off", "Turn off", "danger", user) }}
-  {%- endif %}
-</details>
-{%- else %}
-<p><span class="state">Off.</span> Add a second step to signing in: a code from an authenticator app on your phone. Then a stolen password is not enough to get in.</p>
-<p><a class="button main" href="/admin/account/mfa">Set up with a QR code</a></p>
-{%- endif %}
-<details class="action"><summary>Require it for everyone: {{ "yes" if mfaRequired else "no" }}</summary>
-  {%- if mfaRequired %}
-  <p>Everyone who signs in must have two-step sign-in. If you make it optional, each person can turn it off.</p>
-  {{ ask("require", "Make it optional", "", user) }}
-  {%- else %}
-  <p>Anyone without two-step sign-in must set it up before they can use the panel.{% if not mfa %} That includes you: the QR code comes next.{% endif %}</p>
-  <form method="post" action="/admin/account/mfa/require" class="stack">
-    <input type="hidden" name="username" value="{{ user }}" autocomplete="username"><input type="hidden" name="required" value="yes">
+{% block content %}
+<h1>Account and backup</h1>
+<section class="sheet split">
+  <div><h2>Password</h2><p class="hint">At least 12 characters. A few random words work well. Changing it signs out your other devices.</p></div>
+  <form method="post" action="/admin/account/password" class="stack">
+    <input type="hidden" name="username" value="{{ user }}" autocomplete="username">
     <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
-    <button>Require it</button>
+    <label>New password <input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+    <label>New password again <input type="password" name="again" autocomplete="new-password" minlength="12" required></label>
+    <div><button>Change password</button></div>
   </form>
-  {%- endif %}
-</details>
-<h2>Signed-in devices</h2>
-<ul class="rows">
-  {%- for d in devices %}<li><span class="grow">{{ d.name }}{% if d.current %} <strong>(this one)</strong>{% endif %}</span><span class="hint">since {{ d.at | dateTime }}</span></li>{% endfor %}
-</ul>
-{%- if devices.length > 1 %}
-<form method="post" action="/admin/account/sign-out-others"><button>Sign out all other devices</button></form>
-{%- endif %}
+</section>
+<section class="sheet split" id="mfa">
+  <div><h2>Two-step sign-in (MFA) <span class="state {{ 'scheduled' if mfa else 'off' }}">{{ "On" if mfa else "Off" }}</span></h2>
+    <p class="hint">{% if mfa %}Signing in takes your password and a code from your authenticator app.{% else %}Adds a second step to signing in: a code from an authenticator app on your phone. Then a stolen password is not enough to get in.{% endif %}</p></div>
+  <div>
+    {%- if mfa %}
+    <p class="first">You have {{ codesLeft }} recovery code{{ "" if codesLeft == 1 else "s" }} left.</p>
+    <details class="action"><summary>Lost your phone? Revoke it</summary>
+      <p>Unlinks the phone and its codes, signs out every other device, and then shows a QR code to link a new phone.</p>
+      {{ ask("revoke", "Revoke", "danger", user) }}
+    </details>
+    <details class="action"><summary>Make new recovery codes</summary>
+      <p>The old recovery codes stop working.</p>
+      {{ ask("codes", "Make new codes", "", user) }}
+    </details>
+    <details class="action"><summary>Turn off two-step sign-in</summary>
+      {%- if mfaRequired %}
+      <p>It is required for everyone at the moment. Make it optional below first.</p>
+      {%- else %}
+      <p>Your password alone will be enough to sign in.</p>
+      {{ ask("off", "Turn off", "danger", user) }}
+      {%- endif %}
+    </details>
+    {%- else %}
+    <p class="first"><a class="button main" href="/admin/account/mfa">Set up with a QR code</a></p>
+    {%- endif %}
+    <details class="action"><summary>Require it for everyone <span class="hint">{{ "Yes" if mfaRequired else "No" }}</span></summary>
+      {%- if mfaRequired %}
+      <p>Everyone who signs in must have two-step sign-in. If you make it optional, each person can turn it off.</p>
+      {{ ask("require", "Make it optional", "", user) }}
+      {%- else %}
+      <p>Anyone without two-step sign-in must set it up before they can use the panel.{% if not mfa %} That includes you: the QR code comes next.{% endif %}</p>
+      <form method="post" action="/admin/account/mfa/require" class="ask">
+        <input type="hidden" name="username" value="{{ user }}" autocomplete="username"><input type="hidden" name="required" value="yes">
+        <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+        <button>Require it</button>
+      </form>
+      {%- endif %}
+    </details>
+  </div>
+</section>
+<section class="sheet split">
+  <div><h2>Signed-in devices</h2><p class="hint">Sign out the others if you don't recognise one, then change your password.</p></div>
+  <div>
+    <ul class="rows">
+      {%- for d in devices %}<li>{{ ui.icon("device") }}<div class="grow"><span class="row-title">{{ d.name }}</span>{% if d.current %} <span class="state scheduled">This one</span>{% endif %}<p class="hint">Since {{ d.at | dateTime }}</p></div></li>{% endfor %}
+    </ul>
+    {%- if devices.length > 1 %}
+    <form method="post" action="/admin/account/sign-out-others" class="after"><button>Sign out all other devices</button></form>
+    {%- endif %}
+  </div>
+</section>
+<section class="sheet split">
+  <div><h2>Backup</h2><p class="hint">One .zip file with every post, page, image, file and the settings. It holds no passwords.</p></div>
+  <div><a class="button" href="/admin/backup">{{ ui.icon("download") }} Download backup</a></div>
+</section>
 {% endblock %}

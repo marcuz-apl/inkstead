@@ -7,6 +7,6 @@
   <label>User name <input name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" required{% if not username %} autofocus{% endif %}></label>
   <label>Password <input type="password" name="password" autocomplete="current-password" required{% if username %} autofocus{% endif %}></label>
   <label class="check"><input type="checkbox" name="remember"> Keep me signed in for 30 days</label>
-  <button class="main">Sign in</button>
+  <button class="main wide-button">Sign in</button>
 </form>
 {% endblock %}

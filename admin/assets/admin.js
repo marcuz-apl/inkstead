@@ -15,8 +15,14 @@ document.addEventListener("change", (e) => { if ("autosubmit" in e.target.datase
 document.addEventListener("click", async (e) => {
   const copy = e.target.closest("[data-copy]");
   if (copy) {
-    const label = copy.textContent;
-    try { await navigator.clipboard.writeText(copy.dataset.copy); copy.textContent = "Copied"; setTimeout(() => (copy.textContent = label), 1500); }
+    const icon = copy.classList.contains("icon"), before = copy.innerHTML; // an icon turns into a tick, a word into "Copied"
+    if (copy.dataset.busy) return;
+    try {
+      await navigator.clipboard.writeText(copy.dataset.copy);
+      copy.dataset.busy = "yes";
+      if (icon) copy.querySelector("use").setAttribute("href", "#i-check"); else copy.textContent = "Copied";
+      setTimeout(() => { copy.innerHTML = before; delete copy.dataset.busy; }, 1500);
+    }
     catch { prompt("Copy this:", copy.dataset.copy); }
   }
   if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
@@ -115,13 +121,13 @@ if (bulk) {
 for (const box of document.querySelectorAll("[data-menu]")) {
   const area = box.querySelector("textarea"), rows = document.createElement("div"), add = document.createElement("button");
   const write = () => { area.value = [...rows.children].map((r) => [...r.querySelectorAll("input")].map((i) => i.value.trim())).filter(([l, u]) => l || u).map(([l, u]) => `${l} | ${u}`).join("\n"); };
-  const button = (text, label, run) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.setAttribute("aria-label", label); b.title = label; b.onclick = () => { run(); write(); }; return b; };
+  const button = (icon, label, run) => { const b = document.createElement("button"); b.type = "button"; b.className = icon === "bin" ? "icon danger" : "icon"; b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg>`; b.setAttribute("aria-label", label); b.title = label; b.onclick = () => { run(); write(); area.dispatchEvent(new Event("input", { bubbles: true })); }; return b; };
   const row = (label = "", url = "") => {
     const r = document.createElement("div"), name = document.createElement("input"), to = document.createElement("input");
     r.className = "menu-row";
     name.value = label; name.placeholder = "Label"; name.setAttribute("aria-label", "Label");
     to.value = url; to.placeholder = "/about/ or https://…"; to.setAttribute("aria-label", "Address");
-    r.append(name, to, button("↑", "Move up", () => r.previousElementSibling?.before(r)), button("↓", "Move down", () => r.nextElementSibling?.after(r)), button("Remove", "Remove", () => r.remove()));
+    r.append(name, to, button("up", "Move up", () => r.previousElementSibling?.before(r)), button("down", "Move down", () => r.nextElementSibling?.after(r)), button("bin", "Remove", () => r.remove()));
     rows.append(r);
     return name;
   };
@@ -129,8 +135,11 @@ for (const box of document.querySelectorAll("[data-menu]")) {
   rows.oninput = write;
   add.type = "button"; add.textContent = "Add item"; add.onclick = () => row().focus();
   box.hidden = true;
+  rows.className = "menu-rows";
   box.after(rows, add);
 }
+// Settings: say when something is changed but not saved.
+for (const form of document.querySelectorAll("[data-watch]")) form.addEventListener("input", () => { form.querySelector("[data-unsaved]").hidden = false; });
 for (const box of document.querySelectorAll("[data-colour]")) {
   const [typed, picker] = box.querySelectorAll("input"), mark = box.querySelector("svg"), standard = typed.placeholder;
   const show = (colour) => { if (mark) mark.style.fill = colour; };

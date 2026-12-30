@@ -1,13 +1,17 @@
 {% extends "base.njk" %}
+{% import "parts.njk" as ui %}
 {% block content %}
-<h1>Trash</h1>
-<p class="hint">Everything deleted in the panel waits here until you restore it or delete it for good.</p>
-<ul class="rows">
+<div class="head"><div><h1>Trash</h1><p class="hint">Everything deleted in the panel waits here until you restore it or delete it for good.</p></div></div>
+<ul class="rows sheet">
   {%- for t in items %}
   <li>
+    {%- set where = t.path.split("/")[0] %}
+    {{ ui.icon({ tag: "tag", posts: "post", pages: "page", images: "image" }[where] or "file") }}
     <div class="grow"><span class="row-title">{{ t.title }}</span><p class="hint">{% if t.tag %}Tag, was on {{ t.tag.posts.length }} post{{ "" if t.tag.posts.length == 1 else "s" }}{% else %}{{ t.path }}{% endif %} · {{ t.deleted_at | dateTime }}</p></div>
-    <form method="post" action="/admin/trash/restore/{{ t.id }}"><button>Restore</button></form>
-    <form method="post" action="/admin/trash/delete/{{ t.id }}" data-confirm="Delete {{ t.title }} for good? This can't be undone."><button class="danger">Delete for good</button></form>
+    <div class="actions">
+      <form method="post" action="/admin/trash/restore/{{ t.id }}"><button>{{ ui.icon("restore") }} Restore</button></form>
+      <form method="post" action="/admin/trash/delete/{{ t.id }}" data-confirm="Delete {{ t.title }} for good? This can't be undone."><button class="danger quiet-button">Delete for good</button></form>
+    </div>
   </li>
   {%- else %}<li class="empty">The trash is empty.</li>
   {%- endfor %}

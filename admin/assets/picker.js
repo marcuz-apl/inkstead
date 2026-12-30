@@ -35,6 +35,6 @@ for (const box of document.querySelectorAll("[data-image-field]")) {
   const input = box.querySelector("input"), img = box.querySelector("img"), remove = box.querySelector("[data-remove]");
   const show = () => { img.hidden = remove.hidden = !input.value; if (input.value) img.src = input.value; else img.removeAttribute("src"); };
   input.oninput = show;
-  box.querySelector("[data-choose]").onclick = () => pick((f) => { input.value = f.url; show(); }, "Choose an image", true);
-  remove.onclick = () => { input.value = ""; show(); };
+  box.querySelector("[data-choose]").onclick = () => pick((f) => { input.value = f.url; show(); input.dispatchEvent(new Event("input", { bubbles: true })); }, "Choose an image", true);
+  remove.onclick = () => { input.value = ""; show(); input.dispatchEvent(new Event("input", { bubbles: true })); };
 }
