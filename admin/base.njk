@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/admin/assets/admin.css?v={{ version }}">
   <script src="/admin/assets/admin.js?v={{ version }}" defer></script>
 </head>
-<body class="{{ bodyClass or ('' if user else 'door') }}">
+<body class="{{ bodyClass or ('' if user else 'door') }}{% if user and (section == "settings" or section == "account") %} in-settings{% endif %}">
 {% include "icons.njk" %}
 {%- if user %}
   <a class="skip" href="#main">Skip to content</a>
@@ -22,28 +22,43 @@
       <button type="button" class="menu-button" id="menu-button" aria-expanded="false" aria-controls="side-nav">{{ ui.icon("menu") }} Menu</button>
     </div>
     <div class="side-nav" id="side-nav">
-      <button type="button" class="find-button" data-find>{{ ui.icon("search") }} Search site <kbd>Ctrl K</kbd></button>
       {%- if section == "settings" or section == "account" %}
-      <nav aria-label="Settings" class="settings-nav">
-        <a class="leave" href="/admin">{{ ui.icon("back") }}Exit settings</a>
-        {%- for g in [
-          ["General", "/admin/settings/general", [["blog", "Blog", "page"], ["time", "Language and time", "clock"], ["author", "Author", "person"]]],
-          ["Design", "/admin/settings/design", [["home", "Home page", "home"], ["hero", "Hero", "image"], ["look", "Name, icon and colours", "brush"], ["texts", "Text on every page", "note"], ["css", "Extra CSS", "code"]]],
-          ["Navigation", "/admin/settings/navigation", [["menu", "Main menu", "menu"], ["footerMenu", "Footer menu", "line"], ["socialLinks", "Social links", "link"]]],
-          ["Sharing", "/admin/settings/sharing", [["sharing", "Search and sharing", "search"]]],
-          ["Account", "/admin/account", [["password", "Password", "key"], ["mfa", "Two-step sign-in", "shield"], ["devices", "Signed-in devices", "device"], ["backup", "Backup", "download"]]],
-          ["Advanced", "/admin/settings/code", [["code", "Added code", "code"]]]
-        ] %}
-        {%- set open = g[1] == "/admin/account" if section == "account" else g[1] == "/admin/settings/" + group %}
-        <p class="nav-label" id="nav-{{ loop.index }}">{{ g[0] }}</p>
-        <div role="group" aria-labelledby="nav-{{ loop.index }}"{% if open %} data-spy{% endif %}>
-          {%- for s in g[2] %}
-          <a href="{{ g[1] }}#{{ s[0] }}">{{ ui.icon(s[2]) }}{{ s[1] }}</a>
-          {%- endfor %}
+      <div class="settings-top"><a class="button" href="/admin" aria-label="Leave the settings" title="Leave the settings">{{ ui.icon("back") }}</a><label class="settings-search">{{ ui.icon("search") }}<input type="search" id="settings-search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"><kbd>/</kbd></label></div>
+      <nav aria-label="Settings" class="settings-nav" id="settings-nav">
+        <div role="group" aria-labelledby="nav-0">
+          <p class="nav-label" id="nav-0">General settings</p>
+          <a href="/admin/settings/general#blog" data-words="name web address url description">{{ ui.icon("title") }}Title and tagline</a>
+          <a href="/admin/settings/general#time" data-words="date">{{ ui.icon("clock") }}Language and time zone</a>
+          <a href="/admin/settings/general#author" data-words="name bio picture">{{ ui.icon("person") }}Author</a>
+          <a href="/admin/settings/sharing#sharing" data-words="meta data seo image description">{{ ui.icon("layers") }}Meta data</a>
+          <a href="/admin/settings/navigation#socialLinks" data-words="social links email linkedin x">{{ ui.icon("link") }}Social accounts</a>
+          <a href="/admin/settings/general#counting" data-words="page views count statistics privacy">{{ ui.icon("trend") }}Analytics</a>
         </div>
-        {%- endfor %}
+        <div role="group" aria-labelledby="nav-1">
+          <p class="nav-label" id="nav-1">Site</p>
+          <a href="/admin/settings/design#home" data-words="list cards design">{{ ui.icon("home") }}Home page</a>
+          <a href="/admin/settings/design#hero" data-words="cover picture design">{{ ui.icon("image") }}Hero</a>
+          <a href="/admin/settings/design#look" data-words="design branding logo accent header">{{ ui.icon("brush") }}Name, icon and colours</a>
+          <a href="/admin/settings/design#texts" data-words="design text copyright">{{ ui.icon("horn") }}Announcement and footer</a>
+          <a href="/admin/settings/navigation#menu" data-words="navigation links header">{{ ui.icon("menu") }}Main menu</a>
+          <a href="/admin/settings/navigation#footerMenu" data-words="navigation links">{{ ui.icon("line") }}Footer menu</a>
+        </div>
+        <div role="group" aria-labelledby="nav-2">
+          <p class="nav-label" id="nav-2">Account</p>
+          <a href="/admin/account#password" data-words="sign in">{{ ui.icon("key") }}Password</a>
+          <a href="/admin/account#mfa" data-words="mfa authenticator qr code recovery">{{ ui.icon("shield") }}Two-step sign-in</a>
+          <a href="/admin/account#devices" data-words="sessions sign out">{{ ui.icon("device") }}Signed-in devices</a>
+        </div>
+        <div role="group" aria-labelledby="nav-3">
+          <p class="nav-label" id="nav-3">Advanced</p>
+          <a href="/admin/account#backup" data-words="zip export">{{ ui.icon("download") }}Backup</a>
+          <a href="/admin/settings/design#css" data-words="design style">{{ ui.icon("css") }}Extra CSS</a>
+          <a href="/admin/settings/code#code" data-words="head script html injection">{{ ui.icon("code") }}Added code</a>
+        </div>
+        <p class="hint" id="settings-none" hidden>No setting found.</p>
       </nav>
       {%- else %}
+      <button type="button" class="find-button" data-find>{{ ui.icon("search") }} Search site <kbd>Ctrl K</kbd></button>
       <nav aria-label="Admin">
         {{ item("/admin", "Analytics", "trend", section == "overview") }}
         <a href="/" target="_blank">{{ ui.icon("window") }}View site</a>

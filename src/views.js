@@ -7,6 +7,7 @@ const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: getSettings()
 
 // slug "" is the home page.
 export function countView(req, slug) {
+  if (getSettings().countViews === "no") return;
   const agent = req.headers["user-agent"] || "";
   if (req.method !== "GET" || !agent || machines.test(agent) || /prefetch|prerender/.test(`${req.headers["sec-purpose"]} ${req.headers.purpose}`)) return;
   run("INSERT INTO views VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1", dayOf(Date.now()), slug);

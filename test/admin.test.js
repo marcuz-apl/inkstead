@@ -276,6 +276,9 @@ test("views are counted for people, not for bots", async () => {
   await blog.get("/counted/", person); await blog.get("/counted/", person);
   await blog.get("/counted/", { "user-agent": "Googlebot/2.1" });
   await blog.get("/counted/", { ...person, "sec-purpose": "prefetch" });
+  await blog.form("/admin/settings/general", { countViews: "no" });
+  await blog.get("/counted/", person);
+  await blog.form("/admin/settings/general", { countViews: "yes" });
   assert.match(await (await blog.get("/admin/posts?q=counted")).text(), /2<span class="unseen"> views/);
   assert.match(await (await blog.get("/admin")).text(), /Top posts and pages in the last 30 days[\s\S]*Counted<\/a>[\s\S]*?>2<span class="unseen"> views/);
 });

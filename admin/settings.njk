@@ -2,33 +2,42 @@
 {% import "parts.njk" as ui %}
 {% block content %}
 <div class="narrow">
-<div class="head"><h1>{{ title }}</h1></div>
+<h1>{{ heading or title }}</h1>
 <nav class="tabs" aria-label="Settings">
   {%- for g in groups %}<a href="/admin/settings/{{ g[0] }}"{% if g[0] == group %} aria-current="page"{% endif %}>{{ g[1].title }}</a>{% endfor %}
 </nav>
 <form method="post" action="/admin/settings/{{ group }}" data-watch>
   {%- if group == "general" %}
   <section class="sheet" id="blog">
-    <h2>Blog</h2>
+    <h2>Title and tagline</h2>
+    <p class="hint">What your blog is called here, in browser tabs, in the feed and in search results.</p>
     {% call ui.row("title", "Name") %}<input id="title" name="title" value="{{ form.title }}" required>{% endcall %}
     {% call ui.row("description", "Tagline", "The large line at the top of the home page.") %}<input id="description" name="description" value="{{ form.description }}" aria-describedby="description-hint">{% endcall %}
     {% call ui.row("url", "Web address", "Used in the feed, the sitemap and for search engines. A wrong address here can't lock you out.") %}<input id="url" name="url" type="url" value="{{ form.url }}" required aria-describedby="url-hint">{% endcall %}
   </section>
   <section class="sheet" id="time">
-    <h2>Language and time</h2>
+    <h2>Language and time zone</h2>
+    <p class="hint">For the dates and times on the blog and in this panel.</p>
     {% call ui.row("language", "Language", "A code such as en or zh-CN.") %}<input id="language" class="short" name="language" value="{{ form.language }}" required aria-describedby="language-hint">{% endcall %}
-    {% call ui.row("timeZone", "Time zone", "For the dates and times on the blog and here.") %}<input id="timeZone" class="medium" name="timeZone" value="{{ form.timeZone }}" list="zones" required aria-describedby="timeZone-hint"><datalist id="zones"></datalist>{% endcall %}
+    {% call ui.row("timeZone", "Time zone", "") %}<input id="timeZone" class="medium" name="timeZone" value="{{ form.timeZone }}" list="zones" required><datalist id="zones"></datalist><p class="hint" id="local-time"></p>{% endcall %}
   </section>
   <section class="sheet" id="author">
     <h2>Author</h2>
+    <p class="hint">Who your readers see as the writer.</p>
     {% call ui.row("authorName", "Name shown on posts") %}<input id="authorName" name="authorName" value="{{ form.authorName }}" placeholder="The name chosen at setup">{% endcall %}
     {% call ui.row("authorSlug", "Address", "The end of the author page's address.") %}<div class="joined"><span>/author/</span><input id="authorSlug" name="authorSlug" value="{{ form.authorSlug }}" placeholder="made-from-the-name" aria-describedby="authorSlug-hint"></div>{% endcall %}
     {% call ui.row("authorBio", "About the author", "Shown under every post. Leave empty to show nothing.", true) %}<textarea id="authorBio" name="authorBio" rows="3" aria-describedby="authorBio-hint">{{ form.authorBio }}</textarea>{% endcall %}
     {{ ui.imageField("authorImage", form.authorImage, "Picture", "Shown beside the text about the author.") }}
   </section>
+  <section class="sheet" id="counting">
+    <h2>Analytics</h2>
+    <p class="hint">Decide what is counted on your blog.</p>
+    <label class="switch"><span>Count page views<small class="hint" id="countViews-hint">One number per page and day. No cookies, and nothing about the visitor is kept.</small></span><input type="hidden" name="countViews" value="no"><input type="checkbox" name="countViews" value="yes"{% if form.countViews != "no" %} checked{% endif %} aria-describedby="countViews-hint"></label>
+  </section>
   {%- elif group == "design" %}
   <section class="sheet" id="home">
     <h2>Home page</h2>
+    <p class="hint">How the posts are listed.</p>
     <fieldset class="choices">
       <legend class="unseen">How the home page looks</legend>
       <label class="choice"><input type="radio" name="home" value="list"{% if form.home != "cards" %} checked{% endif %}>
@@ -45,6 +54,7 @@
   </section>
   <section class="sheet" id="look">
     <h2>Name, icon and colours</h2>
+    <p class="hint">How your blog looks at the top of each page and in browser tabs.</p>
     {% call ui.row("headerName", "Name in the header", "Shown beside the icon at the top of every page. Tabs, search engines and the feed use the blog's name from General.") %}<input id="headerName" name="headerName" value="{{ form.headerName }}" placeholder="Empty: {{ form.title }}" aria-describedby="headerName-hint">{% endcall %}
     {% call ui.row("iconColor", "Icon colour", "For the header, the browser tab and phone home screens. Dark screens get a lighter version. Leave empty for the standard blue." + (" It has no effect while you use your own " + ("logo" if form.logo else "icon") + " below." if form.icon or form.logo else "")) %}<div class="colour" data-colour><input id="iconColor" name="iconColor" value="{{ form.iconColor }}" placeholder="#1d5bb0" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1d5bb0" aria-describedby="iconColor-hint"><input type="color" value="{{ form.iconColor or '#1d5bb0' }}" aria-label="Pick the icon colour"><svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true" style="fill: {{ form.iconColor or '#1d5bb0' }}"><path d="M34.300 3.900 58.100 25a6 6 0 0 1 1.900 5.700L55 55.300A6 6 0 0 1 49.100 60H14.900A6 6 0 0 1 9 55.300L4 30.700A6 6 0 0 1 5.900 25L29.700 3.900V31.100a7.600 7.600 0 1 0 4.600 0Z"/></svg></div>{% endcall %}
     {% call ui.row("accent", "Accent colour", "For links and buttons. Leave empty for the standard colour.") %}<div class="colour" data-colour><input id="accent" name="accent" value="{{ form.accent }}" placeholder="#1f4e8c" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1f4e8c" aria-describedby="accent-hint"><input type="color" value="{{ form.accent or '#1f4e8c' }}" aria-label="Pick the accent colour"></div>{% endcall %}
@@ -52,7 +62,8 @@
     {{ ui.imageField("icon", form.icon, "Icon", "Shown in the header and on the browser tab. Square, 64 pixels or more. Leave empty for the Inkstead icon.") }}
   </section>
   <section class="sheet" id="texts">
-    <h2>Text on every page</h2>
+    <h2>Announcement and footer</h2>
+    <p class="hint">Text shown on every page.</p>
     {% call ui.row("announcement", "Announcement", "A line at the top of every page. Links work as in a post. Leave empty to hide it.") %}<input id="announcement" name="announcement" value="{{ form.announcement }}" placeholder="New: [read this](/my-post/)" aria-describedby="announcement-hint">{% endcall %}
     {% call ui.row("footer", "Footer text", ("<code>{year}</code> becomes the current year, and links work as in a post. Leave empty to show the tagline. The links beside it are under <a href=\"/admin/settings/navigation\">Navigation</a>." | safe)) %}<input id="footer" name="footer" value="{{ form.footer }}" placeholder="© {year} {{ form.title }}" aria-describedby="footer-hint">{% endcall %}
   </section>
@@ -62,7 +73,7 @@
     <textarea name="customCss" rows="8" class="mono" spellcheck="false" aria-label="Extra CSS">{{ form.customCss }}</textarea>
   </section>
   {%- elif group == "navigation" %}
-  {%- for m in [["menu", "Main menu", "At the left of the header, and in the menu on phones."], ["footerMenu", "Footer menu", "At the left of the footer."], ["socialLinks", "Social links", "Icons at the right of the footer. Email, LinkedIn and X have their own icon, and any other address gets a globe. For email, write the address as <code>mailto:you@example.org</code>."]] %}
+  {%- for m in [["menu", "Main menu", "At the left of the header, and in the menu on phones."], ["footerMenu", "Footer menu", "At the left of the footer."], ["socialLinks", "Social accounts", "Icons at the right of the footer. Email, LinkedIn and X have their own icon, and any other address gets a globe. For email, write the address as <code>mailto:you@example.org</code>."]] %}
   <section class="sheet" id="{{ m[0] }}">
     <h2 id="{{ m[0] }}-title">{{ m[1] }}</h2>
     <p class="hint">{{ m[2] | safe }}</p>
@@ -71,11 +82,18 @@
   {%- endfor %}
   {%- elif group == "sharing" %}
   <section class="sheet" id="sharing">
-    <h2>The home page elsewhere</h2>
+    <h2>Meta data</h2>
     <p class="hint">How it looks in search results and when someone shares it. Each post and page has its own version of this in the editor.</p>
-    {% call ui.row("seoTitle", "Title") %}<input id="seoTitle" name="seoTitle" value="{{ form.seoTitle }}" placeholder="{{ form.title }}" maxlength="120">{% endcall %}
-    {% call ui.row("seoDescription", "Description", "", true) %}<textarea id="seoDescription" name="seoDescription" rows="3" placeholder="{{ form.description }}">{{ form.seoDescription }}</textarea>{% endcall %}
+    {% call ui.row("seoTitle", "Meta title", "Recommended: up to 70 characters.") %}<input id="seoTitle" name="seoTitle" value="{{ form.seoTitle }}" placeholder="{{ form.title }}" maxlength="120">{% endcall %}
+    {% call ui.row("seoDescription", "Meta description", "Recommended: up to 156 characters.", true) %}<textarea id="seoDescription" name="seoDescription" rows="3" placeholder="{{ form.description }}">{{ form.seoDescription }}</textarea>{% endcall %}
     {{ ui.imageField("shareImage", form.shareImage, "Image", "Also used for posts that have no image of their own.") }}
+    <div class="preview" id="meta-preview" data-title="{{ form.title }}" data-text="{{ form.description }}" aria-hidden="true">
+      <p class="preview-name">Preview</p>
+      <div class="previews">
+        <div class="found"><p class="found-site"><img src="{{ mark }}" alt="" width="28" height="28"><span>{{ site.title }}<small>{{ site.url }}</small></span></p><strong data-title></strong><p data-text></p></div>
+        <div class="shared"><img alt="" hidden><div><small>{{ site.url | replace("https://", "") | replace("http://", "") }}</small><strong data-title></strong><p data-text></p></div></div>
+      </div>
+    </div>
   </section>
   {%- else %}
   <section class="sheet" id="code">

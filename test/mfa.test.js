@@ -21,6 +21,8 @@ const keyOnPage = async () => (await text(blog.get("/admin/account/mfa"))).match
 const codesIn = (html) => [...html.matchAll(/<li>([A-Z0-9]{5}-[A-Z0-9]{5})<\/li>/g)].map((m) => m[1]);
 const turnOn = async () => {
   const secret = await keyOnPage();
+  const left = 30_000 - Date.now() % 30_000; // the code would run out while the password is checked
+  if (left < 2_000) await new Promise((ok) => setTimeout(ok, left));
   const html = await text(blog.form("/admin/account/mfa", { code: codeAt(secret, stepAt(Date.now()) - 1), current: password }));
   return { secret, codes: codesIn(html) };
 };

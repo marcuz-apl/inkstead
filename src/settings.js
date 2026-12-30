@@ -31,6 +31,7 @@ export const defaults = {
   customCss: "",
   codeHead: "",
   codeFoot: "",
+  countViews: "yes", // "no": page views are not counted
   requireMfa: "", // "yes": nobody gets in without two-step sign-in
   tagInfo: "{}", // names, descriptions and images of tags, as JSON; a tag listed here stays when no post has it
 };

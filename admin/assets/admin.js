@@ -60,7 +60,7 @@ $("menu-button")?.addEventListener("click", () => $("menu-button").setAttribute(
 const finder = $("finder");
 if (finder) {
   const places = [["New post", "/admin/posts/new"], ["New page", "/admin/pages/new"], ["Analytics: page views", "/admin"], ["Posts", "/admin/posts"], ["Pages", "/admin/pages"], ["Tags", "/admin/tags"], ["Media: images and files", "/admin/media"], ["Trash", "/admin/trash"],
-    ["Settings: name, language, time zone, author", "/admin/settings/general"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: hero on the home page", "/admin/settings/design#hero"], ["Settings: footer and social links", "/admin/settings/navigation#footerMenu"], ["Settings: search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
+    ["Settings: name, language, time zone, author", "/admin/settings/general"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: hero on the home page", "/admin/settings/design#hero"], ["Settings: footer and social links", "/admin/settings/navigation#footerMenu"], ["Settings: count page views", "/admin/settings/general#counting"], ["Settings: meta data, search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
     ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Download a backup", "/admin/account"]];
   let turn = 0, at = 0;
   const links = () => [...$("finder-list").querySelectorAll("a")];
@@ -146,9 +146,9 @@ for (const box of document.querySelectorAll("[data-menu]")) {
   box.after(rows, add);
 }
 // Settings: the menu marks the part you are reading.
-const spy = document.querySelector("[data-spy]");
+const spy = $("settings-nav");
 if (spy) {
-  const parts = [...spy.querySelectorAll("a")].map((a) => [a, $(a.hash.slice(1))]).filter(([, part]) => part);
+  const parts = [...spy.querySelectorAll("a")].filter((a) => a.pathname === location.pathname).map((a) => [a, $(a.hash.slice(1))]).filter(([, part]) => part);
   let chosen = null; // a part near the end of the page can't scroll to the top, so a click decides
   const markPart = () => {
     const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
@@ -162,6 +162,42 @@ if (spy) {
   for (const event of ["wheel", "touchmove", "keydown"]) addEventListener(event, () => { chosen = null; }, { passive: true });
   addEventListener("scroll", markPart, { passive: true });
   choose();
+}
+// Settings: find one by name, also with the "/" key.
+const settingsSearch = $("settings-search");
+if (settingsSearch) {
+  const groups = [...document.querySelectorAll("#settings-nav [role=group]")];
+  const found = () => [...document.querySelectorAll("#settings-nav a:not([hidden])")];
+  settingsSearch.addEventListener("input", () => {
+    const words = settingsSearch.value.trim().toLowerCase().split(/\s+/);
+    for (const group of groups) {
+      for (const a of group.querySelectorAll("a")) { const text = `${a.textContent} ${a.dataset.words}`.toLowerCase(); a.hidden = !words.every((w) => text.includes(w)); }
+      group.hidden = !group.querySelector("a:not([hidden])");
+    }
+    $("settings-none").hidden = found().length > 0;
+  });
+  settingsSearch.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); if (settingsSearch.value.trim()) found()[0]?.click(); }
+    if (e.key === "Escape") { settingsSearch.value = ""; settingsSearch.dispatchEvent(new Event("input")); settingsSearch.blur(); }
+  });
+  addEventListener("keydown", (e) => { if (e.key === "/" && !e.ctrlKey && !e.metaKey && !document.activeElement.matches("input, textarea, select")) { e.preventDefault(); settingsSearch.focus(); } });
+}
+// Meta data: how the home page looks in search results and when shared.
+const metaPreview = $("meta-preview");
+if (metaPreview) {
+  const draw = () => {
+    for (const el of metaPreview.querySelectorAll("strong")) el.textContent = $("seoTitle").value.trim() || metaPreview.dataset.title;
+    for (const el of metaPreview.querySelectorAll("[data-text]")) el.textContent = $("seoDescription").value.trim() || metaPreview.dataset.text;
+    const image = metaPreview.querySelector(".shared img"), from = $("shareImage").value.trim();
+    image.onerror = () => { image.hidden = true; };
+    image.hidden = !from; if (from) image.src = from;
+  };
+  document.querySelector("[data-watch]").addEventListener("input", draw); draw();
+}
+const localTime = $("local-time");
+if (localTime) {
+  const tell = () => { try { localTime.textContent = `The local time there is ${new Intl.DateTimeFormat("en-GB", { timeZone: $("timeZone").value || "UTC", dateStyle: "medium", timeStyle: "short" }).format(new Date())}.`; } catch { localTime.textContent = "Choose a time zone from the list."; } };
+  $("timeZone").addEventListener("input", tell); setInterval(tell, 15_000); tell();
 }
 // Settings: say when something is changed but not saved.
 for (const form of document.querySelectorAll("[data-watch]")) form.addEventListener("input", () => { form.querySelector("[data-unsaved]").hidden = false; });

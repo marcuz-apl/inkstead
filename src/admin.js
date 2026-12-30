@@ -354,13 +354,13 @@ function mfaPage(ctx, error) {
 }
 
 const settingsGroups = {
-  general: { title: "General", keys: ["title", "description", "url", "language", "timeZone", "authorName", "authorSlug", "authorBio", "authorImage"] },
+  general: { title: "General", heading: "General settings", keys: ["countViews", "title", "description", "url", "language", "timeZone", "authorName", "authorSlug", "authorBio", "authorImage"] },
   design: { title: "Design", keys: ["headerName", "iconColor", "home", "heroImage", "heroText", "accent", "logo", "icon", "announcement", "footer", "customCss"] },
-  navigation: { title: "Navigation", keys: ["menu", "footerMenu", "socialLinks"] },
-  sharing: { title: "Search and sharing", keys: ["seoTitle", "seoDescription", "shareImage"] },
+  navigation: { title: "Navigation", heading: "Navigation and social accounts", keys: ["menu", "footerMenu", "socialLinks"] },
+  sharing: { title: "Meta data", keys: ["seoTitle", "seoDescription", "shareImage"] },
   code: { title: "Code", keys: ["codeHead", "codeFoot"] },
 };
 function settingsPage(ctx, group, form = {}, error) {
   if (!Object.hasOwn(settingsGroups, group)) throw new UserError("There is no such page in the admin panel.", 404);
-  show(ctx, "settings.njk", { title: settingsGroups[group].title, section: "settings", group, groups: Object.entries(settingsGroups), form: { ...getSettings(), ...form }, error: error?.message }, error?.status || 200);
+  show(ctx, "settings.njk", { title: settingsGroups[group].title, heading: settingsGroups[group].heading, section: "settings", group, groups: Object.entries(settingsGroups), form: { ...getSettings(), ...form }, error: error?.message }, error?.status || 200);
 }
