@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Script } from "node:vm";
 import { start } from "./helper.js";
 
 let blog;
@@ -301,3 +302,7 @@ test("every admin page opens, and asks for a sign-in", async () => {
   assert.ok((await (await blog.get("/admin/api/find?q=topic")).json()).some((f) => f.note === "tag"));
 });
 test("no unexpected errors in the log", () => assert.doesNotMatch(blog.log(), /Error/));
+test("the scripts of the panel can share a page", () => { // two of them declaring the same name would stop the second
+  const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");
+  new Script(["admin.js", "picker.js", "editor.js"].map(read).join("\n"));
+});

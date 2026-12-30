@@ -194,9 +194,9 @@ if (metaPreview) {
   };
   document.querySelector("[data-watch]").addEventListener("input", draw); draw();
 }
-const localTime = $("local-time");
-if (localTime) {
-  const tell = () => { try { localTime.textContent = `The local time there is ${new Intl.DateTimeFormat("en-GB", { timeZone: $("timeZone").value || "UTC", dateStyle: "medium", timeStyle: "short" }).format(new Date())}.`; } catch { localTime.textContent = "Choose a time zone from the list."; } };
+const timeThere = $("local-time");
+if (timeThere) {
+  const tell = () => { try { timeThere.textContent = `The local time there is ${new Intl.DateTimeFormat("en-GB", { timeZone: $("timeZone").value || "UTC", dateStyle: "medium", timeStyle: "short" }).format(new Date())}.`; } catch { timeThere.textContent = "Choose a time zone from the list."; } };
   $("timeZone").addEventListener("input", tell); setInterval(tell, 15_000); tell();
 }
 // Settings: say when something is changed but not saved.
