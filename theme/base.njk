@@ -66,7 +66,7 @@
   <footer class="site-footer">
     <nav aria-label="Footer">{% for item in site.footerMenu %}<a href="{{ item.url }}"{% if item.url == path %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
     <p>{{ (site.footer or site.description) | replace("{year}", now | year) | inline }}</p>
-    <div class="social">{% for item in site.socialLinks %}<a href="{{ item.url }}" rel="me" aria-label="{{ item.label }}" title="{{ item.label }}">{% include "social.njk" %}</a>{% endfor %}</div>
+    <div class="social">{% for item in site.socialLinks %}<a href="{{ item.url }}"{% if item.url | lower | truncate(5, true, "") == "http:" or item.url | lower | truncate(6, true, "") == "https:" %} target="_blank" rel="me noopener"{% endif %} aria-label="{{ item.label }}" title="{{ item.label }}">{% include "social.njk" %}</a>{% endfor %}</div>
   </footer>
   <dialog id="search-box" class="search-box" aria-label="Search">
     <input type="search" placeholder="Search posts and tags" aria-label="Search posts and tags" maxlength="100" autocomplete="off">

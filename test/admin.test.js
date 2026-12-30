@@ -190,7 +190,8 @@ test("the footer text, menu and social links can be changed", async () => {
   assert.match(footer, /href="\/terms\/">Terms/);
   assert.ok(footer.includes(`© ${new Date().getUTCFullYear()} Me &amp; co, <a href="/more/">more</a>`), footer);
   assert.match(footer, /href="mailto:me@example\.org"[^>]*aria-label="Email"/);
-  assert.match(footer, /href="https:\/\/x\.com\/me"/);
+  assert.match(footer, /href="https:\/\/x\.com\/me" target="_blank" rel="me noopener"/); // a new window
+  assert.doesNotMatch(footer, /href="mailto:[^>]*target/); // the mail program is one already
   await save("navigation", { footerMenu: "RSS | /follow/", socialLinks: "" });
   await save("design", { footer: "" });
 });
