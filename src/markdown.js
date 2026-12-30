@@ -21,13 +21,14 @@ function highlight(code, lang = "") {
 }
 
 const md = new MarkdownIt({ html: true, linkify: false, highlight });
+const strict = new MarkdownIt({ html: false, linkify: false, highlight }); // shows HTML as text: for posts that came by email
 
 // ---- Heading anchors ------------------------------------------------------
 // Same rule as the old blog, so links to a section (/post/#step-2) still work.
 const headingId = (text) =>
   encodeURIComponent(text.trim().toLowerCase().replace(/[\][!"#$%&'()*+,./:;<=>?@\\^_{|}~]/g, "").replace(/\s+/g, "-").replace(/^-|-{2,}|-$/g, ""));
 
-md.core.ruler.push("heading_ids", (state) => {
+for (const m of [md, strict]) m.core.ruler.push("heading_ids", (state) => {
   const used = Object.create(null);
   state.tokens.forEach((token, i) => {
     if (token.type !== "heading_open") return;
@@ -41,7 +42,7 @@ md.core.ruler.push("heading_ids", (state) => {
 
 // ---- Callouts -------------------------------------------------------------
 // A quote that starts with [!NOTE], [!TIP] or [!WARNING] becomes a callout.
-md.core.ruler.before("inline", "callouts", (state) => {
+for (const m of [md, strict]) m.core.ruler.before("inline", "callouts", (state) => {
   const t = state.tokens;
   for (let i = 0; i < t.length - 2; i++) {
     if (t[i].type !== "blockquote_open" || t[i + 2].type !== "inline") continue;
@@ -58,7 +59,7 @@ md.core.ruler.before("inline", "callouts", (state) => {
 
 export const minutes = (html) => Math.max(1, Math.round((plainText(html).match(/[\p{L}\p{N}]+/gu) || []).length / 230));
 export const renderInline = (markdown) => md.renderInline(markdown);
-export const render = (markdown) => md.render(markdown);
+export const render = (markdown, noHtml = false) => (noHtml ? strict : md).render(markdown);
 
 export function summary(html) {
   const text = plainText((html.match(/<p>[\s\S]*?<\/p>/g) || []).join(" "));

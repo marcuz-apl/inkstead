@@ -15,6 +15,7 @@ const pathOf = (kind, slug) => get("SELECT path FROM entries WHERE kind = ? AND 
 const monthOf = (ms) => new Date(ms).toISOString().slice(0, 7).replace("-", "/"); // as in the date line of the file, which is in UTC
 // Optional lines at the top of a file, beyond the basic ones. yes/no lines are left out when they are no.
 const moreText = ["imageCaption", "seoTitle", "seoDescription", "canonical"], moreYesNo = ["featured", "hideHeader"];
+// A post that came by email has the line "html: false". Its HTML is shown as text, until the owner allows it.
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 
 export const slugify = (text) => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}\s_-]/gu, " ").trim().replace(/[\s_-]+/g, "-").slice(0, 100).replace(/^-+|-+$/g, "");
@@ -41,7 +42,7 @@ export function parse(source, slug = "") {
   const tags = (Array.isArray(data.tags) ? data.tags : text(data.tags).split(",")).map(text).filter(Boolean);
   const more = Object.fromEntries([...moreText.map((k) => [k, text(data[k])]), ...moreYesNo.map((k) => [k, data[k] === true])]);
   return {
-    ...more, title: text(data.title) || slug, date, draft: data.draft === true, tags: [...new Set(tags)],
+    ...more, noHtml: data.html === false, title: text(data.title) || slug, date, draft: data.draft === true, tags: [...new Set(tags)],
     image: text(data.image), imageAlt: text(data.imageAlt), description: text(data.description), body,
   };
 }
@@ -56,7 +57,7 @@ const alsoCalled = {
 export function readMarkdown(source) {
   const start = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/^\s*\n/, "");
   const { head, body } = split(start), found = {}, ignored = [];
-  let rest = start;
+  let rest = start, draft = false;
   if (head.trim()) {
     const doc = parseDocument(head);
     if (doc.errors.length && /^[\w-]+:/m.test(head)) return { error: doc.errors[0].message.split("\n")[0].replace(/:$/, "") };
@@ -64,6 +65,7 @@ export function readMarkdown(source) {
       const text = (v) => (v === null || v === undefined || typeof v === "object" ? "" : String(v).trim());
       const one = (v) => (v && typeof v === "object" && !Array.isArray(v) ? text(v.url || v.src || v.image || v.path) : text(Array.isArray(v) ? v[0] : v));
       const tags = [];
+      draft = doc.get("draft") === true;
       for (const [key, value] of Object.entries(doc.toJS() || {})) {
         const name = key.toLowerCase().replace(/[^a-z]/g, ""), field = Object.keys(alsoCalled).find((f) => alsoCalled[f].includes(name));
         if (field === "tags") tags.push(...(Array.isArray(value) ? value : text(value).split(",")).map((t) => (t && typeof t === "object" ? text(t.name) : text(t)).replace(/,/g, " ").replace(/^#/, "")).filter((t) => slugify(t)));
@@ -79,7 +81,7 @@ export function readMarkdown(source) {
   const line = rest.match(/^\s*(?:#[ \t]+([^\n]+?)(?:[ \t]+#+)?[ \t]*(?:\n|$)|([^\n#>|\-\s][^\n]*)\n=+[ \t]*(?:\n|$))/), heading = line ? plainText(renderInline(line[1] || line[2])) : "";
   const isTitle = !!heading && (!found.title || slugify(found.title) === slugify(heading));
   for (const k of Object.keys(found)) if (!found[k]?.length) delete found[k];
-  return { found: { ...(isTitle && { title: heading }), ...found }, ignored, fromHeading: isTitle && !found.title, body: isTitle ? rest.slice(line[0].length).replace(/^\n+/, "") : rest, withHeading: rest };
+  return { found: { ...(isTitle && { title: heading }), ...found }, ignored, draft, fromHeading: isTitle && !found.title, body: isTitle ? rest.slice(line[0].length).replace(/^\n+/, "") : rest, withHeading: rest };
 }
 
 // Changes only the fields we know, so anything else written by hand at the top of a file stays.
@@ -95,6 +97,7 @@ function compose(oldSource, fields) {
   set("imageAlt", fields.imageAlt);
   set("description", fields.description);
   for (const [key, value] of Object.entries(fields.more)) set(key, value);
+  if (fields.noHtml === true) doc.set("html", false); else if (fields.noHtml === false) doc.delete("html");
   set("draft", fields.draft);
   const text = `---\n${doc.toString({ lineWidth: 0, flowCollectionPadding: false })}---\n\n${fields.body.replace(/\r\n/g, "\n").trimEnd()}\n`;
   return oldSource.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text;
@@ -168,12 +171,12 @@ function index({ kind, slug, path, stat, id }) {
       kind, slug, path, stat.mtimeMs, stat.size, sha(source), slug, Math.trunc(stat.mtimeMs), error.message);
     return;
   }
-  const html = render(e.body);
+  const html = render(e.body, e.noHtml);
   const date = Number.isNaN(e.date) ? Math.trunc(stat.mtimeMs) : e.date;
   if (id) { run("DELETE FROM entries WHERE id = ?", id); run("DELETE FROM search WHERE rowid = ?", id); }
   const { lastInsertRowid } = run(
     "INSERT INTO entries (kind, slug, path, mtime, size, hash, title, date, dated, draft, tags, image, image_alt, description, featured, more, body, html, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
-    kind, slug, path, stat.mtimeMs, stat.size, sha(source), e.title, date, Number.isNaN(e.date) ? 0 : 1, e.draft ? 1 : 0, JSON.stringify(e.tags), e.image, e.imageAlt, e.description, e.featured ? 1 : 0, JSON.stringify(Object.fromEntries([...moreText, ...moreYesNo].map((k) => [k, e[k]]))), e.body, html);
+    kind, slug, path, stat.mtimeMs, stat.size, sha(source), e.title, date, Number.isNaN(e.date) ? 0 : 1, e.draft ? 1 : 0, JSON.stringify(e.tags), e.image, e.imageAlt, e.description, e.featured ? 1 : 0, JSON.stringify(Object.fromEntries([...moreText, ...moreYesNo, "noHtml"].map((k) => [k, e[k]]))), e.body, html);
   run("INSERT INTO search (rowid, title, tags, body) VALUES (?, ?, ?, ?)", lastInsertRowid, e.title, e.tags.join(" "), plainText(html));
 }
 
@@ -220,7 +223,7 @@ export function unsaved(kind, input) {
   return shape({
     kind, slug: text("slug") || "preview", title: text("title") || "Untitled", date: Number.isNaN(at) ? Date.now() : at, draft: 1,
     tags: JSON.stringify((Array.isArray(input.tags) ? input.tags : []).map(String)), image: text("image"), image_alt: text("imageAlt"), description: text("description"),
-    more: JSON.stringify(Object.fromEntries([...moreText.map((k) => [k, text(k)]), ...moreYesNo.map((k) => [k, input[k] === true])])), html: render(text("body")),
+    more: JSON.stringify(Object.fromEntries([...moreText.map((k) => [k, text(k)]), ...moreYesNo.map((k) => [k, input[k] === true])])), html: render(text("body"), input.noHtml === true),
   });
 }
 
@@ -329,7 +332,7 @@ export function save(kind, input, { copyOf } = {}) {
   let base = old || (copyOf && readSource(kind, copyOf)) || "";
   try { parse(base); } catch { base = ""; } // the top of the file is broken: write a clean one, the old text stays in the history
   const source = compose(base, {
-    title, date, more, tags: [...new Set(tags)], image, imageAlt: text("imageAlt"),
+    title, date, more, noHtml: input.noHtml, tags: [...new Set(tags)], image, imageAlt: text("imageAlt"),
     description: text("description").replace(/\s+/g, " "), draft: input.draft === true, body: typeof input.body === "string" ? input.body : "",
   });
 

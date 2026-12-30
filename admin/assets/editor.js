@@ -23,7 +23,7 @@ function read() {
   // The date box has no seconds, so send the exact old time unless it was changed.
   const typed = $("date")?.value || "";
   const date = !typed ? "" : typed === keptDate ? new Date(keptMs).toISOString() : new Date(typed).toISOString();
-  const value = { date, image };
+  const value = { date, image, ...(state.noHtml !== undefined && { noHtml: state.noHtml }) };
   for (const f of fields) if ($(f)) value[f] = f === "tags" ? tagList() : $(f).value;
   for (const f of checks) if ($(f)) value[f] = $(f).checked;
   return value;
@@ -190,7 +190,7 @@ async function preview() {
   if ($("panes").dataset.view === "write") return;
   const mine = ++latest;
   try {
-    const { html } = await request("/admin/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ body: text.value }) });
+    const { html } = await request("/admin/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ body: text.value, noHtml: state.noHtml }) });
     if (mine !== latest) return;
     const page = frame.contentDocument.getElementById("prose");
     if (page) { page.innerHTML = html; follow(); }
@@ -407,6 +407,7 @@ function lookForPictures(note = "") {
   $("pictures").firstElementChild.textContent = `${note}${list.length === 1 ? "One picture is" : `${list.length} pictures are`} still on your computer, so readers won't see ${list.length === 1 ? "it" : "them"}: ${list.slice(0, 6).join(", ")}${list.length > 6 ? " …" : ""}`;
 }
 text.addEventListener("input", () => { if (!$("pictures").hidden) lookForPictures(); });
+if ($("html-allow")) $("html-allow").onclick = () => { if (!confirm("Let the HTML in this post work? Only do this if you wrote it, since HTML can change what the page does.")) return; state.noHtml = false; $("html-note").hidden = true; changed(); };
 $("pictures-later").onclick = () => { $("pictures").hidden = true; };
 $("pictures-file").onchange = async () => {
   const files = [...$("pictures-file").files], local = localPictures(), missed = [];

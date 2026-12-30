@@ -135,7 +135,7 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .in-settings .side-end { padding-top: 0; }
 .in-settings .version { margin: 0; }
 /* On a low window the whole menu still fits */
-@media (max-height: 820px) and (min-width: 48.01rem) {
+@media (max-height: 860px) and (min-width: 48.01rem) {
   .side-bar .settings-nav { gap: .55rem; }
   .side-bar .settings-nav a { min-height: 1.7rem; }
   .side-bar .settings-nav .nav-label { margin-bottom: .1rem; }
@@ -157,6 +157,12 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .narrow section.sheet :is(.row, .rows, .rows li, .action, .preview) { border-color: var(--card-line); }
 .narrow section.sheet textarea.mono { background: var(--paper); }
 .narrow .sheet > h2 + .hint { color: var(--ink); }
+#email h3 { margin: 2rem 0 .3rem; }
+#email .row, #email .more { border-top: 0; }
+.mail-state { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.25rem; padding: .8rem 1rem; background: var(--paper); border: 1px solid var(--card-line); border-radius: 10px; }
+.mail-state p { margin: 0; }
+#email .more { margin: 1.5rem 0; }
+#email .more summary { cursor: pointer; font-weight: 600; }
 .narrow .row { grid-template-columns: minmax(0, 1fr); gap: .45rem; padding: 0; border: 0; margin-top: 1.6rem !important; }
 .narrow .row-about { padding: 0 !important; }
 .narrow .row-about > .hint { margin-top: .15rem; }

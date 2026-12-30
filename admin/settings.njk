@@ -90,6 +90,45 @@
     {%- endif %}
   </div>
 </section>
+<form method="post" action="/admin/settings/email" class="goes-on" id="mail-form" autocomplete="off">
+  <section class="sheet" id="email">
+    <h2>Email posting <span class="state {{ "scheduled" if mail.on and not mail.problem else "off" }}">{{ "On" if mail.on else "Off" }}</span></h2>
+    <p class="hint">Send an email with an <code>.md</code> file to a mailbox made only for this blog, and it becomes a draft. Attach the pictures of the post to the same email. The title, date and tags come from the top of the file.</p>
+    {%- if mail.on %}
+    <div class="mail-state" role="status">
+      <p>{% if mail.problem %}<strong class="bad-text">{{ mail.problem }}</strong>{% if mail.stopped %} Checking has stopped until you save new details.{% endif %}{% elif mail.checkedAt %}Last checked {{ mail.checkedAt | int | dateTime }}. The mailbox is checked every five minutes.{% else %}Not checked yet.{% endif %}</p>
+      <button type="submit" form="mail-check">Check now</button>
+    </div>
+    {%- endif %}
+    <label class="switch"><span>Take posts by email<small class="hint">Off until you switch it on. Only emails that arrive after that count.</small></span><input type="checkbox" name="on" value="yes"{% if mail.on %} checked{% endif %}></label>
+    <h3>The mailbox of the blog</h3>
+    <p class="hint">Make a new address for this. Don't use your own mailbox. For Gmail, turn on 2-Step Verification in the new account and make an <a href="https://support.google.com/accounts/answer/185833" target="_blank" rel="noopener">app password</a>. Outlook.com and Hotmail addresses can't be used, because Microsoft no longer allows a password here.</p>
+    {% call ui.row("mail-host", "Mail server", "The IMAP server. For Gmail: imap.gmail.com") %}<input id="mail-host" name="host" value="{{ mail.host }}" placeholder="imap.gmail.com" spellcheck="false" autocapitalize="off" aria-describedby="mail-host-hint">{% endcall %}
+    {% call ui.row("mail-user", "User name", "Nearly always the whole address of the mailbox.") %}<input id="mail-user" name="user" value="{{ mail.user }}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="mail-user-hint">{% endcall %}
+    {% call ui.row("mail-password", "Password", "Never shown again after saving. Leave it empty to keep the saved one." if mail.hasPassword else "For Gmail, the app password.") %}<input type="password" id="mail-password" name="password" autocomplete="new-password" aria-describedby="mail-password-hint"{% if mail.hasPassword %} placeholder="Saved"{% endif %}>{% endcall %}
+    <h3>Who may post</h3>
+    {% call ui.row("mail-sender", "Your address", "Emails from any other address are refused.") %}<input type="email" id="mail-sender" name="sender" value="{{ mail.sender }}" autocomplete="off" aria-describedby="mail-sender-hint">{% endcall %}
+    {% call ui.row("mail-secret", "Secret word", ("Never shown again after saving. Leave it empty to keep the saved one. " if mail.hasSecret else "") + "At least 10 characters, no spaces. Write it as the first or the last word of the subject; it is left out of the title. Capitals don't matter.") %}<input id="mail-secret" name="secret" minlength="10" maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="mail-secret-hint"{% if mail.hasSecret %} placeholder="Saved"{% endif %}><button type="button" class="plain" id="mail-make" hidden>Make one for me</button>{% endcall %}
+    <label class="switch"><span>Publish at once<small class="hint">Off: every email becomes a draft, and you publish it here. On: it is public as soon as it arrives, so anyone who gets into your mail account could publish.</small></span><input type="checkbox" name="publish" value="yes"{% if mail.publish %} checked{% endif %}></label>
+    <details class="more"{% if mail.host and not mail.knownChecker and not mail.checker %} open{% endif %}><summary>Port and check of the sender</summary>
+      {% call ui.row("mail-port", "Port", "993 for an encrypted connection. Nothing else is used.") %}<input id="mail-port" name="port" value="{{ mail.port }}" inputmode="numeric" aria-describedby="mail-port-hint">{% endcall %}
+      {% call ui.row("mail-checker", "Name of your mail server", "Known for Gmail and Fastmail, so leave it empty there. For others, send yourself one email: the list below then shows the name to put here.") %}<input id="mail-checker" name="checker" value="{{ mail.checker }}" placeholder="{{ mail.knownChecker or 'mx.example.org' }}" spellcheck="false" autocapitalize="off" aria-describedby="mail-checker-hint">{% endcall %}
+    </details>
+    <div class="actions after"><button class="main">Save email posting</button><button type="button" id="mail-test" hidden>Test connection</button></div>
+    <p class="hint after" id="mail-said" role="status"></p>
+    {%- if mail.log.length %}
+    <h3>Latest emails</h3>
+    <ul class="rows">
+      {%- for m in mail.log %}
+      <li><div class="grow"><span class="row-title">{% if m.there %}<a href="/admin/posts/edit/{{ m.slug | urlencode }}">{{ m.subject or m.slug }}</a>{% else %}{{ m.subject or m.sender }}{% endif %}</span><p class="hint">{{ m.at | dateTime }}{% if m.subject %} · {{ m.sender }}{% endif %}{% if m.reason %} · {{ m.reason }}{% endif %}</p></div>
+        <span class="state {{ "off" if m.state in ["rejected", "started"] else "scheduled" }}">{{ { rejected: "Refused", started: "Stopped", draft: "Draft", published: "Published", scheduled: "Scheduled" }[m.state] }}</span></li>
+      {%- endfor %}
+    </ul>
+    <p class="hint after">Refused emails get no answer.</p>
+    {%- endif %}
+  </section>
+</form>
+<form method="post" action="/admin/settings/email/check" id="mail-check"></form>
 <form method="post" action="/admin/settings/advanced" class="goes-on" data-watch>
   <section class="sheet" id="code">
     <h2>Added code</h2>

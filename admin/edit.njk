@@ -20,6 +20,9 @@
   <div class="write">
     {%- if fileError %}<p class="notice bad" role="alert">There is a mistake at the top of this file: {{ fileError }}. The blog keeps showing the last good copy. Correct the file by hand, or save here to write a clean one.</p>{% endif %}
     <p class="notice" id="banner" role="alert" hidden></p>
+    {%- if state.noHtml %}
+    <div class="notice" id="html-note"><span class="grow">This came by email, so any HTML in it is shown as text.</span><button type="button" class="quiet-button" id="html-allow">Allow HTML</button></div>
+    {%- endif %}
     <div class="notice" id="pictures" role="status" hidden><span class="grow"></span><label class="button">Choose them<input type="file" id="pictures-file" class="unseen" accept="image/*,video/*" multiple></label><button type="button" class="quiet-button" id="pictures-later">Later</button></div>
     <div class="cover">
       <button type="button" class="quiet-button" id="image-pick">{{ ui.icon("image") }} Add a main image</button>

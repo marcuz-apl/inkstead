@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { sync, tidy } from "./content.js";
 import { UserError } from "./errors.js";
 import { redirect, send } from "./http.js";
+import { startMail } from "./mail.js";
 import { notFound, publicRoutes } from "./public.js";
 
 const routes = [...adminRoutes, ...publicRoutes];
@@ -37,6 +38,7 @@ export const server = createServer(handle);
 tidy();
 server.listen(config.port, config.host, () => {
   const { port } = server.address();
+  startMail();
   const setup = prepareSetup();
   console.log(`Blog:  http://localhost:${port}\nAdmin: http://localhost:${port}/admin`);
   if (setup) console.log(`\nNo admin yet. Open /admin and enter this setup code: ${setup.code}\n(It is also in ${setup.file})\n`);

@@ -80,6 +80,28 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 - History shows how each earlier version looked before you bring it back.
 - Analytics counts page views per day without cookies, for the last 7, 30 or 90 days or 12 months. Known bots are left out.
 
+## Posts by email
+
+Off until you set it up under Settings, Advanced, Email posting.
+
+1. Make a mailbox only for the blog. It needs IMAP and a password that works there. For Gmail: turn on 2-Step Verification in the new account and make an [app password](https://support.google.com/accounts/answer/185833). Outlook.com and Hotmail addresses don't work, since Microsoft no longer allows a password for this.
+2. Enter the mail server (`imap.gmail.com`), the user name and that password, and press Test connection.
+3. Enter the address you send from, and a secret word. Switch it on and save.
+4. Send an email to the mailbox, with the secret word as the first or last word of the subject. Attach one `.md` file, and the pictures it uses.
+
+The blog looks into the inbox every five minutes, while it is running. The email becomes a draft. "Publish at once" is a separate choice.
+
+What keeps others out:
+
+- The connection is always encrypted, and the mail server has to prove its name.
+- Only your address is accepted, and only when the mail server confirms that it is real (DMARC or DKIM). A From line alone proves nothing. For a mail server other than Gmail or Fastmail, the blog has to know the name under which it writes this down: send yourself one email, and the list of refused emails shows that name. Enter it only if you recognise it.
+- The secret word must be right. It is taken out of the subject.
+- Pictures are recognised by what is in them, and SVG files are left out. HTML in the text is shown as text until you press Allow HTML in the editor (the line `html: false` in the file).
+- An email makes at most one post and never replaces one. The limits are 25 MB for each email, 1 MB for its text and 20 posts a day.
+- Refused emails get no answer, but are listed in the panel. The mailbox is only read, so nothing in it changes.
+
+The password and the secret word are in `data/inkstead.db`, never shown again and not in the backup file. They are not encrypted there, because the blog has to use them, so keep `data/` private.
+
 ## Where things are
 
 | What | Where |
@@ -94,10 +116,11 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 | Sign-in and passwords | `src/auth.js` |
 | Authenticator and recovery codes | `src/mfa.js` |
 | Backup and restore | `src/restore.js` |
+| Posts by email, and the checks | `src/mail.js`, `src/mail-check.js` |
 
 `data/` is made at the first start and is not part of the repository, so your posts and sign-in stay on your computer. Web addresses such as `/content/images/…` don't depend on where the folder is.
 
-To back up or move everything, stop the blog and copy the one folder `data/`. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, page views or earlier versions.
+To back up or move everything, stop the blog and copy the one folder `data/`. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, the mailbox for email posting, page views or earlier versions.
 
 To bring a blog back, or move it to another computer, use Restore a backup under Settings, Backup and restore. It shows what is in the file before it replaces anything, and saves the blog of now to `data/backups/` first. The sign-in stays as it is.
 

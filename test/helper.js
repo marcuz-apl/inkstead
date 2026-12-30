@@ -16,7 +16,7 @@ const freePort = async () => {
 };
 
 export const password = "test only password 1";
-export async function start(files = {}) {
+export async function start(files = {}, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "inkstead-"));
   // Posts are found by name alone, in whichever month they are.
   const where = (name) => {
@@ -27,7 +27,7 @@ export async function start(files = {}) {
   };
   const put = (name, text) => { const p = where(name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
   for (const [name, text] of Object.entries(files)) put(name, text);
-  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: String(await freePort()), HOST: "127.0.0.1", DATA_DIR: join(dir, "data"), CONTENT_DIR: "" } });
+  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: String(await freePort()), HOST: "127.0.0.1", DATA_DIR: join(dir, "data"), CONTENT_DIR: "", ...env } });
   let log = "";
   child.stderr.on("data", (d) => (log += d));
   const base = await new Promise((ok, fail) => {

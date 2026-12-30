@@ -8,6 +8,7 @@ import { groupHints, groupedMedia, groups, moveMedia } from "./media.js";
 import { backupFiles, countNow, forget, receive, restoreBlog, restoreUpload, savedBackup, savedBackups } from "./restore.js";
 import * as content from "./content.js";
 import { UserError } from "./errors.js";
+import { checkMail, mailState, saveMail, testMail } from "./mail.js";
 import { adminHeaders, clientOf, cookies, fromOwnPage, readBody, readForm, readJson, redirect, send, sendFile } from "./http.js";
 import { postPage, sitePreview } from "./public.js";
 import { getSettings, keptTags, refreshSettings, saveSettings, withSettings, saveTagInfo, tagInfo } from "./settings.js";
@@ -41,13 +42,14 @@ export const settingsMenu = [
     { id: "devices", name: "Signed-in devices", icon: "device", words: "sessions sign out" }] },
   { id: "advanced", name: "Advanced", url: "/admin/settings/advanced", items: [
     { id: "backup", name: "Backup and restore", icon: "download", words: "zip export import" },
+    { id: "email", name: "Email posting", icon: "mail", words: "imap mailbox post by mail secret sender" },
     { id: "code", name: "Added code", icon: "code", words: "head script html injection" }] },
 ];
 
 const messages = {
   "moved-file": "The file is in the other group now. Its address stays the same.",
   "restored-blog": "The blog is back as it was in the backup. The blog from before is kept under Backup and restore.",
-  settings: "Settings saved.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
+  settings: "Settings saved.", email: "Email posting is saved.", "email-looked": "The mailbox was checked.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
   "mfa-off": "Two-step sign-in is off.", revoked: "The phone was unlinked and other devices were signed out. Link your new phone here.", required: "Two-step sign-in is now required for everyone.", optional: "Two-step sign-in is now optional.",
   recovered: "You signed in with a recovery code, which no longer works. If your phone is lost, revoke it below.",
   trashed: "Moved to the trash.", restored: "Restored.", deleted: "Deleted for good.", tag: "Tag updated.", "tag-added": "Tag added.", "tag-deleted": "Tag deleted. Posts with no other tag are now under Untagged.", bulk: "Done.",
@@ -130,6 +132,8 @@ function tagsPage(ctx, error, name) {
   show(ctx, "tags.njk", { title: "Tags", section: "tags", tags, untagged: posts.filter((p) => !p.tags.length).length, name, error: error?.message }, error?.status || 200);
 }
 
+const renderBody = ({ body, noHtml }) => render(String(body || ""), noHtml === true);
+
 const kindOf = { posts: "post", pages: "page" };
 
 const stateOf = (e) => (e.draft ? "draft" : e.scheduled ? "scheduled" : "published");
@@ -175,7 +179,7 @@ function editPage(ctx, kind, slug) {
   if (slug && !e) throw new UserError(`This ${kind} no longer exists.`, 404);
   const state = e
     ? { kind, slug: e.slug, hash: e.hash, title: e.title === e.slug && e.error ? "" : e.title, date: e.dated ? e.date : null, tags: e.tags, image: e.image, imageAlt: e.imageAlt, description: e.description, draft: e.draft, body: e.body,
-      featured: e.featured, hideHeader: e.hideHeader, imageCaption: e.imageCaption, seoTitle: e.seoTitle, seoDescription: e.seoDescription, canonical: e.canonical,
+      noHtml: !!e.noHtml, featured: e.featured, hideHeader: e.hideHeader, imageCaption: e.imageCaption, seoTitle: e.seoTitle, seoDescription: e.seoDescription, canonical: e.canonical,
       autoSlug: e.draft && e.slug === content.slugify(e.title) }
     : { kind, slug: "", hash: "", title: "", date: null, tags: [], image: "", imageAlt: "", description: "", draft: true, body: "",
       featured: false, hideHeader: false, imageCaption: "", seoTitle: "", seoDescription: "", canonical: "", autoSlug: true };
@@ -269,7 +273,7 @@ export const adminRoutes = [
     return { slug: e.slug, hash: e.hash, draft: e.draft, date: e.date, live: e.live, scheduled: e.scheduled, url: e.url };
   })],
   ["POST", /^\/admin\/api\/read-markdown$/, api(async (ctx) => content.readMarkdown(String((await readJson(ctx.req)).text || "")))],
-  ["POST", /^\/admin\/api\/render$/, api(async (ctx) => ({ html: render(String((await readJson(ctx.req)).body || "")) }))],
+  ["POST", /^\/admin\/api\/render$/, api(async (ctx) => ({ html: renderBody(await readJson(ctx.req)) }))],
   ["GET", /^\/admin\/api\/versions\/(post|page)\/([^/]+)$/, api((ctx, kind, slug) => content.versions(kind, slug))],
   ["GET", /^\/admin\/api\/version\/(\d+)$/, api((ctx, id) => content.version(Number(id)))],
 
@@ -338,6 +342,14 @@ export const adminRoutes = [
   ["GET", /^\/admin\/settings\/navigation$/, page((ctx) => go(ctx, "/admin/settings/site"))],
   ["GET", /^\/admin\/settings\/sharing$/, page((ctx) => go(ctx, "/admin/settings/general#sharing"))],
   ["GET", /^\/admin\/settings\/code$/, page((ctx) => go(ctx, "/admin/settings/advanced#code"))],
+  ["POST", /^\/admin\/settings\/email$/, page(async (ctx) => {
+    const form = await readForm(ctx.req);
+    try { await saveMail(form); } catch (e) { if (!(e instanceof UserError)) throw e; return settingsPage(ctx, "advanced", {}, e, form); }
+    await checkMail(true);
+    go(ctx, "/admin/settings/advanced?done=email#email");
+  })],
+  ["POST", /^\/admin\/settings\/email\/check$/, page(async (ctx) => { await checkMail(); go(ctx, "/admin/settings/advanced?done=email-looked#email"); })],
+  ["POST", /^\/admin\/api\/email\/test$/, api(async (ctx) => testMail(await readJson(ctx.req)))],
   ["GET", /^\/admin\/settings\/([a-z]+)$/, page((ctx, group) => settingsPage(ctx, group))],
   ["POST", /^\/admin\/settings\/([a-z]+)$/, page(async (ctx, group) => {
     const all = await readForm(ctx.req);
@@ -416,8 +428,8 @@ const settingsGroups = {
   design: ["headerName", "iconColor", "home", "heroImage", "heroText", "accent", "logo", "icon", "announcement", "footer", "customCss"],
   advanced: ["codeHead", "codeFoot"],
 };
-function settingsPage(ctx, group, form = {}, error) {
+function settingsPage(ctx, group, form = {}, error, mailForm) {
   if (!Object.hasOwn(settingsGroups, group)) throw new UserError("There is no such page in the admin panel.", 404);
   show(ctx, group === "design" ? "design.njk" : "settings.njk", { title: settingsMenu.find((g) => g.id === group)?.name || "Design", section: "settings", group, form: { ...getSettings(), ...form },
-    ...(group === "advanced" && { saved: savedBackups(), now: countNow() }), error: error?.message }, error?.status || 200);
+    ...(group === "advanced" && { saved: savedBackups(), now: countNow(), mail: mailForm ? { ...mailState(), ...Object.fromEntries(["on", "host", "port", "user", "sender", "checker", "publish"].map((k) => [k, mailForm[k] || ""])) } : mailState() }), error: error?.message }, error?.status || 200);
 }
