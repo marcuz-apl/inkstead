@@ -2,6 +2,14 @@
 
 A small blog. Posts are Markdown files, SQLite holds the rest, and `/admin` is the panel to write and manage it all.
 
+- Write in the panel with a live preview, paste or drop whole `.md` files, or edit the files by hand.
+- Drafts that save themselves, scheduled posts, earlier versions, tags, search, RSS and a trash that gives things back.
+- Your own colours, icon, menus, hero picture and CSS, with a preview before you save.
+- Two-step sign-in, backup and restore, and page views counted without cookies.
+- [Posts by email](#posts-by-email), if you want them.
+
+It is made for one author. There are no members, newsletters or comments.
+
 ## Start
 
 Needs Node.js 24 or newer.
@@ -18,6 +26,18 @@ Blog: http://localhost:4080. Admin: http://localhost:4080/admin
 The first time, `/admin` asks for a setup code. It is in `data/setup-code.txt` and in the window where the blog runs. There is no default password. Forgot yours? See [Forgotten password or lost phone](#forgotten-password-or-lost-phone).
 
 Two-step sign-in with an authenticator app is under Settings, Account: set it up with a QR code, turn it off, revoke a lost phone, or require it for everyone. If you lose your phone, sign in with a recovery code. If those are gone too, see the next part.
+
+## Update
+
+Stop the blog, then in its folder:
+
+```
+git pull
+npm ci
+npm start
+```
+
+`data/` and `.env` stay as they are. What changed is under [Releases](https://github.com/marcuz-apl/inkstead/releases).
 
 ## Forgotten password or lost phone
 
@@ -136,7 +156,8 @@ The key, the password and the secret word are only in `.env`. Git leaves that fi
 | What | Where |
 | --- | --- |
 | Posts, pages, images, files, trash | `data/content/` |
-| Sign-in, settings, tag descriptions, page views, earlier versions, search index | `data/inkstead.db` (SQLite) |
+| Sign-in, settings, tag descriptions, page views, earlier versions, list of latest emails, search index | `data/inkstead.db` (SQLite) |
+| Key or password for posts by email, other options | `.env` |
 | Look of the blog: HTML and CSS | `theme/` (shows at the next page load) |
 | Look of the admin panel | `admin/` |
 | Markdown, code colours, boxes | `src/markdown.js` |
@@ -149,7 +170,7 @@ The key, the password and the secret word are only in `.env`. Git leaves that fi
 
 `data/` is made at the first start and is not part of the repository, so your posts and sign-in stay on your computer. Web addresses such as `/content/images/…` don't depend on where the folder is.
 
-To back up or move everything, stop the blog and copy the one folder `data/`, and the file `.env` if you made one. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, `.env`, page views or earlier versions.
+To back up or move everything, stop the blog and copy the one folder `data/`, and the file `.env` if you made one. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, `.env`, page views or earlier versions. That file can hold up to 65,000 files and 4 GB; for more, copy the folder.
 
 To bring a blog back, or move it to another computer, use Restore a backup under Settings, Backup and restore. It shows what is in the file before it replaces anything, and saves the blog of now to `data/backups/` first. The sign-in stays as it is.
 
@@ -161,9 +182,18 @@ Environment variables, or lines in the file `.env` (see `.env.example`): `PORT` 
 
 The blog never redirects between http and https and never needs to know which one a visitor used, so a proxy that reports the wrong one can't cause a redirect loop. The proxy should pass on the visitor's address in `CF-Connecting-IP` or `X-Forwarded-For`; it is used to slow down password guesses.
 
+## Before you put it on the internet
+
+- Use https, through your proxy or tunnel. Then the sign-in cookie is only sent over https.
+- Turn on two-step sign-in under Settings, Account.
+- Password guesses are limited to 8 wrong tries per visitor and 100 from everyone in 15 minutes. After that, nobody can sign in until the 15 minutes are over. Devices that are signed in already keep working.
+- Uploaded pictures and files are public for anyone who knows their address, also while the post is a draft.
+- What you paste under Added code runs on every public page and can do what you can do, so only use code you trust. The same goes for HTML in posts, and for a backup file from someone else.
+- Keep `data/` and `.env` private, and make backups.
+
 ## Versions
 
-Versions are `m.n.p`, starting at 0.1.0. Each new feature or fix raises the last number by one. `n` and `p` are single digits, so 0.1.9 is followed by 0.2.0, and 0.9.9 by 1.0.0. Each commit message starts with the version.
+Versions are `m.n.p`, starting at 0.1.0. Each new feature or fix raises the last number by one. `n` and `p` are single digits, so 0.1.9 is followed by 0.2.0, and 0.9.9 by 1.0.0. Each commit message starts with the version. Tested versions are under [Releases](https://github.com/marcuz-apl/inkstead/releases).
 
 ## Tests
 
