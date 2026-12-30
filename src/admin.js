@@ -7,8 +7,8 @@ import * as content from "./content.js";
 import { UserError } from "./errors.js";
 import { adminHeaders, clientOf, cookies, fromOwnPage, readBody, readForm, readJson, redirect, send, sendFile } from "./http.js";
 import { render } from "./markdown.js";
-import { postPage } from "./public.js";
-import { getSettings, keptTags, refreshSettings, saveSettings, saveTagInfo, tagInfo } from "./settings.js";
+import { postPage, sitePreview } from "./public.js";
+import { getSettings, keptTags, refreshSettings, saveSettings, withSettings, saveTagInfo, tagInfo } from "./settings.js";
 import { adminPage } from "./templates.js";
 import { viewReport, viewsBySlug } from "./views.js";
 import { zip } from "./zip.js";
@@ -225,6 +225,11 @@ export const adminRoutes = [
   })],
 
   // The whole page as visitors would see it, with changes that aren't saved yet
+  ["POST", /^\/admin\/api\/preview\/design$/, api(async (ctx) => {
+    const { what, settings } = await readJson(ctx.req);
+    const chosen = Object.fromEntries(settingsGroups.design.keys.filter((k) => typeof settings?.[k] === "string").map((k) => [k, settings[k]]));
+    return { html: withSettings(chosen, () => sitePreview(what)) };
+  })],
   ["POST", /^\/admin\/api\/preview\/(post|page)$/, api(async (ctx, kind) => ({ html: postPage(content.unsaved(kind, await readJson(ctx.req))) }))],
   ["GET", /^\/admin\/api\/find$/, api((ctx) => {
     const q = (ctx.url.searchParams.get("q") || "").trim();
@@ -362,5 +367,5 @@ const settingsGroups = {
 };
 function settingsPage(ctx, group, form = {}, error) {
   if (!Object.hasOwn(settingsGroups, group)) throw new UserError("There is no such page in the admin panel.", 404);
-  show(ctx, "settings.njk", { title: settingsGroups[group].title, heading: settingsGroups[group].heading, section: "settings", group, groups: Object.entries(settingsGroups), form: { ...getSettings(), ...form }, error: error?.message }, error?.status || 200);
+  show(ctx, group === "design" ? "design.njk" : "settings.njk", { title: settingsGroups[group].title, heading: settingsGroups[group].heading, section: "settings", group, groups: Object.entries(settingsGroups), form: { ...getSettings(), ...form }, error: error?.message }, error?.status || 200);
 }

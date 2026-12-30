@@ -1,0 +1,71 @@
+{% extends "base.njk" %}
+{% import "parts.njk" as ui %}
+{% set bodyClass = "designing" %}
+{% block content %}
+<form method="post" action="/admin/settings/design" class="design" id="design" data-watch>
+  <div class="stage">
+    <div class="stage-bar">
+      <div class="pills" role="group" aria-label="Page to show"><button type="button" data-what="home" aria-pressed="true">Home page</button><button type="button" data-what="post" aria-pressed="false">Post</button></div>
+      <div class="stage-end">
+        <div class="pills" role="group" aria-label="Size of the preview"><button type="button" data-size="" aria-pressed="true" aria-label="Computer" title="Computer">{{ ui.icon("device") }}</button><button type="button" data-size="390px" aria-pressed="false" aria-label="Phone" title="Phone">{{ ui.icon("phone") }}</button></div>
+        <a class="button" href="/" target="_blank">{{ ui.icon("open") }} View site</a>
+      </div>
+    </div>
+    <iframe id="design-frame" title="Preview of the blog" sandbox="allow-same-origin"></iframe>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h1>Design</h1><a class="button quiet-button" href="/admin/settings/general">Close</a><button class="main">Save</button></div>
+    <p class="hint" data-unsaved hidden>The preview shows your changes. They aren't on the blog until you save.</p>
+    <p class="hint bad-text" id="design-error" role="alert"></p>
+    <div class="under" role="tablist" aria-label="Design">
+      {%- for t in [["brand", "Brand"], ["front", "Home page"], ["words", "Text"], ["extra", "CSS"]] %}<button type="button" role="tab" id="tab-{{ t[0] }}" aria-controls="part-{{ t[0] }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ t[1] }}</button>{% endfor %}
+    </div>
+    <div role="tabpanel" id="part-brand" aria-labelledby="tab-brand">
+  <section id="look">
+    <h2>Name, icon and colours</h2>
+    <p class="hint">How your blog looks at the top of each page and in browser tabs.</p>
+    {% call ui.row("headerName", "Name in the header", "Shown beside the icon at the top of every page. Tabs, search engines and the feed use the blog's name from General.") %}<input id="headerName" name="headerName" value="{{ form.headerName }}" placeholder="Empty: {{ form.title }}" aria-describedby="headerName-hint">{% endcall %}
+    {% call ui.row("iconColor", "Icon colour", "For the header, the browser tab and phone home screens. Dark screens get a lighter version. Leave empty for the standard blue." + (" It has no effect while you use your own " + ("logo" if form.logo else "icon") + " below." if form.icon or form.logo else "")) %}<div class="colour" data-colour><input id="iconColor" name="iconColor" value="{{ form.iconColor }}" placeholder="#1d5bb0" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1d5bb0" aria-describedby="iconColor-hint"><input type="color" value="{{ form.iconColor or '#1d5bb0' }}" aria-label="Pick the icon colour"><svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true" style="fill: {{ form.iconColor or '#1d5bb0' }}"><path d="M34.300 3.900 58.100 25a6 6 0 0 1 1.900 5.700L55 55.300A6 6 0 0 1 49.100 60H14.900A6 6 0 0 1 9 55.300L4 30.700A6 6 0 0 1 5.900 25L29.700 3.900V31.100a7.600 7.600 0 1 0 4.600 0Z"/></svg></div>{% endcall %}
+    {% call ui.row("accent", "Accent colour", "For links and buttons. Leave empty for the standard colour.") %}<div class="colour" data-colour><input id="accent" name="accent" value="{{ form.accent }}" placeholder="#1f4e8c" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1f4e8c" aria-describedby="accent-hint"><input type="color" value="{{ form.accent or '#1f4e8c' }}" aria-label="Pick the accent colour"></div>{% endcall %}
+    {{ ui.imageField("logo", form.logo, "Logo", "Replaces the icon and name at the top of each page.") }}
+    {{ ui.imageField("icon", form.icon, "Icon", "Shown in the header and on the browser tab. Square, 64 pixels or more. Leave empty for the Inkstead icon.") }}
+  </section>
+    </div>
+    <div role="tabpanel" id="part-front" aria-labelledby="tab-front" hidden>
+  <section id="hero">
+    <h2>Hero</h2>
+    <p class="hint">A wide picture with a line of text at the top of the home page.</p>
+    {{ ui.imageField("heroImage", form.heroImage, "Picture", "It is darkened a little so the words stay readable. 2000 pixels wide or more looks best. Leave empty for no hero.") }}
+    {% call ui.row("heroText", "Text", "Leave empty to show the tagline.") %}<input id="heroText" name="heroText" value="{{ form.heroText }}" placeholder="{{ form.description }}" aria-describedby="heroText-hint">{% endcall %}
+  </section>
+  <section id="home">
+    <h2>Home page</h2>
+    <p class="hint">How the posts are listed.</p>
+    <fieldset class="choices">
+      <legend class="unseen">How the home page looks</legend>
+      <label class="choice"><input type="radio" name="home" value="list"{% if form.home != "cards" %} checked{% endif %}>
+        <svg viewBox="0 0 120 68" aria-hidden="true"><path class="strong" d="M10 12h46"/><path d="M10 28h12M30 28h58M10 40h12M30 40h70M10 52h12M30 52h48"/></svg><span>A short list by year</span></label>
+      <label class="choice"><input type="radio" name="home" value="cards"{% if form.home == "cards" %} checked{% endif %}>
+        <svg viewBox="0 0 120 68" aria-hidden="true"><rect x="10" y="9" width="32" height="21" rx="2"/><rect x="10" y="38" width="32" height="21" rx="2"/><path class="strong" d="M51 13h38M51 42h44"/><path d="M51 20h58M51 27h30M51 49h54M51 56h24"/></svg><span>Images with a summary</span></label>
+    </fieldset>
+  </section>
+    </div>
+    <div role="tabpanel" id="part-words" aria-labelledby="tab-words" hidden>
+  <section id="texts">
+    <h2>Announcement and footer</h2>
+    <p class="hint">Text shown on every page.</p>
+    {% call ui.row("announcement", "Announcement", "A line at the top of every page. Links work as in a post. Leave empty to hide it.") %}<input id="announcement" name="announcement" value="{{ form.announcement }}" placeholder="New: [read this](/my-post/)" aria-describedby="announcement-hint">{% endcall %}
+    {% call ui.row("footer", "Footer text", ("<code>{year}</code> becomes the current year, and links work as in a post. Leave empty to show the tagline. The links beside it are under <a href=\"/admin/settings/navigation\">Navigation</a>." | safe)) %}<input id="footer" name="footer" value="{{ form.footer }}" placeholder="© {year} {{ form.title }}" aria-describedby="footer-hint">{% endcall %}
+  </section>
+    </div>
+    <div role="tabpanel" id="part-extra" aria-labelledby="tab-extra" hidden>
+  <section id="css">
+    <h2>Extra CSS</h2>
+    <p class="hint">Added after the theme's own style. For bigger changes, edit the files in the <code>theme</code> folder.</p>
+    <textarea name="customCss" rows="8" class="mono" spellcheck="false" aria-label="Extra CSS">{{ form.customCss }}</textarea>
+  </section>
+    </div>
+  </div>
+</form>
+{{ ui.picker(version) }}
+{% endblock %}

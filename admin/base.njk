@@ -14,7 +14,7 @@
 {% include "icons.njk" %}
 {%- if user %}
   <a class="skip" href="#main">Skip to content</a>
-  {%- if bodyClass != "editing" %}
+  {%- if bodyClass != "editing" and bodyClass != "designing" %}
   {%- macro item(address, name, icon, current) %}<a href="{{ address }}"{% if current %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-{{ icon }}"/></svg>{{ name }}</a>{% endmacro %}
   <header class="side-bar" id="side-bar">
     <div class="side-top">
@@ -38,7 +38,7 @@
           <p class="nav-label" id="nav-1">Site</p>
           <a href="/admin/settings/design#home" data-words="list cards design">{{ ui.icon("home") }}Home page</a>
           <a href="/admin/settings/design#hero" data-words="cover picture design">{{ ui.icon("image") }}Hero</a>
-          <a href="/admin/settings/design#look" data-words="design branding logo accent header">{{ ui.icon("brush") }}Name, icon and colours</a>
+          <a href="/admin/settings/design#look" data-words="design branding logo accent header">{{ ui.icon("brush") }}Design and branding</a>
           <a href="/admin/settings/design#texts" data-words="design text copyright">{{ ui.icon("horn") }}Announcement and footer</a>
           <a href="/admin/settings/navigation#menu" data-words="navigation links header">{{ ui.icon("menu") }}Main menu</a>
           <a href="/admin/settings/navigation#footerMenu" data-words="navigation links">{{ ui.icon("line") }}Footer menu</a>

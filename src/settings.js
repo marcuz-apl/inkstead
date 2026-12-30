@@ -58,7 +58,7 @@ export const menuItems = (text) => text.split("\n").map((line) => {
   return { label: label.trim(), url: rest.join("|").trim() };
 }).filter((m) => m.label && m.url);
 
-export function saveSettings(input) {
+function checkSettings(input) {
   const s = {};
   for (const key of Object.keys(defaults)) if (typeof input[key] === "string") s[key] = input[key].replace(/\r\n/g, "\n").trim();
   if ("title" in s && !s.title) throw new UserError("The site needs a name.");
@@ -81,6 +81,18 @@ export function saveSettings(input) {
   if (s.accent && !/^#[0-9a-f]{6}$/i.test(s.accent)) throw new UserError("The accent colour must look like #1f4e8c.");
   if ("home" in s && !["list", "cards"].includes(s.home)) throw new UserError("Choose how the home page looks.");
   for (const key of ["icon", "logo", "authorImage", "shareImage", "heroImage"]) if (s[key] && !/^(\/(?!\/)|https:\/\/)/i.test(s[key])) throw new UserError("An image address must start with / or https://");
+  return s;
+}
+
+// Does something as if these settings were saved, for a preview. "work" must not wait for anything, so no visitor gets these.
+export function withSettings(input, work) {
+  const saved = getSettings();
+  cached = { ...saved, ...checkSettings(input) };
+  try { return work(); } finally { cached = saved; }
+}
+
+export function saveSettings(input) {
+  const s = checkSettings(input);
   transaction(() => {
     for (const [key, value] of Object.entries(s)) run("INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value);
   });

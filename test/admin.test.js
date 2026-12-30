@@ -302,6 +302,19 @@ test("every admin page opens, and asks for a sign-in", async () => {
   assert.ok((await (await blog.get("/admin/api/find?q=topic")).json()).some((f) => f.note === "tag"));
 });
 test("no unexpected errors in the log", () => assert.doesNotMatch(blog.log(), /Error/));
+test("the design preview shows choices without saving them", async () => {
+  const see = (what, settings) => blog.post("/admin/api/preview/design", JSON.stringify({ what, settings }));
+  const { html } = await (await see("home", { headerName: "Not saved yet", accent: "#aa0011", customCss: "b{}</style><i>", title: "Other", home: "cards" })).json();
+  assert.match(html, /Not saved yet/);
+  assert.match(html, /--accent: light-dark\(#aa0011/);
+  assert.doesNotMatch(html, /<\/style><i>/);
+  assert.doesNotMatch(html, /Other/); // only what belongs to the design
+  const home = await (await blog.get("/", {})).text();
+  assert.doesNotMatch(home, /Not saved yet/);
+  assert.equal((await see("home", { accent: "red;}" })).status, 400);
+  assert.doesNotMatch(await (await blog.get("/")).text(), /Not saved yet/);
+  assert.match((await (await see("post", {})).json()).html, /class="prose"/);
+});
 test("the scripts of the panel can share a page", () => { // two of them declaring the same name would stop the second
   const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");
   new Script(["admin.js", "picker.js", "editor.js"].map(read).join("\n"));

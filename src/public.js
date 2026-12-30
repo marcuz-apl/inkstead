@@ -46,18 +46,31 @@ export function notFound(ctx) {
   send(ctx, 404, html, page("404.njk", { title: "Page not found", path: ctx.url.pathname }), { ...headers(), "cache-control": "no-store" });
 }
 
-const list = (ctx, path, title, posts, extra = {}) => send(ctx, 200, html, keep(path, () => page("list.njk", { title: path === "/" ? "" : title, heading: title, path, posts: posts().map((p) => ({ ...p, about: p.about, minutes: minutes(p.html) })), ...extra })), fresh());
+const listPage = (path, title, posts, extra = {}) => page("list.njk", { title: path === "/" ? "" : title, heading: title, path, posts: posts().map((p) => ({ ...p, about: p.about, minutes: minutes(p.html) })), ...extra });
+const list = (ctx, path, ...rest) => send(ctx, 200, html, keep(path, () => listPage(path, ...rest)), fresh());
+const homePage = () => {
+  const { description, seoTitle, seoDescription } = getSettings();
+  return listPage("/", description, livePosts, { home: true, seoTitle, description: seoDescription });
+};
 
 // The chosen colour, made lighter on a dark background so it stays readable.
 const accentCss = () => { const { accent } = getSettings(); return accent ? `:root { --accent: light-dark(${accent}, color-mix(in oklab, ${accent} 55%, white)); }\n` : ""; };
 
 const iconCss = () => { const { iconColor } = getSettings(); return iconColor ? `:root { --icon: light-dark(${iconColor}, ${lighter(iconColor)}); }\n` : ""; };
 
+const ownCss = () => accentCss() + iconCss() + getSettings().customCss;
+
+// A page of the blog with the settings of this moment, its own colours and CSS included. For the preview in the panel.
+export function sitePreview(what) {
+  const latest = livePosts()[0];
+  const css = ownCss().replace(/<\/style/gi, "<\\/style");
+  return (what === "post" && latest ? postPage(latest) : homePage()).replace(/<link[^>]*\/custom\.css[^>]*>/, () => `<style>${css}</style>`);
+}
+
 export const publicRoutes = [
   ["GET", /^\/$/, (ctx) => {
     countView(ctx.req, "");
-    const { description, seoTitle, seoDescription } = getSettings();
-    list(ctx, "/", description, livePosts, { home: true, seoTitle, description: seoDescription });
+    send(ctx, 200, html, keep("/", homePage), fresh());
   }],
   ["GET", /^\/tag\/([^/]+)\/$/, (ctx, slug) => {
     const tag = tagsOf(livePosts()).find((t) => t.slug === slug);
@@ -91,7 +104,7 @@ export const publicRoutes = [
   }), fresh())],
   ["GET", /^\/robots\.txt$/, (ctx) => send(ctx, 200, "text/plain; charset=utf-8", `User-agent: *\nDisallow: /admin\n\nSitemap: ${getSettings().url}/sitemap.xml\n`, fresh())],
   ["GET", /^\/health$/, (ctx) => send(ctx, 200, "text/plain", "ok", { "cache-control": "no-store" })],
-  ["GET", /^\/custom\.css$/, (ctx) => send(ctx, 200, "text/css; charset=utf-8", `${accentCss()}${iconCss()}${getSettings().customCss}`, fresh())],
+  ["GET", /^\/custom\.css$/, (ctx) => send(ctx, 200, "text/css; charset=utf-8", ownCss(), fresh())],
   ["GET", /^\/icon\.svg$/, (ctx) => send(ctx, 200, "image/svg+xml", iconSvg(getSettings().iconColor), fresh())],
   ["GET", /^\/icon-180\.png$/, (ctx) => send(ctx, 200, "image/png", iconPng(getSettings().iconColor), fresh())],
   ["GET", /^\/theme\/([a-z0-9_-]+\.(?:css|js|svg|png|ico|woff2|webp|jpg))$/i, (ctx, name) => sendFile(ctx, join(config.themeDir, name), { trusted: true }) || notFound(ctx)],

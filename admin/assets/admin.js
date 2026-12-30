@@ -129,12 +129,34 @@ for (const box of document.querySelectorAll("[data-menu]")) {
   const area = box.querySelector("textarea"), rows = document.createElement("div"), add = document.createElement("button");
   const write = () => { area.value = [...rows.children].map((r) => [...r.querySelectorAll("input")].map((i) => i.value.trim())).filter(([l, u]) => l || u).map(([l, u]) => `${l} | ${u}`).join("\n"); };
   const button = (icon, label, run) => { const b = document.createElement("button"); b.type = "button"; b.className = icon === "bin" ? "icon danger" : "icon"; b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg>`; b.setAttribute("aria-label", label); b.title = label; b.onclick = () => { run(); write(); area.dispatchEvent(new Event("input", { bubbles: true })); }; return b; };
+  // Drag the grip with a mouse or a finger, or move with the arrow keys.
+  const grip = (r) => {
+    const g = button("grip", "Move: drag, or use the up and down arrow keys", () => {}), moved = () => { write(); area.dispatchEvent(new Event("input", { bubbles: true })); };
+    g.classList.add("grip");
+    g.onpointerdown = (e) => { g.setPointerCapture(e.pointerId); r.classList.add("moving"); };
+    g.onpointermove = (e) => {
+      if (!g.hasPointerCapture(e.pointerId)) return;
+      const over = [...rows.children].find((o) => o !== r && e.clientY > o.getBoundingClientRect().top && e.clientY < o.getBoundingClientRect().bottom);
+      if (!over) return;
+      const { top, height } = over.getBoundingClientRect(), below = r.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
+      if (below ? e.clientY > top + height / 2 : e.clientY < top + height / 2) { below ? over.after(r) : over.before(r); g.setPointerCapture(e.pointerId); }
+    };
+    g.onpointerup = g.onpointercancel = () => { r.classList.remove("moving"); moved(); };
+    g.onclick = null;
+    g.onkeydown = (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      if (e.key === "ArrowUp") r.previousElementSibling?.before(r); else r.nextElementSibling?.after(r);
+      g.focus(); moved();
+    };
+    return g;
+  };
   const row = (label = "", url = "") => {
     const r = document.createElement("div"), name = document.createElement("input"), to = document.createElement("input");
     r.className = "menu-row";
     name.value = label; name.placeholder = "Label"; name.setAttribute("aria-label", "Label");
     to.value = url; to.placeholder = "/about/ or https://…"; to.setAttribute("aria-label", "Address");
-    r.append(name, to, button("up", "Move up", () => r.previousElementSibling?.before(r)), button("down", "Move down", () => r.nextElementSibling?.after(r)), button("bin", "Remove", () => r.remove()));
+    r.append(grip(r), name, to, button("bin", "Remove", () => r.remove()));
     rows.append(r);
     return name;
   };
@@ -206,4 +228,37 @@ for (const box of document.querySelectorAll("[data-colour]")) {
   const show = (colour) => { if (mark) mark.style.fill = colour; };
   picker.oninput = () => { typed.value = picker.value; show(picker.value); };
   typed.oninput = () => { const colour = typed.value || standard; if (/^#[0-9a-f]{6}$/i.test(colour)) { picker.value = colour; show(colour); } };
+}
+
+// Design: the blog beside the options, with the choices that aren't saved yet.
+const design = $("design");
+if (design) {
+  const stage = $("design-frame"), marks = (name, chosen) => { for (const b of design.querySelectorAll(`[data-${name}]`)) b.setAttribute("aria-pressed", b === chosen); };
+  let what = "home", turn = 0, wait, from = 0;
+  const drawSite = async () => {
+    const mine = ++turn;
+    try {
+      const { html } = await request("/admin/api/preview/design", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ what, settings: Object.fromEntries([...new FormData(design)].filter(([, v]) => typeof v === "string")) }) });
+      if (mine !== turn) return;
+      $("design-error").textContent = "";
+      from = stage.contentWindow?.scrollY || 0;
+      stage.srcdoc = html;
+    } catch (e) { if (mine === turn) $("design-error").textContent = e.message; }
+  };
+  stage.addEventListener("load", () => {
+    stage.contentWindow.scrollTo({ top: from, behavior: "instant" });
+    stage.contentDocument.addEventListener("click", (e) => { if (e.target.closest?.("a, button")) e.preventDefault(); }); // a picture of the blog, not a way out
+  });
+  const soon = () => { clearTimeout(wait); wait = setTimeout(drawSite, 250); };
+  design.addEventListener("input", soon); design.addEventListener("change", soon);
+  for (const b of design.querySelectorAll("[data-what]")) b.onclick = () => { what = b.dataset.what; marks("what", b); stage.contentWindow.scrollTo(0, 0); drawSite(); };
+  for (const b of design.querySelectorAll("[data-size]")) b.onclick = () => { stage.style.width = b.dataset.size; marks("size", b); };
+  const tabs = [...design.querySelectorAll("[role=tab]")];
+  const openTab = (tab) => { for (const t of tabs) { const on = t === tab; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; const part = $(t.getAttribute("aria-controls")); part.hidden = !on; if (on) design.action = `/admin/settings/design#${part.querySelector("section").id}`; } }; // saving comes back to the same tab
+  tabs.forEach((t, i) => { t.onclick = () => openTab(t); t.onkeydown = (e) => { const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (step) { const next = tabs[(i + step + tabs.length) % tabs.length]; openTab(next); next.focus(); } }; });
+  const asked = () => { const part = location.hash && $(location.hash.slice(1))?.closest("[role=tabpanel]"); openTab(part ? $(part.getAttribute("aria-labelledby")) : tabs[0]); };
+  addEventListener("hashchange", asked); asked();
+  // A field on another tab that isn't right: show it, or the browser can't say what is wrong.
+  design.addEventListener("invalid", (e) => { const part = e.target.closest("[role=tabpanel]"); if (part?.hidden) openTab($(part.getAttribute("aria-labelledby"))); }, true);
+  drawSite();
 }
