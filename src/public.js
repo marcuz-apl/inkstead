@@ -14,6 +14,9 @@ const html = "text/html; charset=utf-8", xml = "application/xml; charset=utf-8";
 const headers = () => { const s = getSettings(); return s.codeHead || s.codeFoot ? looserHeaders : publicHeaders; };
 const fresh = () => ({ ...headers(), "cache-control": "no-cache" }); // may be stored, but is checked for changes each time
 
+// XML allows no control characters, not even as &#11;. Text pasted from Word can hold one, and a reader then refuses the whole feed.
+const feed = (name, data) => theme(name, data).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "");
+
 // Finished pages are kept for up to 30 seconds, so a busy moment doesn't build the same page over and over.
 const kept = new Map();
 let keptFor = "";
@@ -100,10 +103,10 @@ export const publicRoutes = [
   }],
   // What the RSS link opens: the feed itself is only readable for programs
   ["GET", /^\/follow\/$/, (ctx) => send(ctx, 200, html, keep("follow", () => page("follow.njk", { title: "Follow this blog", path: "/follow/", posts: livePosts().slice(0, 5) })), fresh())],
-  ["GET", /^\/(feed\.xml|rss\/)$/, (ctx) => send(ctx, 200, xml, keep("feed", () => theme("feed.njk", { posts: livePosts().slice(0, 15) })), fresh())],
+  ["GET", /^\/(feed\.xml|rss\/)$/, (ctx) => send(ctx, 200, xml, keep("feed", () => feed("feed.njk", { posts: livePosts().slice(0, 15) })), fresh())],
   ["GET", /^\/sitemap\.xml$/, (ctx) => send(ctx, 200, xml, keep("sitemap", () => {
     const posts = livePosts();
-    return theme("sitemap.njk", { posts, pages: entries("page").filter((e) => e.live), tags: tagsOf(posts) });
+    return feed("sitemap.njk", { posts, pages: entries("page").filter((e) => e.live), tags: tagsOf(posts) });
   }), fresh())],
   ["GET", /^\/robots\.txt$/, (ctx) => send(ctx, 200, "text/plain; charset=utf-8", `User-agent: *\nDisallow: /admin\n\nSitemap: ${getSettings().url}/sitemap.xml\n`, fresh())],
   ["GET", /^\/health$/, (ctx) => send(ctx, 200, "text/plain", "ok", { "cache-control": "no-store" })],

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { start } from "./helper.js";
 
@@ -57,6 +58,15 @@ test("the RSS link opens a page people can read, and the feed holds full address
   const feed = await (await blog.get("/feed.xml")).text();
   assert.match(feed, /<link>https:\/\/inkstead\.alfazen\.org\/first\/<\/link>/);
   assert.doesNotMatch(feed, /secretword/);
+});
+test("one odd character in a post doesn't break the feed", async () => {
+  blog.put("posts/odd.md", "---\ntitle: Odd\u0001 one\ndate: 2026-01-01\n---\n\nfrom Word\u000bnext line\n");
+  await new Promise((ok) => setTimeout(ok, 1600));
+  const xml = await (await blog.get("/feed.xml")).text();
+  assert.match(xml, /from Wordnext line/);
+  assert.doesNotMatch(xml, /[\x00-\x08\x0b\x0c\x0e-\x1f]/);
+  rmSync(blog.where("posts/odd.md"));
+  await new Promise((ok) => setTimeout(ok, 1600));
 });
 test("search finds text and survives odd input", async () => {
   assert.match(await (await blog.get("/search/?q=zeb")).text(), /<mark>zebra<\/mark>/);
