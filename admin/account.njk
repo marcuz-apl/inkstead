@@ -8,8 +8,9 @@
 </form>
 {%- endmacro %}
 {% block content %}
-<h1>Account and backup</h1>
-<section class="sheet split">
+<div class="narrow">
+<div class="head"><h1>Account and backup</h1></div>
+<section class="sheet split" id="password">
   <div><h2>Password</h2><p class="hint">At least 12 characters. A few random words work well. Changing it signs out your other devices.</p></div>
   <form method="post" action="/admin/account/password" class="stack">
     <input type="hidden" name="username" value="{{ user }}" autocomplete="username">
@@ -59,7 +60,7 @@
     </details>
   </div>
 </section>
-<section class="sheet split">
+<section class="sheet split" id="devices">
   <div><h2>Signed-in devices</h2><p class="hint">Sign out the others if you don't recognise one, then change your password.</p></div>
   <div>
     <ul class="rows">
@@ -70,8 +71,9 @@
     {%- endif %}
   </div>
 </section>
-<section class="sheet split">
+<section class="sheet split" id="backup">
   <div><h2>Backup</h2><p class="hint">One .zip file with every post, page, image, file and the settings. It holds no passwords.</p></div>
   <div><a class="button" href="/admin/backup">{{ ui.icon("download") }} Download backup</a></div>
 </section>
+</div>
 {% endblock %}

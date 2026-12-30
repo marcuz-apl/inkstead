@@ -59,8 +59,8 @@ $("menu-button")?.addEventListener("click", () => $("menu-button").setAttribute(
 // Ctrl+K: jump to anything.
 const finder = $("finder");
 if (finder) {
-  const places = [["New post", "/admin/posts/new"], ["New page", "/admin/pages/new"], ["Overview", "/admin"], ["Posts", "/admin/posts"], ["Pages", "/admin/pages"], ["Tags", "/admin/tags"], ["Media: images and files", "/admin/media"], ["Trash", "/admin/trash"],
-    ["Settings: name, language, time zone, author", "/admin/settings/general"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
+  const places = [["New post", "/admin/posts/new"], ["New page", "/admin/pages/new"], ["Analytics: page views", "/admin"], ["Posts", "/admin/posts"], ["Pages", "/admin/pages"], ["Tags", "/admin/tags"], ["Media: images and files", "/admin/media"], ["Trash", "/admin/trash"],
+    ["Settings: name, language, time zone, author", "/admin/settings/general"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: hero on the home page", "/admin/settings/design#hero"], ["Settings: footer and social links", "/admin/settings/navigation#footerMenu"], ["Settings: search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
     ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Download a backup", "/admin/account"]];
   let turn = 0, at = 0;
   const links = () => [...$("finder-list").querySelectorAll("a")];
@@ -137,6 +137,24 @@ for (const box of document.querySelectorAll("[data-menu]")) {
   box.hidden = true;
   rows.className = "menu-rows";
   box.after(rows, add);
+}
+// Settings: the menu marks the part you are reading.
+const spy = document.querySelector("[data-spy]");
+if (spy) {
+  const parts = [...spy.querySelectorAll("a")].map((a) => [a, $(a.hash.slice(1))]).filter(([, part]) => part);
+  let chosen = null; // a part near the end of the page can't scroll to the top, so a click decides
+  const markPart = () => {
+    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    const read = parts.filter(([, part]) => part.getBoundingClientRect().top < 160).at(-1) || parts[0];
+    const now = chosen || (atEnd && scrollY > 0 ? parts.at(-1) : read);
+    for (const [a] of parts) a.toggleAttribute("aria-current", false);
+    now?.[0].setAttribute("aria-current", "true");
+  };
+  const choose = () => { chosen = parts.find(([a]) => a.hash === location.hash) || null; markPart(); };
+  addEventListener("hashchange", choose);
+  for (const event of ["wheel", "touchmove", "keydown"]) addEventListener(event, () => { chosen = null; }, { passive: true });
+  addEventListener("scroll", markPart, { passive: true });
+  choose();
 }
 // Settings: say when something is changed but not saved.
 for (const form of document.querySelectorAll("[data-watch]")) form.addEventListener("input", () => { form.querySelector("[data-unsaved]").hidden = false; });

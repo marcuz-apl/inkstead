@@ -1,24 +1,25 @@
 {% extends "base.njk" %}
 {% import "parts.njk" as ui %}
 {% block content %}
-<h1>Settings</h1>
+<div class="narrow">
+<div class="head"><h1>{{ title }}</h1></div>
 <nav class="tabs" aria-label="Settings">
   {%- for g in groups %}<a href="/admin/settings/{{ g[0] }}"{% if g[0] == group %} aria-current="page"{% endif %}>{{ g[1].title }}</a>{% endfor %}
 </nav>
 <form method="post" action="/admin/settings/{{ group }}" data-watch>
   {%- if group == "general" %}
-  <section class="sheet">
+  <section class="sheet" id="blog">
     <h2>Blog</h2>
     {% call ui.row("title", "Name") %}<input id="title" name="title" value="{{ form.title }}" required>{% endcall %}
     {% call ui.row("description", "Tagline", "The large line at the top of the home page.") %}<input id="description" name="description" value="{{ form.description }}" aria-describedby="description-hint">{% endcall %}
     {% call ui.row("url", "Web address", "Used in the feed, the sitemap and for search engines. A wrong address here can't lock you out.") %}<input id="url" name="url" type="url" value="{{ form.url }}" required aria-describedby="url-hint">{% endcall %}
   </section>
-  <section class="sheet">
+  <section class="sheet" id="time">
     <h2>Language and time</h2>
     {% call ui.row("language", "Language", "A code such as en or zh-CN.") %}<input id="language" class="short" name="language" value="{{ form.language }}" required aria-describedby="language-hint">{% endcall %}
     {% call ui.row("timeZone", "Time zone", "For the dates and times on the blog and here.") %}<input id="timeZone" class="medium" name="timeZone" value="{{ form.timeZone }}" list="zones" required aria-describedby="timeZone-hint"><datalist id="zones"></datalist>{% endcall %}
   </section>
-  <section class="sheet">
+  <section class="sheet" id="author">
     <h2>Author</h2>
     {% call ui.row("authorName", "Name shown on posts") %}<input id="authorName" name="authorName" value="{{ form.authorName }}" placeholder="The name chosen at setup">{% endcall %}
     {% call ui.row("authorSlug", "Address", "The end of the author page's address.") %}<div class="joined"><span>/author/</span><input id="authorSlug" name="authorSlug" value="{{ form.authorSlug }}" placeholder="made-from-the-name" aria-describedby="authorSlug-hint"></div>{% endcall %}
@@ -26,7 +27,7 @@
     {{ ui.imageField("authorImage", form.authorImage, "Picture", "Shown beside the text about the author.") }}
   </section>
   {%- elif group == "design" %}
-  <section class="sheet">
+  <section class="sheet" id="home">
     <h2>Home page</h2>
     <fieldset class="choices">
       <legend class="unseen">How the home page looks</legend>
@@ -36,13 +37,13 @@
         <svg viewBox="0 0 120 68" aria-hidden="true"><rect x="10" y="9" width="32" height="21" rx="2"/><rect x="10" y="38" width="32" height="21" rx="2"/><path class="strong" d="M51 13h38M51 42h44"/><path d="M51 20h58M51 27h30M51 49h54M51 56h24"/></svg><span>Images with a summary</span></label>
     </fieldset>
   </section>
-  <section class="sheet">
+  <section class="sheet" id="hero">
     <h2>Hero</h2>
     <p class="hint">A wide picture with a line of text at the top of the home page.</p>
     {{ ui.imageField("heroImage", form.heroImage, "Picture", "It is darkened a little so the words stay readable. 2000 pixels wide or more looks best. Leave empty for no hero.") }}
     {% call ui.row("heroText", "Text", "Leave empty to show the tagline.") %}<input id="heroText" name="heroText" value="{{ form.heroText }}" placeholder="{{ form.description }}" aria-describedby="heroText-hint">{% endcall %}
   </section>
-  <section class="sheet">
+  <section class="sheet" id="look">
     <h2>Name, icon and colours</h2>
     {% call ui.row("headerName", "Name in the header", "Shown beside the icon at the top of every page. Tabs, search engines and the feed use the blog's name from General.") %}<input id="headerName" name="headerName" value="{{ form.headerName }}" placeholder="Empty: {{ form.title }}" aria-describedby="headerName-hint">{% endcall %}
     {% call ui.row("iconColor", "Icon colour", "For the header, the browser tab and phone home screens. Dark screens get a lighter version. Leave empty for the standard blue." + (" It has no effect while you use your own " + ("logo" if form.logo else "icon") + " below." if form.icon or form.logo else "")) %}<div class="colour" data-colour><input id="iconColor" name="iconColor" value="{{ form.iconColor }}" placeholder="#1d5bb0" pattern="#[0-9a-fA-F]{6}" title="A colour such as #1d5bb0" aria-describedby="iconColor-hint"><input type="color" value="{{ form.iconColor or '#1d5bb0' }}" aria-label="Pick the icon colour"><svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true" style="fill: {{ form.iconColor or '#1d5bb0' }}"><path d="M34.300 3.900 58.100 25a6 6 0 0 1 1.900 5.700L55 55.300A6 6 0 0 1 49.100 60H14.900A6 6 0 0 1 9 55.300L4 30.700A6 6 0 0 1 5.900 25L29.700 3.900V31.100a7.600 7.600 0 1 0 4.600 0Z"/></svg></div>{% endcall %}
@@ -50,26 +51,26 @@
     {{ ui.imageField("logo", form.logo, "Logo", "Replaces the icon and name at the top of each page.") }}
     {{ ui.imageField("icon", form.icon, "Icon", "Shown in the header and on the browser tab. Square, 64 pixels or more. Leave empty for the Inkstead icon.") }}
   </section>
-  <section class="sheet">
+  <section class="sheet" id="texts">
     <h2>Text on every page</h2>
     {% call ui.row("announcement", "Announcement", "A line at the top of every page. Links work as in a post. Leave empty to hide it.") %}<input id="announcement" name="announcement" value="{{ form.announcement }}" placeholder="New: [read this](/my-post/)" aria-describedby="announcement-hint">{% endcall %}
     {% call ui.row("footer", "Footer text", ("<code>{year}</code> becomes the current year, and links work as in a post. Leave empty to show the tagline. The links beside it are under <a href=\"/admin/settings/navigation\">Navigation</a>." | safe)) %}<input id="footer" name="footer" value="{{ form.footer }}" placeholder="© {year} {{ form.title }}" aria-describedby="footer-hint">{% endcall %}
   </section>
-  <section class="sheet">
+  <section class="sheet" id="css">
     <h2>Extra CSS</h2>
     <p class="hint">Added after the theme's own style. For bigger changes, edit the files in the <code>theme</code> folder.</p>
     <textarea name="customCss" rows="8" class="mono" spellcheck="false" aria-label="Extra CSS">{{ form.customCss }}</textarea>
   </section>
   {%- elif group == "navigation" %}
   {%- for m in [["menu", "Main menu", "At the left of the header, and in the menu on phones."], ["footerMenu", "Footer menu", "At the left of the footer."], ["socialLinks", "Social links", "Icons at the right of the footer. Email, LinkedIn and X have their own icon, and any other address gets a globe. For email, write the address as <code>mailto:you@example.org</code>."]] %}
-  <section class="sheet">
+  <section class="sheet" id="{{ m[0] }}">
     <h2 id="{{ m[0] }}-title">{{ m[1] }}</h2>
     <p class="hint">{{ m[2] | safe }}</p>
     <label data-menu aria-labelledby="{{ m[0] }}-title">One item per line: Label | address <textarea name="{{ m[0] }}" rows="5" class="mono">{{ form[m[0]] }}</textarea></label>
   </section>
   {%- endfor %}
   {%- elif group == "sharing" %}
-  <section class="sheet">
+  <section class="sheet" id="sharing">
     <h2>The home page elsewhere</h2>
     <p class="hint">How it looks in search results and when someone shares it. Each post and page has its own version of this in the editor.</p>
     {% call ui.row("seoTitle", "Title") %}<input id="seoTitle" name="seoTitle" value="{{ form.seoTitle }}" placeholder="{{ form.title }}" maxlength="120">{% endcall %}
@@ -77,7 +78,7 @@
     {{ ui.imageField("shareImage", form.shareImage, "Image", "Also used for posts that have no image of their own.") }}
   </section>
   {%- else %}
-  <section class="sheet">
+  <section class="sheet" id="code">
     <h2>Added code</h2>
     <p class="hint">Added to every public page, for example for a statistics service. Anything pasted here can do whatever you can do on this blog, so only use code you trust.</p>
     <label class="spaced">In the head <textarea name="codeHead" rows="8" class="mono" spellcheck="false">{{ form.codeHead }}</textarea></label>
@@ -86,5 +87,6 @@
   {%- endif %}
   {{ ui.saveBar("Save changes") }}
 </form>
+</div>
 {{ ui.picker(version) }}
 {% endblock %}

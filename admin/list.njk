@@ -1,8 +1,14 @@
 {% extends "base.njk" %}
 {% import "parts.njk" as ui %}
 {% block content %}
-<div class="head"><h1>{{ title }}</h1><a class="button main" href="/admin/{{ section }}/new">{{ ui.icon("plus") }} New {{ kind }}</a></div>
-<form class="filters" action="/admin/{{ section }}">
+<div class="head"><h1>{{ title }}</h1><div class="head-end">
+  <select name="sort" form="filters" aria-label="Order" data-autosubmit>
+    {%- if query %}<option value="">Best match</option>{% endif %}
+    {%- for s in sorts %}<option value="{{ s[0] }}"{% if sort == s[0] or (not sort and not query and s[0] == "newest") %} selected{% endif %}>{{ s[1] }}</option>{% endfor %}
+  </select>
+  <a class="button main" href="/admin/{{ section }}/new">{{ ui.icon("plus") }} New {{ kind }}</a>
+</div></div>
+<form class="filters" id="filters" action="/admin/{{ section }}">
   <input type="search" name="q" value="{{ query }}" placeholder="Search titles and text" aria-label="Search">
   <select name="status" aria-label="Status" data-autosubmit>
     <option value="">All ({{ total }})</option>
@@ -20,10 +26,6 @@
     <option value="">Featured or not</option><option value="yes"{% if featured %} selected{% endif %}>Featured only</option>
   </select>
   {%- endif %}
-  <select name="sort" aria-label="Order" data-autosubmit>
-    {%- if query %}<option value="">Best match</option>{% endif %}
-    {%- for s in sorts %}<option value="{{ s[0] }}"{% if sort == s[0] or (not sort and not query and s[0] == "newest") %} selected{% endif %}>{{ s[1] }}</option>{% endfor %}
-  </select>
   <noscript><button>Filter</button></noscript>
 </form>
 <form method="post" action="/admin/{{ section }}/bulk" id="bulk" class="sheet flush">
@@ -54,11 +56,12 @@
       <input type="checkbox" name="slug" value="{{ e.slug }}" aria-label="Select {{ e.title }}">
       {%- if kind == "post" %}{% if e.image %}<img class="thumb" src="{{ e.image }}" alt="" loading="lazy">{% else %}<span class="thumb">{{ ui.icon("post") }}</span>{% endif %}{% endif %}
       <div class="grow">
-        <p class="title-line"><a class="row-title" href="/admin/{{ section }}/edit/{{ e.slug | urlencode }}">{{ e.title }}</a>{% if e.state != "published" %} <span class="state {{ e.state }}">{{ e.state | capitalize }}</span>{% endif %}{% if e.featured %} <span class="state featured">Featured</span>{% endif %}</p>
-        <p class="hint">{% if kind == "page" %}{{ e.url }}{% elif e.dated or not e.draft %}{{ (e.date | dateTime) if e.state == "scheduled" else (e.date | longDate) }}{% else %}Changed {{ e.mtime | dateTime }}{% endif %}{% if e.tags.length %} · {{ e.tags | join(", ") }}{% elif kind == "post" %} · Untagged{% endif %}</p>
+        <p class="title-line">{% if e.featured %}<span class="star" title="Featured">{{ ui.icon("star") }}<span class="unseen">Featured</span></span>{% endif %}<a class="row-title" href="/admin/{{ section }}/edit/{{ e.slug | urlencode }}">{{ e.title }}</a></p>
+        <p class="hint">{% if kind == "page" %}{{ e.url }}{% else %}By {{ author }}{% if e.tags.length %} in {{ e.tags | join(", ") }}{% else %} · Untagged{% endif %}{% endif %}{% if e.state == "published" and kind == "post" %} · {{ e.date | longDate }}{% endif %}</p>
+        <p class="status-line {{ e.state }}">{% if e.state == "draft" %}Draft<span> · changed {{ e.mtime | dateTime }}</span>{% elif e.state == "scheduled" %}Scheduled<span> for {{ e.date | dateTime }}</span>{% else %}Published{% endif %}</p>
         {%- if e.error %}<p class="hint bad-text">Mistake at the top of the file: {{ e.error }}</p>{% endif %}
       </div>
-      {%- if e.state == "published" %}<span class="hint views">{{ e.views }} view{{ "" if e.views == 1 else "s" }}</span>{% endif %}
+      {%- if e.state == "published" %}<span class="views" title="Page views">{{ ui.icon("eye") }}{{ e.views }}<span class="unseen"> view{{ "" if e.views == 1 else "s" }}</span></span>{% endif %}
       <a class="button icon" href="{{ e.url if e.live else '/admin/' + section + '/view/' + (e.slug | urlencode) }}" target="_blank" aria-label="View {{ e.title }}" title="View">{{ ui.icon("open") }}</a>
       <button class="icon danger" formaction="/admin/{{ section }}/trash/{{ e.slug | urlencode }}" formnovalidate aria-label="Delete {{ e.title }}" title="Delete">{{ ui.icon("bin") }}</button>
     </li>

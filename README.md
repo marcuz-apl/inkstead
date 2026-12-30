@@ -54,7 +54,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 - In a list, tick several posts to publish, feature, tag, duplicate or trash them together.
 - Everything deleted goes to the trash first, tags included, and one click on Restore brings it back.
 - History shows how each earlier version looked before you bring it back.
-- Overview counts page views per day without cookies. Known bots are left out.
+- Analytics counts page views per day without cookies. Known bots are left out.
 
 ## Where things are
 

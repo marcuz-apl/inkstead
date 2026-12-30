@@ -114,7 +114,7 @@ function overviewPage(ctx) {
   const bySlug = new Map(every.map((e) => [e.slug, e]));
   const report = viewReport();
   report.top = report.top.map((t) => ({ ...t, entry: bySlug.get(t.slug) })).filter((t) => t.entry);
-  show(ctx, "overview.njk", { title: "Overview", section: "overview", report,
+  show(ctx, "overview.njk", { title: "Analytics", section: "overview", report,
     drafts: every.filter((e) => e.draft).sort((a, b) => b.mtime - a.mtime).slice(0, 5), scheduled: every.filter((e) => e.scheduled).sort((a, b) => a.date - b.date),
     broken: every.filter((e) => e.error), latest: content.livePosts()[0] });
 }
@@ -136,7 +136,7 @@ function listPage(ctx, section) {
   if (featured) items = items.filter((e) => e.featured);
   const order = { newest: (a, b) => b.date - a.date, oldest: (a, b) => a.date - b.date, changed: (a, b) => b.mtime - a.mtime, title: (a, b) => a.title.localeCompare(b.title), views: (a, b) => b.views - a.views }[sort];
   if (order) items.sort(order); // a search without a chosen order stays sorted by how well it matches
-  show(ctx, "list.njk", { title: kind === "post" ? "Posts" : "Pages", section, kind, items, query, status, tag, featured, sort, sorts: Object.entries(sorts), tags: allTags(), untagged: every.filter((e) => !e.tags.length).length, count: countStates(every), total: every.length, here: ctx.url.search });
+  show(ctx, "list.njk", { title: kind === "post" ? "Posts" : "Pages", author: getSettings().authorName, section, kind, items, query, status, tag, featured, sort, sorts: Object.entries(sorts), tags: allTags(), untagged: every.filter((e) => !e.tags.length).length, count: countStates(every), total: every.length, here: ctx.url.search });
 }
 
 function editPage(ctx, kind, slug) {

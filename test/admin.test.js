@@ -276,8 +276,8 @@ test("views are counted for people, not for bots", async () => {
   await blog.get("/counted/", person); await blog.get("/counted/", person);
   await blog.get("/counted/", { "user-agent": "Googlebot/2.1" });
   await blog.get("/counted/", { ...person, "sec-purpose": "prefetch" });
-  assert.match(await (await blog.get("/admin/posts?q=counted")).text(), /2 views/);
-  assert.match(await (await blog.get("/admin")).text(), /Most viewed[\s\S]*Counted<\/a><span class="hint">2</);
+  assert.match(await (await blog.get("/admin/posts?q=counted")).text(), /2<span class="unseen"> views/);
+  assert.match(await (await blog.get("/admin")).text(), /Top content[\s\S]*Counted<\/a><\/td><td class="end">2</);
 });
 test("added code loosens the rules for public pages only", async () => {
   const csp = async (path) => (await blog.get(path)).headers.get("content-security-policy");
