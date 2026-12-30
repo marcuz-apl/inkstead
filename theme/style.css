@@ -39,14 +39,14 @@ main { flex: 1; width: 100%; padding: 0 var(--side) 3rem; }
 .site-header, .site-footer { position: sticky; z-index: 5; background: var(--paper); }
 .site-header { top: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .25rem 1.5rem; min-height: var(--top); padding: .5rem var(--side); border-bottom: 1px solid var(--line); }
 .site-title { display: flex; align-items: center; gap: .6rem; color: var(--ink); font-weight: 700; font-size: 1.5rem; line-height: 1.2; letter-spacing: -.01em; text-decoration: none; }
-.site-header nav a, .sign-in { color: var(--ink); font-weight: 500; text-decoration: none; }
+.site-header nav a { color: var(--ink); font-weight: 500; text-decoration: none; }
 .look-button { padding: 0; background: none; border: 0; cursor: pointer; }
 .look-button .moon { stroke: light-dark(currentColor, transparent); }
 .look-button .sun { stroke: light-dark(transparent, currentColor); }
 .site-header nav a:hover, .site-header nav a[aria-current], .sign-in:hover, .search-link:hover, .look-button:hover { color: var(--accent); }
-.site-actions { display: flex; justify-content: flex-end; align-items: center; gap: .9rem; }
-.search-link, .look-button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--ink); }
-.look-button { margin: 0 -.6rem 0 -.4rem; } /* the icon, not the space around it, ends at the edge of the page */
+.site-actions { display: flex; justify-content: flex-end; align-items: center; gap: .25rem; }
+.search-link, .sign-in, .look-button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--ink); }
+.look-button { margin-right: -.6rem; } /* the icon, not the space around it, ends at the edge of the page */
 html:not([data-js]) .look-button { display: none; }
 
 .burger { display: none; }
@@ -188,7 +188,6 @@ mark { color: inherit; background: color-mix(in srgb, var(--accent) 22%, transpa
   :root { --top: 3.5rem; --bottom: 6.25rem; }
   .site-header { grid-template-columns: 1fr auto; gap: 0; padding-block: .25rem; }
   .site-header > nav, .sign-in { display: none; }
-  .site-actions { gap: .25rem; }
   .search-link, .look-button { width: 2.75rem; height: 2.75rem; }
   .look-button { margin: 0; }
   .burger { display: block; }

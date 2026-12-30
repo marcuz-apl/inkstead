@@ -36,13 +36,13 @@ test("drafts, scheduled and broken posts stay private everywhere", async () => {
 test("the header has the menu, the name, search and sign-in", async () => {
   const html = await (await blog.get("/")).text();
   const header = html.match(/<header class="site-header">[\s\S]*?<\/header>/)[0];
-  assert.match(header, /Home[\s\S]*About[\s\S]*Inkstead[\s\S]*data-search[\s\S]*href="\/admin"[^>]*>Sign in/);
+  assert.match(header, /Home[\s\S]*About[\s\S]*Inkstead[\s\S]*data-search[\s\S]*href="\/admin"[^>]*aria-label="Sign in"/);
   const burger = header.match(/<details class="burger">[\s\S]*<\/details>/)[0]; // the same links for phones
   assert.match(burger, /href="\/"[^>]*>Home[\s\S]*href="\/about\/"[^>]*>About[\s\S]*href="\/admin"[^>]*>Sign in/);
   assert.equal((await blog.get("/theme/icon.svg")).headers.get("content-type"), "image/svg+xml");
   assert.equal((await blog.get("/theme/site.js")).status, 200);
   // The light/dark button; its script runs before the page is drawn, here and in the admin panel.
-  assert.match(header, />Sign in<\/a>\s*<button[^>]*data-look-button/); // the last item
+  assert.match(header, /class="sign-in"[^>]*>[\s\S]*?<\/a>\s*<button[^>]*data-look-button/); // the last item
   for (const page of [html, await (await blog.get("/admin/setup")).text()]) assert.match(page.split("</head>")[0], /<script src="\/theme\/look\.js[^>]*><\/script>/);
   assert.equal((await blog.get("/theme/look.js")).status, 200);
 });
