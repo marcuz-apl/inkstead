@@ -42,7 +42,7 @@ const settingsMenu = [
     { id: "devices", name: "Signed-in devices", icon: "device", words: "sessions sign out" }] },
   { id: "advanced", name: "Advanced", url: "/admin/settings/advanced", items: [
     { id: "backup", name: "Backup and restore", icon: "download", words: "zip export import" },
-    { id: "email", name: "Email posting", icon: "mail", words: "resend gmail env app password imap mailbox post by mail secret sender" },
+    { id: "email", name: "Email posting", icon: "mail", words: "resend gmail env app password imap mailbox post by mail secret sender publish automatically schedule check interval" },
     { id: "code", name: "Added code", icon: "code", words: "head script html injection" }] },
 ];
 

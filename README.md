@@ -140,7 +140,12 @@ Another mailbox works too if it has IMAP with a password. Fill in the two Gmail 
 
 ### Sending a post
 
-Put the secret word first or last in the subject. Attach one `.md` file and its pictures. A picture that the text names by its file name is put in that place. Pictures that the text doesn't name go into the post too: the first becomes the main image if the post has none, and the others are added at the end. The blog looks for new emails every five minutes, while it is running. The first time, it also takes emails of the last 24 hours. The email becomes a draft. "Publish at once" is a separate choice in the panel.
+Put the secret word first or last in the subject. Attach one `.md` file and its pictures. A picture that the text names by its file name is put in that place. Pictures that the text doesn't name go into the post too: the first becomes the main image if the post has none, and the others are added at the end. The first time, the blog also takes emails of the last 24 hours.
+
+Under Settings, Advanced, Email posting you choose:
+
+- **How often the blog checks for new emails:** from every 5 minutes to once a day, while it is running. After a problem it tries again every five minutes. Check now looks right away.
+- **Whether it publishes them:** normally an email becomes a draft. With Publish automatically it is public as soon as the blog collects it, and its date is the time you sent the email, even if the file gives another date. A file with `draft: true` at the top stays a draft.
 
 What keeps others out:
 

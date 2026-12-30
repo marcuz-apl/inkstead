@@ -93,10 +93,10 @@
 <form method="post" action="/admin/settings/email" class="goes-on" id="mail-form" autocomplete="off">
   <section class="sheet" id="email">
     <h2>Email posting <span class="state {{ "scheduled" if mail.on and not mail.problem else "off" }}">{{ "On" if mail.on else "Off" }}</span></h2>
-    <p class="hint">For posts that you send to the blog. Email it an <code>.md</code> file with its pictures, and it becomes a draft. <strong>The blog only receives emails. It never sends any</strong>, not even an answer.</p>
+    <p class="hint">For posts that you send to the blog. Email it an <code>.md</code> file with its pictures, and it becomes a post. <strong>The blog only receives emails. It never sends any</strong>, not even an answer.</p>
     {%- if mail.on %}
     <div class="mail-state" role="status">
-      <p>{% if mail.problem %}<strong class="bad-text">{{ mail.problem }}</strong>{% elif mail.checkedAt %}Last checked {{ mail.checkedAt | int | dateTime }}. The blog looks for new emails every five minutes.{% else %}Not checked yet.{% endif %}</p>
+      <p>{% if mail.problem %}<strong class="bad-text">{{ mail.problem }}</strong>{% elif mail.checkedAt %}Last checked {{ mail.checkedAt | int | dateTime }}. The next check is around {{ mail.next | dateTime }}.{% else %}Not checked yet.{% endif %}</p>
       <button type="submit" form="mail-check">Check now</button>
     </div>
     {%- endif %}
@@ -113,7 +113,9 @@
       <div><dt>Your address</dt><dd>{{ mail.set.sender or "Missing" }}</dd></div>
       <div><dt>Secret word</dt><dd>{{ "Set, and never shown here" if mail.set.hasSecret else "Missing" }}</dd></div>
     </dl>
-    <label class="switch"><span>Publish at once<small class="hint">Off: every email becomes a draft, and you publish it here. On: it is public as soon as it arrives, so anyone who gets into your mail account could publish.</small></span><input type="checkbox" name="publish" value="yes"{% if mail.publish %} checked{% endif %}></label>
+    <label class="spaced">Check for new emails <select name="every">{% for m, name in mail.rhythms %}<option value="{{ m }}"{% if m | int == mail.every %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <p class="hint">While the blog is running. After a problem it tries again every five minutes.</p>
+    <label class="switch"><span>Publish automatically<small class="hint">Off: every email becomes a draft, and you publish it here. On: it is public as soon as the blog collects it, with the time you sent the email as its date. Anyone who gets into your mail account and knows the secret word could publish. A file with <code>draft: true</code> at the top stays a draft.</small></span><input type="checkbox" name="publish" value="yes"{% if mail.publish %} checked{% endif %}></label>
     <div class="actions after"><button class="main">Save email posting</button><button type="button" id="mail-test" hidden>Test connection</button></div>
     <p class="hint after" id="mail-said" role="status"></p>
     {%- else %}

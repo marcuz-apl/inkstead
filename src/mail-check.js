@@ -36,7 +36,7 @@ export function readResults(line) {
 const same = (a, b) => timingSafeEqual(...[a, b].map((t) => createHash("sha256").update(t.normalize("NFKC").toLowerCase()).digest()));
 
 // The top of an email: { sender, subject } when all is well, { sender, subject, reason } when not.
-// "subject" never holds the secret word. "verdict" is what Resend found out about the sender, or null. Without it,
+// "sent" is when it was sent, or 0. "subject" never holds the secret word. "verdict" is what Resend found out about the sender, or null. Without it,
 // the line of the mail server at the top of the email counts.
 export async function checkSender(head, { sender: allowed, secret, checker, verdict }) {
   const mail = await PostalMime.parse(head), of = (key) => mail.headers.filter((h) => h.key === key).map((h) => h.value);
@@ -69,7 +69,7 @@ export async function checkSender(head, { sender: allowed, secret, checker, verd
   if (same(words[0], secret)) words.shift();
   else if (same(words.at(-1), secret)) words.pop();
   else return no("The secret word is missing from the subject, or it isn't right.");
-  return { sender, subject: words.filter((w) => !same(w, secret)).join(" ").slice(0, 300), id: clean(mail.messageId).slice(0, 500) };
+  return { sender, subject: words.filter((w) => !same(w, secret)).join(" ").slice(0, 300), id: clean(mail.messageId).slice(0, 500), sent: Date.parse(mail.date) || 0 };
 }
 
 // ---- What is attached -----------------------------------------------------
@@ -123,3 +123,16 @@ export function replacePictures(text, find) {
     (whole, _a, _b, _c, _d, before, url, label, target) => (before ? swap(whole, before, url, "") : label ? swap(whole, label, target, "") : whole));
   return { text: out, missing: [...missing] };
 }
+
+// ---- When -----------------------------------------------------------------
+
+const minute = 60_000;
+// How often it looks, in minutes. After a problem it tries again sooner.
+export const rhythms = { 5: "Every 5 minutes", 15: "Every 15 minutes", 30: "Every 30 minutes", 60: "Every hour", 120: "Every 2 hours", 360: "Every 6 hours", 720: "Every 12 hours", 1440: "Once a day" };
+export const rhythm = (s) => (Object.hasOwn(rhythms, s.every) ? Number(s.every) : 5);
+export const nextLook = (s) => Number(s.checkedAt) + (s.problem ? 5 : rhythm(s)) * minute;
+// Asked once a minute, so half a minute early counts. A clock that was set back doesn't stop it.
+export const isDue = (s, now = Date.now()) => now >= nextLook(s) - minute / 2 || Number(s.checkedAt) > now;
+
+// The clock of the sending device can be wrong. An email isn't sent after it arrived, and a post isn't published in the future.
+export const sentAt = (sent, arrived, now = Date.now()) => { const latest = Math.min(arrived || Infinity, now); return sent > 0 && sent < latest ? sent : latest; };

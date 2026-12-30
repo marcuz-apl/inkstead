@@ -9,13 +9,13 @@ import { env } from "./config.js";
 import * as content from "./content.js";
 import { all, get, run, transaction } from "./db.js";
 import { UserError } from "./errors.js";
-import { checkSender, checkerFor, nameIn, readAttachments, replacePictures } from "./mail-check.js";
+import { checkSender, checkerFor, isDue, nameIn, nextLook, readAttachments, replacePictures, rhythm, rhythms, sentAt } from "./mail-check.js";
 import { oneEmail, original, received, tryKey } from "./resend.js";
 
-const every = 5 * 60_000, day = 86_400_000, largest = 25 * 1024 * 1024, atOnce = 100, perDay = 20, keptRejected = 50;
+const day = 86_400_000, largest = 25 * 1024 * 1024, atOnce = 100, perDay = 20, keptRejected = 50;
 
 // How far it got and what happened. In a table of its own, so it is never part of a backup.
-const blank = { publish: "", place: "", next: "", resendSince: "", resendSeen: "", via: "", checkedAt: "", problem: "" };
+const blank = { publish: "", every: "", place: "", next: "", resendSince: "", resendSeen: "", via: "", checkedAt: "", problem: "" };
 const read = () => ({ ...blank, ...Object.fromEntries(all("SELECT key, value FROM mail").map((r) => [r.key, r.value])) });
 const write = (values) => transaction(() => { for (const [k, v] of Object.entries(values)) run("INSERT INTO mail VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", k, String(v)); });
 
@@ -55,12 +55,12 @@ function setup() {
 
 // For the settings page: whether the key, the password and the secret word are there, but never what they are.
 export function mailState() {
-  const { publish, via, checkedAt, problem } = read(), s = setup();
-  const known = s && via === s.via ? { checkedAt, problem } : {}; // otherwise that was about the other way
-  return { publish, ...known, on: !!s && !s.wrong.length, set: s && { via: s.via, gmail: s.host === "imap.gmail.com", address: s.address, sender: s.sender, spare: !!s.spare, wrong: s.wrong, hasKey: !!(s.key || s.password), hasSecret: !!s.secret },
+  const kept = read(), { publish, via, checkedAt, problem } = kept, s = setup();
+  const known = s && via === s.via ? { checkedAt, problem, next: Math.max(nextLook(kept), Date.now()) } : {}; // otherwise that was about the other way
+  return { publish, every: rhythm(kept), rhythms, ...known, on: !!s && !s.wrong.length, set: s && { via: s.via, gmail: s.host === "imap.gmail.com", address: s.address, sender: s.sender, spare: !!s.spare, wrong: s.wrong, hasKey: !!(s.key || s.password), hasSecret: !!s.secret },
     log: all("SELECT * FROM mail_log ORDER BY id DESC LIMIT 20").map((r) => ({ ...r, there: !!r.slug && !!content.entry("post", r.slug) })) };
 }
-export const saveMail = (form) => write({ publish: form.publish === "yes" ? "yes" : "" });
+export const saveMail = (form) => write({ publish: form.publish === "yes" ? "yes" : "", ...(Object.hasOwn(rhythms, form.every || "") && { every: form.every }) });
 
 // ---- The connection -------------------------------------------------------
 
@@ -108,7 +108,7 @@ const note = (r) => {
   return lastInsertRowid;
 };
 
-function makePost({ subject }, { name, text, pictures, ignored }, publish) {
+function makePost({ subject }, { name, text, pictures, ignored }, publish, sent) {
   const top = content.readMarkdown(text), notes = [], added = [];
   if (top.error) return { reason: `The lines between --- at the top of the file couldn't be read: ${top.error}.` };
   const { found } = top, uploaded = new Map();
@@ -128,10 +128,12 @@ function makePost({ subject }, { name, text, pictures, ignored }, publish) {
     if (atEnd.length) body = `${body.trimEnd()}\n\n${atEnd.map((p) => `![](${p.url})`).join("\n\n")}\n`;
     const dayOnly = /^\d{4}-\d\d?-\d\d?$/.test(found.date || ""), at = found.date ? new Date(dayOnly ? `${found.date.replace(/-(\d)(?!\d)/g, "-0$1")}T12:00:00Z` : found.date) : null;
     const good = at && !Number.isNaN(at.getTime()) && at.getFullYear() < 9999;
-    if (at && !good) notes.push("the date couldn't be read");
+    // What is published by itself has the time of the email, whatever date the file gives. A draft keeps the date of the file.
+    const now = publish && !top.draft;
+    if (at && !good && !now) notes.push("the date couldn't be read");
     const free = found.slug && !["post", "page"].some((k) => content.entry(k, found.slug)); // never in the place of another post
-    const input = { title: (found.title || subject || name).slice(0, 300), date: good ? at.toISOString() : "", tags: found.tags || [], image, body, description: found.description || "", imageAlt: found.imageAlt || "", seoTitle: found.seoTitle || "", seoDescription: found.seoDescription || "",
-      canonical: /^https?:\/\/[^\s"<>]+$/i.test(found.canonical || "") ? found.canonical : "", noHtml: true, draft: !publish || top.draft };
+    const input = { title: (found.title || subject || name).slice(0, 300), date: now ? new Date(sent).toISOString() : good ? at.toISOString() : "", tags: found.tags || [], image, body, description: found.description || "", imageAlt: found.imageAlt || "", seoTitle: found.seoTitle || "", seoDescription: found.seoDescription || "",
+      canonical: /^https?:\/\/[^\s"<>]+$/i.test(found.canonical || "") ? found.canonical : "", noHtml: true, draft: !now };
     let post;
     try { post = content.save("post", { ...input, slug: free ? found.slug : "" }); }
     catch (e) { if (!(e instanceof UserError) || !free) throw e; post = content.save("post", input); }
@@ -140,7 +142,7 @@ function makePost({ subject }, { name, text, pictures, ignored }, publish) {
     if (atEnd.length) notes.push(`added at the end: ${atEnd.slice(0, 5).map((p) => p.name).join(", ")}${atEnd.length > 5 ? ` and ${atEnd.length - 5} more` : ""}`);
     if (ignored.length) notes.push(`files left out: ${ignored.slice(0, 5).join(", ")}`);
     const said = notes.join("; ");
-    return { slug: post.slug, state: post.draft ? "draft" : post.live ? "published" : "scheduled", reason: said && `${said[0].toUpperCase()}${said.slice(1)}.` };
+    return { slug: post.slug, state: post.draft ? "draft" : "published", reason: said && `${said[0].toUpperCase()}${said.slice(1)}.` };
   } catch (e) {
     for (const url of added) { const path = content.mediaPath(url); if (path) rmSync(path, { force: true }); }
     if (e instanceof UserError) return { reason: e.message };
@@ -172,10 +174,10 @@ async function takeFromResend({ id }, r, publish) {
   if (!source) return note({ sender: r.sender, state: "rejected", reason: "It is larger than 25 MB." });
   const end = source.indexOf("\r\n\r\n"), top = end < 0 ? source : source.subarray(0, end + 4);
   const who = await checkSender(top, { sender: r.sender, secret: r.secret, verdict: mail.authentication ?? null });
-  await accept(who, { top, size: source.length, publish, source: async () => source });
+  await accept(who, { top, size: source.length, publish, arrived: Date.parse(mail.created_at), source: async () => source });
 }
 
-async function accept(who, { top, size, source, publish }) {
+async function accept(who, { top, size, source, publish, arrived }) {
   const reject = (reason, extra = {}) => note({ ...who, state: "rejected", reason, ...extra });
   if (who.reason) return reject(who.server ? `${who.reason} (${who.server})` : who.reason);
   if (size > largest) return reject("It is larger than 25 MB.");
@@ -187,7 +189,7 @@ async function accept(who, { top, size, source, publish }) {
   // Written down before the post is made. If the blog stops half-way, it doesn't make the post a second time.
   const id = note({ ...who, key, state: "started", reason: "The blog stopped while it worked on this email. Look among your drafts, and send it again if it isn't there." });
   let r;
-  try { const files = await readAttachments(bytes); r = files.reason ? files : makePost(who, files, publish === "yes"); }
+  try { const files = await readAttachments(bytes); r = files.reason ? files : makePost(who, files, publish === "yes", sentAt(who.sent, arrived)); }
   catch (e) { console.error("Email posting:", e); r = { reason: "Something went wrong while making the post. The details are in the blog's log." }; }
   run("UPDATE mail_log SET state = ?, reason = ?, slug = ? WHERE id = ?", r.state || "rejected", r.reason || "", r.slug || "", id);
 }
@@ -253,7 +255,12 @@ async function lookAtResend(r) {
 }
 export function startMail() {
   run(`DELETE FROM mail WHERE key NOT IN (${Object.keys(blank).map(() => "?").join()})`, ...Object.keys(blank)); // version 0.6.0 kept the mailbox and its password here
-  const turn = () => { const s = setup(); if (s && which(s) !== refused) checkMail().catch((e) => console.error("Email posting:", e)); };
-  setTimeout(turn, 10_000).unref();
-  setInterval(turn, every).unref();
+  const turn = (first) => {
+    const s = setup();
+    if (!s || s.wrong.length || which(s) === refused) return;
+    const kept = read();
+    if (first || kept.via !== s.via || isDue(kept)) checkMail().catch((e) => console.error("Email posting:", e));
+  };
+  setTimeout(turn, 10_000, true).unref();
+  setInterval(turn, 60_000).unref();
 }

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { inflateRawSync } from "node:zlib";
-import { readResults, replacePictures } from "../src/mail-check.js";
+import { isDue, readResults, replacePictures, sentAt } from "../src/mail-check.js";
 import { start } from "./helper.js";
 import { certificate, email, mailbox } from "./mailbox.js";
 
@@ -147,8 +147,24 @@ test("publishing at once is a choice, and a draft in the file stays a draft", as
   const page = await (await blog.get("/out-now/")).text();
   assert.match(page, /&lt;img src=x/);
   assert.match((await send({ files: { "x.md": "---\ntitle: Wait\ndraft: true\n---\nx" } })).row, /Draft/);
-  assert.match((await send({ files: { "x.md": "---\ntitle: Later\ndate: 2099-01-01\n---\nx" } })).row, /Scheduled/);
+  // The time of the email counts, not the date in the file or a sending clock that is ahead
+  const an = new Date(Date.now() - 5 * 3_600_000), iso = an.toISOString().replace(/\.\d+Z$/, "Z");
+  assert.match((await send({ below: `Date: ${an.toUTCString()}\r\n`, files: { "x.md": "---\ntitle: Later\ndate: 2099-01-01\n---\nx" } })).row, /Published/);
+  assert.ok(blog.read("posts/later.md").includes(`\ndate: ${iso}\n`));
+  assert.match((await send({ below: "Date: Fri, 01 Jan 2100 10:00:00 +0000\r\n", files: { "x.md": "# Clock ahead" } })).row, /Published/);
+  assert.equal((await blog.get("/clock-ahead/")).status, 200);
   await blog.form("/admin/settings/email", {});
+});
+test("how often it looks is a choice in the panel", async () => {
+  assert.match(await card(), /value="5" selected/);
+  await blog.form("/admin/settings/email", { every: "120" });
+  assert.match(await card(), /value="120" selected[\s\S]*Every 2 hours/);
+  for (const every of ["7", "constructor", ""]) { await blog.form("/admin/settings/email", { every }); assert.match(await card(), /value="120" selected/); }
+  const min = 60_000, at = 1e12, s = { checkedAt: String(at), every: "30", problem: "" };
+  assert.ok(!isDue(s, at + 29 * min) && isDue(s, at + 30 * min) && isDue(s, at - min));
+  assert.ok(isDue({ ...s, problem: "x" }, at + 5 * min) && !isDue({ ...s, problem: "x" }, at + 4 * min));
+  assert.ok(isDue({ ...s, every: "" }, at + 5 * min) && isDue({ checkedAt: "", every: "", problem: "" }, at));
+  assert.deepEqual([sentAt(5, 9, 10), sentAt(12, 9, 10), sentAt(0, 9, 10), sentAt(0, NaN, 10), sentAt(5, 99, 10)], [5, 9, 9, 10, 5]);
 });
 test("a changed .env counts at once", async () => {
   save({ GMAIL_APP_PASSWORD: "wrong" });

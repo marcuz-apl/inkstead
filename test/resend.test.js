@@ -126,6 +126,9 @@ test("every picture goes into the post, also when the text names none, and when 
 test("publishing at once is the only choice in the panel", async () => {
   assert.equal((await blog.form("/admin/settings/email", { publish: "yes" })).status, 303);
   assert.match((await send({ files: { "a.md": "# Out now" } })).row, /Published/);
+  const sent = new Date(Date.now() - 7_200_000);
+  assert.match((await send({ below: `Date: ${sent.toUTCString()}\r\n`, files: { "a.md": "# Sent before" } })).row, /Published/);
+  assert.ok(blog.read("posts/sent-before.md").includes(`date: ${sent.toISOString().replace(/\.\d+Z$/, "Z")}`));
   await blog.form("/admin/settings/email", {});
   assert.match((await send({ files: { "a.md": "# Draft again" } })).row, /Draft/);
 });

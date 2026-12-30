@@ -1,6 +1,6 @@
 {
   "name": "inkstead",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "A small blog: Markdown files, SQLite and an admin panel",
   "license": "MIT",
   "private": true,
