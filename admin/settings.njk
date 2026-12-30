@@ -66,6 +66,9 @@
     <p class="hint">At the left of the footer.</p>
     <label data-menu aria-labelledby="footerMenu-title">One item per line: Label | address <textarea name="footerMenu" rows="5" class="mono">{{ form.footerMenu }}</textarea></label>
   </section>
+  <section class="sheet" id="css">
+    <div class="card-head"><div><h2>Extra CSS</h2><p class="hint">Your own style rules, added after those of the theme. The Design window shows what they do.</p></div><a class="button" href="/admin/settings/design#css">Open</a></div>
+  </section>
   {{ ui.saveBar("Save changes") }}
 </form>
 {%- else %}
@@ -87,10 +90,7 @@
     {%- endif %}
   </div>
 </section>
-<section class="sheet" id="css">
-  <div class="card-head"><div><h2>Extra CSS</h2><p class="hint">Your own style rules, added after those of the theme. The Design window shows what they do.</p></div><a class="button" href="/admin/settings/design#css">Open</a></div>
-</section>
-<form method="post" action="/admin/settings/advanced" data-watch>
+<form method="post" action="/admin/settings/advanced" class="goes-on" data-watch>
   <section class="sheet" id="code">
     <h2>Added code</h2>
     <p class="hint">Added to every public page, for example for a statistics service. Anything pasted here can do whatever you can do on this blog, so only use code you trust.</p>

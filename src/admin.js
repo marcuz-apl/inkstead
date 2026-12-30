@@ -32,14 +32,14 @@ export const settingsMenu = [
   { id: "site", name: "Site design", url: "/admin/settings/site", items: [
     { id: "design", name: "Design and branding", icon: "brush", words: "home page hero cover picture list cards logo icon colour accent header announcement footer text copyright" },
     { id: "menu", name: "Main menu", icon: "menu", words: "navigation links header" },
-    { id: "footerMenu", name: "Footer menu", icon: "line", words: "navigation links" }] },
+    { id: "footerMenu", name: "Footer menu", icon: "line", words: "navigation links" },
+    { id: "css", name: "Extra CSS", icon: "css", words: "design style" }] },
   { id: "account", name: "Account", url: "/admin/account", items: [
     { id: "password", name: "Password", icon: "key", words: "sign in" },
     { id: "mfa", name: "Two-step sign-in", icon: "shield", words: "mfa authenticator qr code recovery" },
     { id: "devices", name: "Signed-in devices", icon: "device", words: "sessions sign out" }] },
   { id: "advanced", name: "Advanced", url: "/admin/settings/advanced", items: [
     { id: "backup", name: "Backup and restore", icon: "download", words: "zip export import" },
-    { id: "css", name: "Extra CSS", icon: "css", words: "design style" },
     { id: "code", name: "Added code", icon: "code", words: "head script html injection" }] },
 ];
 

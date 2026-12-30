@@ -287,7 +287,7 @@ for (const box of document.querySelectorAll("[data-menu]")) {
   box.after(rows, add);
 }
 // Old bookmarks of cards that are on another page since version 0.5.0. The server doesn't get to see the part after #.
-const movedTo = { "/admin/account#backup": "/admin/settings/advanced#backup", "/admin/settings/site#socialLinks": "/admin/settings/general#socialLinks", "/admin/settings/general#author": "/admin/profile" }[location.pathname + location.hash];
+const movedTo = { "/admin/account#backup": "/admin/settings/advanced#backup", "/admin/settings/advanced#css": "/admin/settings/site#css", "/admin/settings/site#socialLinks": "/admin/settings/general#socialLinks", "/admin/settings/general#author": "/admin/profile" }[location.pathname + location.hash];
 if (movedTo) location.replace(movedTo);
 // Settings: the menu marks the part you are reading.
 const spy = $("settings-nav");
