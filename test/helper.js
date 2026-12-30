@@ -18,9 +18,9 @@ const freePort = async () => {
 export const password = "test only password 1";
 export async function start(files = {}) {
   const dir = mkdtempSync(join(tmpdir(), "inkstead-"));
-  const put = (name, text) => { const p = join(dir, "content", name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
+  const put = (name, text) => { const p = join(dir, "data", "content", name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
   for (const [name, text] of Object.entries(files)) put(name, text);
-  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: String(await freePort()), HOST: "127.0.0.1", CONTENT_DIR: join(dir, "content"), DATA_DIR: join(dir, "data") } });
+  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: String(await freePort()), HOST: "127.0.0.1", DATA_DIR: join(dir, "data"), CONTENT_DIR: "" } });
   let log = "";
   child.stderr.on("data", (d) => (log += d));
   const base = await new Promise((ok, fail) => {
@@ -30,7 +30,7 @@ export async function start(files = {}) {
   const origin = "https://inkstead.alfazen.org"; // the default web address
   const blog = {
     dir, base, put, log: () => log, cookie: "",
-    read: (name) => readFileSync(join(dir, "content", name), "utf8"),
+    read: (name) => readFileSync(join(dir, "data", "content", name), "utf8"),
     code: () => readFileSync(join(dir, "data", "setup-code.txt"), "utf8").trim(),
     get: (path, headers = {}) => fetch(base + path, { redirect: "manual", headers: { cookie: blog.cookie, ...headers } }),
     post: (path, body, headers = {}) => fetch(base + path, { method: "POST", redirect: "manual", body, headers: { cookie: blog.cookie, origin, ...headers } }),

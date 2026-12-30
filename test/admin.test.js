@@ -25,7 +25,7 @@ test("draft, publish, edit, rename and restore a version", async () => {
   const moved = await blog.get("/hello-world/");
   assert.equal(moved.status, 301);
   assert.equal(moved.headers.get("location"), "/new-name/");
-  assert.ok(!existsSync(join(blog.dir, "content/posts/hello-world.md")));
+  assert.ok(!existsSync(join(blog.dir, "data/content/posts/hello-world.md")));
   const list = await (await blog.get("/admin/api/versions/post/new-name")).json();
   assert.equal(list.length, 3);
   assert.equal((await (await blog.get(`/admin/api/version/${list.at(-1).id}`)).json()).body.trim(), "One");
@@ -241,7 +241,7 @@ test("drafts saved by themselves follow the title and share one version", async 
   r = await blog.save("post", { title: "My idea", slug: "", oldSlug: r.slug, hash: r.hash, body: "ab", draft: true, auto: true });
   assert.equal(r.slug, "my-idea");
   r = await blog.save("post", { title: "My idea", slug: "", oldSlug: r.slug, hash: r.hash, body: "abc", draft: true, auto: true });
-  assert.ok(!existsSync(join(blog.dir, "content/posts/my-id.md")));
+  assert.ok(!existsSync(join(blog.dir, "data/content/posts/my-id.md")));
   assert.equal((await (await blog.get("/admin/api/versions/post/my-idea")).json()).length, 1);
   assert.equal((await blog.save("post", { title: "My idea", slug: "", body: "other", draft: true })).slug, "my-idea-2");
   assert.equal((await blog.save("page", { title: "Search", slug: "", body: "x", draft: true })).slug, "search-2");

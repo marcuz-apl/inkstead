@@ -108,7 +108,7 @@ test("when it is required, nothing opens until it is set up, and it can't be tur
 });
 test("npm run reset-mfa lets a locked-out owner in with the password", async () => {
   await turnOn();
-  const child = spawn(process.execPath, ["src/reset-mfa.js"], { env: { ...process.env, DATA_DIR: join(blog.dir, "data"), CONTENT_DIR: join(blog.dir, "content") } });
+  const child = spawn(process.execPath, ["src/reset-mfa.js"], { env: { ...process.env, DATA_DIR: join(blog.dir, "data") } });
   child.stdin.end("yes\n");
   assert.equal((await once(child, "exit"))[0], 0);
   assert.equal((await blog.get("/admin")).status, 303);

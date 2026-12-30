@@ -1,11 +1,11 @@
 node_modules/
 *.log
 
-# The sign-in, settings and page views. Never commit this folder.
+# Your posts, media, sign-in, settings and page views. Never commit this folder.
 data/
 
-# Your own posts, pages and images
-content/
+# Where posts and media were until version 0.4.2
+/content/
 
 # Backups and local settings
 *.zip

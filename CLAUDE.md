@@ -16,4 +16,4 @@ For a `feat` or `fix`, change the version in the same commit: `npm version <new 
 ## Before a commit
 
 - `npm test` passes.
-- Nothing from `data/` or `content/` is included. The repository is public.
+- Nothing from `data/` is included. The repository is public.

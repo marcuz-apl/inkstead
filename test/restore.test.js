@@ -19,12 +19,12 @@ const pack = async (files) => {
 const backup = async () => Buffer.from(await (await blog.get("/admin/backup")).arrayBuffer());
 const send = async (bytes) => { const r = await blog.post("/admin/api/restore", bytes); return { status: r.status, ...(await r.json()) }; };
 const yes = (id) => blog.post(`/admin/api/restore/${id}`, "");
-const names = (folder) => readdirSync(join(blog.dir, "content", folder), { recursive: true }).map((n) => n.replaceAll("\\", "/")).sort();
+const names = (folder) => readdirSync(join(blog.dir, "data/content", folder), { recursive: true }).map((n) => n.replaceAll("\\", "/")).sort();
 const saved = async () => [...(await (await blog.get("/admin/account")).text()).matchAll(/href="\/admin\/backups\/([^"]+)"/g)].map((m) => m[1]);
 
 test("a backup brings the blog back, and the blog from before can be brought back too", async () => {
   const old = new Date("2025-03-04T05:06:08Z");
-  utimesSync(join(blog.dir, "content/posts/one.md"), old, old);
+  utimesSync(join(blog.dir, "data/content/posts/one.md"), old, old);
   await blog.form("/admin/settings/general", { title: "First name" });
   const file = await backup();
   await blog.save("post", { title: "Two", body: "Second text", tags: [] });
@@ -39,7 +39,7 @@ test("a backup brings the blog back, and the blog from before can be brought bac
   assert.equal((await yes(found.id)).status, 200);
   assert.deepEqual(names("posts"), ["one.md"]);
   assert.match(blog.read("posts/one.md"), /mood: calm[\s\S]*First text/);
-  assert.equal(statSync(join(blog.dir, "content/posts/one.md")).mtimeMs, old.getTime());
+  assert.equal(statSync(join(blog.dir, "data/content/posts/one.md")).mtimeMs, old.getTime());
   assert.equal(blog.read("images/2024/05/a.png"), "picture");
   const home = await (await blog.get("/")).text();
   assert.match(home, /First name/);
@@ -55,7 +55,7 @@ test("a backup brings the blog back, and the blog from before can be brought bac
   assert.match(blog.read("posts/one.md"), /One changed/);
   assert.match(await (await blog.get("/")).text(), /Second name/);
   assert.equal((await saved()).length, 2);
-  assert.deepEqual(readdirSync(join(blog.dir, "content")).filter((n) => /^\.(new|old)/.test(n)), []);
+  assert.deepEqual(readdirSync(join(blog.dir, "data/content")).filter((n) => /^\.(new|old)/.test(n)), []);
 });
 test("wrong, damaged and dangerous files change nothing", async () => {
   const settings = JSON.stringify({ title: "Bad" }), good = await backup(), before = blog.read("posts/one.md");
@@ -78,7 +78,7 @@ test("wrong, damaged and dangerous files change nothing", async () => {
   assert.equal(blog.read("posts/one.md"), before);
   assert.deepEqual(await saved(), []);
   assert.ok(!existsSync(join(blog.dir, "evil.txt")) && !existsSync(join(blog.dir, "evil.md")));
-  assert.deepEqual(readdirSync(join(blog.dir, "content")).filter((n) => /^\.(new|old)/.test(n)), []);
+  assert.deepEqual(readdirSync(join(blog.dir, "data/content")).filter((n) => /^\.(new|old)/.test(n)), []);
 });
 test("a restore needs the sign-in, and never loosens it", async () => {
   await blog.form("/admin/account/mfa/require", { required: "yes", current: password });

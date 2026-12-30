@@ -21,7 +21,7 @@ Two-step sign-in with an authenticator app is under Settings, Account: set it up
 
 ## Write by hand
 
-Every post is `content/posts/<address>.md` and every page is `content/pages/<address>.md`. Edit them in any editor. The blog notices within two seconds.
+Every post is `data/content/posts/<address>.md` and every page is `data/content/pages/<address>.md`. Edit them in any editor. The blog notices within two seconds.
 
 ```yaml
 ---
@@ -63,7 +63,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 
 | What | Where |
 | --- | --- |
-| Posts, pages, images, files, trash | `content/` |
+| Posts, pages, images, files, trash | `data/content/` |
 | Sign-in, settings, tag descriptions, page views, earlier versions, search index | `data/inkstead.db` (SQLite) |
 | Look of the blog: HTML and CSS | `theme/` (shows at the next page load) |
 | Look of the admin panel | `admin/` |
@@ -74,15 +74,15 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 | Authenticator and recovery codes | `src/mfa.js` |
 | Backup and restore | `src/restore.js` |
 
-`content/` and `data/` are made at the first start and are not part of the repository, so your posts and sign-in stay on your computer.
+`data/` is made at the first start and is not part of the repository, so your posts and sign-in stay on your computer. Web addresses such as `/content/images/…` don't depend on where the folder is.
 
-To back up everything, stop the blog and copy `content/` and `data/`. The backup button in the panel holds `content/` and the settings, but not the sign-in, page views or earlier versions.
+To back up or move everything, stop the blog and copy the one folder `data/`. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, page views or earlier versions.
 
 To bring a blog back, or move it to another computer, use Restore a backup under Settings, Backup and restore. It shows what is in the file before it replaces anything, and saves the blog of now to `data/backups/` first. The sign-in stays as it is.
 
 ## Options
 
-Environment variables: `PORT` (4080), `HOST` (127.0.0.1, this computer only), `CONTENT_DIR`, `DATA_DIR`, `THEME_DIR`, `MAX_UPLOAD_MB` (50).
+Environment variables: `PORT` (4080), `HOST` (127.0.0.1, this computer only), `DATA_DIR`, `CONTENT_DIR` (`content` inside the data folder), `THEME_DIR`, `MAX_UPLOAD_MB` (50).
 
 ## Behind a proxy or tunnel
 
