@@ -3,6 +3,7 @@ import { join } from "node:path";
 import * as auth from "./auth.js";
 import { appVersion, config } from "./config.js";
 import { render } from "./markdown.js";
+import { saveMadeIcons } from "./icon.js";
 import { groupHints, groupedMedia, groups, moveMedia } from "./media.js";
 import { backupFiles, countNow, forget, receive, restoreBlog, restoreUpload, savedBackup, savedBackups } from "./restore.js";
 import * as content from "./content.js";
@@ -280,6 +281,7 @@ export const adminRoutes = [
     go(ctx, `/admin/media?${Object.hasOwn(groups, group) ? `group=${group}&` : ""}done=moved-file`);
   })],
   ["GET", /^\/admin\/api\/media$/, api(() => groupedMedia().map(({ url, name, image, video, group }) => ({ url, name, image, video, group })))],
+  ["POST", /^\/admin\/api\/app-icons$/, api(async (ctx) => { const { icon, sizes } = await readJson(ctx.req); saveMadeIcons(icon, sizes); return { ok: true }; })],
   ["POST", /^\/admin\/api\/upload$/, api(async (ctx) => content.addMedia(ctx.url.searchParams.get("name") || "file", await readBody(ctx.req, config.maxUploadBytes)))],
   ["POST", /^\/admin\/media\/trash$/, page(async (ctx) => go(ctx, `/admin/media?done=trashed&undo=${content.trashMedia((await readForm(ctx.req)).url || "")}`))],
 

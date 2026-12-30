@@ -65,7 +65,7 @@ test("uploads never overwrite, and images are found by the picker", async () => 
   assert.match(b.url, /my-photo-2\.png$/);
   assert.match((await up("../../evil.js")).url, /^\/content\/files\/\d{4}\/\d{2}\/evil\.js$/);
   assert.equal((await blog.get(a.url)).headers.get("content-type"), "image/png");
-  assert.equal((await (await blog.get("/admin/api/media")).json()).length, 3);
+  assert.equal((await (await blog.get("/admin/api/media")).json()).filter((f) => f.url.startsWith("/content/")).length, 3);
   assert.equal((await blog.form("/admin/media/trash", { url: "/content/images/../posts/old.md" })).status, 404);
   assert.equal((await blog.form("/admin/media/trash", { url: a.url })).status, 303);
   assert.equal((await blog.get(a.url)).status, 404);
@@ -430,4 +430,35 @@ test("the top of a pasted Markdown file is read, and the rest stays exactly as i
   assert.equal((await top(rest)).body, rest);
   assert.ok((await top("---\ntitle: [oops\n---\n\nx")).error);
   assert.equal((await blog.post("/admin/api/read-markdown", "{}", { cookie: "" })).status, 401);
+});
+test("the app icons come in every size, follow the colour, and can be made from another picture", async () => {
+  const get = async (path) => { const r = await blog.get(path); return { status: r.status, type: r.headers.get("content-type"), to: r.headers.get("location"), body: Buffer.from(await r.arrayBuffer()) }; };
+  const side = (png) => png.readUInt32BE(16), sizes = [32, 48, 180, 192, 512], json = async (path) => JSON.parse((await get(path)).body);
+  for (const n of sizes) { const r = await get(`/icon-${n}.png`); assert.deepEqual([r.status, r.type, side(r.body)], [200, "image/png", n]); }
+  assert.equal((await get("/icon-64.png")).status, 404);
+  const ico = await get("/favicon.ico");
+  assert.deepEqual([ico.type, ico.body.readUInt16LE(2), ico.body.readUInt16LE(4)], ["image/x-icon", 1, 3]);
+  assert.deepEqual((await json("/site.webmanifest")).icons.map((i) => i.purpose), ["any", "any", "maskable"]);
+  assert.match(String((await get("/")).body), /rel="manifest"/);
+  const listed = async () => (await json("/admin/api/media")).filter((f) => /^\/(icon|favicon)/.test(f.url)).map((f) => f.name);
+  assert.deepEqual(await listed(), ["icon.svg", "favicon.ico", ...sizes.map((n) => `icon-${n}.png`)]);
+  assert.equal((await blog.form("/admin/media/move", { url: "/icon.svg", to: "" })).status, 400);
+  await blog.form("/admin/settings/design", { iconColor: "#0a7a4b" });
+  const small = (await get("/icon-32.png")).body, at = small.indexOf("PLTE") + 4;
+  assert.equal(small.subarray(at, at + 3).toString("hex"), "0a7a4b");
+  await blog.form("/admin/settings/design", { iconColor: "" });
+  // Another picture: the sizes made from it are used, and without them the picture itself.
+  const icon = "/content/images/2026/12/mine.png", own = Object.fromEntries(await Promise.all(sizes.map(async (n) => [n, Buffer.concat([(await get(`/icon-${n}.png`)).body, Buffer.from("own")]).toString("base64")])));
+  await blog.form("/admin/settings/design", { icon });
+  assert.deepEqual([(await get("/icon-180.png")).to, (await get("/favicon.ico")).to, (await json("/site.webmanifest")).icons], [icon, icon, [{ src: icon, sizes: "any" }]]);
+  const send = (sizes) => blog.post("/admin/api/app-icons", JSON.stringify({ icon, sizes }));
+  assert.equal((await send({ ...own, 48: own[32] })).status, 400);
+  assert.equal((await send(own)).status, 200);
+  assert.match(String((await get("/icon-180.png")).body), /own$/);
+  assert.deepEqual(await listed(), ["favicon.ico", ...sizes.map((n) => `icon-${n}.png`)]);
+  // One of the app icons as the icon never leads in a circle
+  await blog.form("/admin/settings/design", { icon: "/icon-512.png" });
+  assert.equal((await get("/icon-512.png")).status, 200);
+  await blog.form("/admin/settings/design", { icon: "" });
+  assert.equal((await blog.post("/admin/api/app-icons", "{}", { cookie: "" })).status, 401);
 });

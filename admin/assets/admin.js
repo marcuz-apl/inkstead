@@ -395,6 +395,29 @@ if (design) {
   });
   const soon = () => { clearTimeout(wait); wait = setTimeout(drawSite, 250); };
   design.addEventListener("input", soon); design.addEventListener("change", soon);
+  // The sizes for browsers and phones are drawn here from the chosen picture, then the form goes its way.
+  const drawIcons = async (url) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous"; img.src = url;
+    await img.decode();
+    const w = img.naturalWidth || 512, h = img.naturalHeight || w, sizes = {};
+    for (const n of [32, 48, 180, 192, 512]) {
+      const canvas = Object.assign(document.createElement("canvas"), { width: n, height: n }), pen = canvas.getContext("2d"), scale = Math.min(n / w, n / h);
+      pen.imageSmoothingQuality = "high";
+      if (n === 180) { pen.fillStyle = "#fff"; pen.fillRect(0, 0, n, n); } // an iPhone shows clear parts black
+      pen.drawImage(img, (n - w * scale) / 2, (n - h * scale) / 2, w * scale, h * scale);
+      sizes[n] = canvas.toDataURL("image/png").split(",")[1];
+    }
+    return sizes;
+  };
+  design.addEventListener("submit", async (e) => {
+    const icon = design.elements.icon.value.trim();
+    if (!icon || icon === design.dataset.made || /^\/(icon|favicon)[.-]/.test(icon)) return;
+    e.preventDefault();
+    design.dataset.made = icon;
+    try { await request("/admin/api/app-icons", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ icon, sizes: await drawIcons(icon) }) }); } catch { /* a picture on another site that can't be read here: it is then used as it is */ }
+    design.requestSubmit();
+  });
   for (const b of design.querySelectorAll("[data-what]")) b.onclick = () => { what = b.dataset.what; marks("what", b); stage.contentWindow.scrollTo(0, 0); drawSite(); };
   for (const b of design.querySelectorAll("[data-size]")) b.onclick = () => { stage.style.width = b.dataset.size; marks("size", b); };
   const tabs = [...design.querySelectorAll("[role=tab]")];

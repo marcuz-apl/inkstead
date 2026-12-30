@@ -422,11 +422,12 @@ export function mediaPath(url) {
   return full.startsWith(resolve(config.contentDir) + sep) ? full : null;
 }
 
+export const madeFolder = "app-icon"; // made by the blog itself: see src/icon.js
 export function media() {
   const every = [...entries("post"), ...entries("page")];
   return ["images", "files"].flatMap((folder) =>
     readdirSync(join(config.contentDir, folder), { recursive: true, withFileTypes: true })
-      .filter((f) => f.isFile() && !f.name.startsWith("."))
+      .filter((f) => f.isFile() && !f.name.startsWith(".") && relative(join(config.contentDir, folder), f.parentPath) !== madeFolder)
       .map((f) => {
         const path = join(f.parentPath, f.name);
         const stat = statSync(path);

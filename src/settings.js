@@ -16,6 +16,7 @@ export const defaults = {
   logo: "",
   accent: "",
   iconColor: "", // empty: the standard blue
+  madeIcons: "", // the picture that the app icons in images/app-icon were made from
   home: "list",
   heroImage: "", // the wide picture at the top of the home page; empty: none
   heroText: "", // empty: the tagline

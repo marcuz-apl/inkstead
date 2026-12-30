@@ -16,16 +16,19 @@
   <ul class="grid media">
     {%- for f in p.items %}
     <li class="sheet">
-      <a class="tile-face" href="{{ f.url }}" target="_blank" aria-label="Open {{ f.name }}">{% if f.image %}<img src="{{ f.url }}" alt="" loading="lazy"{% if p.id == "system" %} class="whole"{% endif %}>{% elif f.video %}<video src="{{ f.url }}#t=0.5" preload="metadata" muted playsinline tabindex="-1"></video><span class="play">{{ ui.icon("video") }}</span>{% else %}<span class="file">{{ ui.icon("file") }}{{ f.name.split(".") | last | upper }}</span>{% endif %}</a>
+      <a class="tile-face" href="{{ f.url }}" target="_blank" aria-label="Open {{ f.name }}">{% if f.image %}<img src="{{ f.url }}" alt="" loading="lazy"{% if p.id == "system" %} class="whole{% if f.app %} exact{% endif %}"{% endif %}>{% elif f.video %}<video src="{{ f.url }}#t=0.5" preload="metadata" muted playsinline tabindex="-1"></video><span class="play">{{ ui.icon("video") }}</span>{% else %}<span class="file">{{ ui.icon("file") }}{{ f.name.split(".") | last | upper }}</span>{% endif %}</a>
       <div class="tile-foot">
         <div class="grow">
           <p class="name" title="{{ f.name }}">{{ f.name }}</p>
-          <p class="hint" title="{{ f.usedBy | join(', ') }}">{{ f.size | fileSize }} · {% if f.usedBy.length %}used in {{ f.usedBy.length }}{% else %}not used{% endif %}</p>
+          <p class="hint" title="{{ f.usedBy | join(', ') }}">{% if f.app %}{{ f.app }}</p>
+          <p class="hint">{{ f.usedBy | join(", ") }}</p>{% else %}{{ f.size | fileSize }} · {% if f.usedBy.length %}used in {{ f.usedBy.length }}{% else %}not used{% endif %}</p>{% endif %}
         </div>
         <button type="button" class="icon" data-copy="{% if f.image %}![]({{ f.url }}){% elif f.video %}<video controls preload=&quot;metadata&quot; src=&quot;{{ f.url }}&quot;></video>{% else %}[{{ f.name }}]({{ f.url }}){% endif %}" aria-label="Copy the text that puts {{ f.name }} in a post" title="Copy for a post">{{ ui.icon("copy") }}</button>
-        <form method="post" action="/admin/media/trash" data-confirm="{% if f.usedBy.length %}Still used in: {{ f.usedBy | join(', ') }}. {% endif %}Move {{ f.name }} to the trash?"><input type="hidden" name="url" value="{{ f.url }}"><button class="icon danger" aria-label="Move {{ f.name }} to the trash" title="Delete">{{ ui.icon("bin") }}</button></form>
+        {%- if f.app %}<a class="button icon" href="{{ f.url }}" download="{{ f.name }}" aria-label="Download {{ f.name }}" title="Download">{{ ui.icon("download") }}</a>{% else %}
+        <form method="post" action="/admin/media/trash" data-confirm="{% if f.usedBy.length %}Still used in: {{ f.usedBy | join(', ') }}. {% endif %}Move {{ f.name }} to the trash?"><input type="hidden" name="url" value="{{ f.url }}"><button class="icon danger" aria-label="Move {{ f.name }} to the trash" title="Delete">{{ ui.icon("bin") }}</button></form>{% endif %}
       </div>
-      <form method="post" action="/admin/media/move" class="tile-move"><input type="hidden" name="url" value="{{ f.url }}"><input type="hidden" name="to" value="{{ f.other }}"><input type="hidden" name="group" value="{{ group }}"><button class="quiet-button" aria-label="Move {{ f.name }} to {{ groups[f.other] }}">Move to {{ groups[f.other] }}</button></form>
+      {%- if not f.app %}
+      <form method="post" action="/admin/media/move" class="tile-move"><input type="hidden" name="url" value="{{ f.url }}"><input type="hidden" name="to" value="{{ f.other }}"><input type="hidden" name="group" value="{{ group }}"><button class="quiet-button" aria-label="Move {{ f.name }} to {{ groups[f.other] }}">Move to {{ groups[f.other] }}</button></form>{% endif %}
     </li>
     {%- else %}<li class="empty">Nothing in this group yet.</li>
     {%- endfor %}

@@ -5,7 +5,7 @@ import { config } from "./config.js";
 import { contentVersion, entries, liveEntry, livePosts, mediaPath, redirectFor, search, slugify, tagsOf } from "./content.js";
 import { looserHeaders, publicHeaders, redirect, send, sendFile } from "./http.js";
 import { escapeHtml, minutes, sections } from "./markdown.js";
-import { iconPng, iconSvg, lighter } from "./icon.js";
+import { appIcon, favicon, iconSvg, lighter, manifest } from "./icon.js";
 import { getSettings, settingsVersion, tagInfo } from "./settings.js";
 import { theme } from "./templates.js";
 import { countView } from "./views.js";
@@ -67,6 +67,9 @@ export function sitePreview(what) {
   return (what === "post" && latest ? postPage(latest) : homePage()).replace(/<link[^>]*\/custom\.css[^>]*>/, () => `<style>${css}</style>`);
 }
 
+// A size that was never made: the picture itself has to do.
+const sendIcon = (ctx, type, bytes) => (bytes ? send(ctx, 200, type, bytes, fresh()) : redirect(ctx, getSettings().icon, 302, { "cache-control": "no-cache" }));
+
 export const publicRoutes = [
   ["GET", /^\/$/, (ctx) => {
     countView(ctx.req, "");
@@ -106,7 +109,9 @@ export const publicRoutes = [
   ["GET", /^\/health$/, (ctx) => send(ctx, 200, "text/plain", "ok", { "cache-control": "no-store" })],
   ["GET", /^\/custom\.css$/, (ctx) => send(ctx, 200, "text/css; charset=utf-8", ownCss(), fresh())],
   ["GET", /^\/icon\.svg$/, (ctx) => send(ctx, 200, "image/svg+xml", iconSvg(getSettings().iconColor), fresh())],
-  ["GET", /^\/icon-180\.png$/, (ctx) => send(ctx, 200, "image/png", iconPng(getSettings().iconColor), fresh())],
+  ["GET", /^\/icon-(32|48|180|192|512)\.png$/, (ctx, size) => sendIcon(ctx, "image/png", appIcon(Number(size)))],
+  ["GET", /^\/favicon\.ico$/, (ctx) => sendIcon(ctx, "image/x-icon", favicon())],
+  ["GET", /^\/site\.webmanifest$/, (ctx) => send(ctx, 200, "application/manifest+json", JSON.stringify(manifest()), fresh())],
   ["GET", /^\/theme\/([a-z0-9_-]+\.(?:css|js|svg|png|ico|woff2|webp|jpg))$/i, (ctx, name) => sendFile(ctx, join(config.themeDir, name), { trusted: true }) || notFound(ctx)],
   ["GET", /^\/content\/.+$/, (ctx) => {
     const path = mediaPath(ctx.url.pathname);
