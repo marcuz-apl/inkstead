@@ -59,6 +59,7 @@
           <a class="add" href="/admin/pages/new" aria-label="New page" title="New page">{{ ui.icon("plus") }}</a>
         </div>
         {{ item("/admin/tags", "Tags", "tag", section == "tags") }}
+        <a href="/admin/members"{% if section == "members" %} aria-current="page"{% endif %}>{{ ui.icon("people") }}Members <span class="n">Later</span></a>
         {{ item("/admin/media", "Media", "image", section == "media") }}
         {{ item("/admin/trash", "Trash", "bin", section == "trash") }}
       </nav>

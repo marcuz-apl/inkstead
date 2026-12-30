@@ -203,6 +203,7 @@ export const adminRoutes = [
 
   // Posts and pages
   ["GET", /^\/admin\/?$/, page(overviewPage)],
+  ["GET", /^\/admin\/members$/, page((ctx) => show(ctx, "members.njk", { title: "Members", section: "members" }))],
   ["GET", /^\/admin\/(posts|pages)\/?$/, page((ctx, section) => listPage(ctx, section))],
   ["GET", /^\/admin\/(posts|pages)\/new$/, page((ctx, section) => editPage(ctx, kindOf[section]))],
   ["GET", /^\/admin\/(posts|pages)\/edit\/([^/]+)$/, page((ctx, section, slug) => editPage(ctx, kindOf[section], slug))],

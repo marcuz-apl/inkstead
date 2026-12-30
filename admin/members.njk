@@ -1,0 +1,11 @@
+{#- A place kept for later. Nothing here collects or stores anything yet. -#}
+{% extends "base.njk" %}
+{% import "parts.njk" as ui %}
+{% block content %}
+<div class="head"><h1>Members</h1></div>
+<div class="nothing planned">
+  <span class="nothing-icon">{{ ui.icon("people") }}</span>
+  <strong>Members are planned for later</strong>
+  <p class="hint">Readers will be able to sign up and follow the blog from here. For now nobody can sign up, nothing is stored, and readers see nothing of this page.</p>
+</div>
+{% endblock %}

@@ -289,7 +289,7 @@ test("added code loosens the rules for public pages only", async () => {
 });
 test("every admin page opens, and asks for a sign-in", async () => {
   await blog.save("post", { title: "Tagged", body: "x", tags: ["Topic"] });
-  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/media", "?days=365", "?days=x", "/trash", "/account", ...["general", "design", "navigation", "sharing", "code"].map((g) => `/settings/${g}`)];
+  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/members", "/media", "?days=365", "?days=x", "/trash", "/account", ...["general", "design", "navigation", "sharing", "code"].map((g) => `/settings/${g}`)];
   for (const p of pages) assert.equal((await blog.get(`/admin${p}`)).status, 200, p);
   for (const p of [...pages, "/backup"]) assert.equal((await blog.get(`/admin${p}`, { cookie: "" })).status, 303, p);
   for (const p of ["find", "media", "versions/post/tagged"]) assert.equal((await blog.get(`/admin/api/${p}`, { cookie: "" })).status, 401, p);

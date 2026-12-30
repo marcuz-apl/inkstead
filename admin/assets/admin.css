@@ -229,6 +229,8 @@ a.row-title:hover { color: var(--accent); text-decoration: underline; }
 #bulk.picking { padding-bottom: 4.5rem; }
 #bulk:is(.picking) li > input, #bulk li:is(:hover, :focus-within) > input { opacity: 1; }
 .nothing { flex-direction: column; gap: .9rem !important; padding-block: 8rem !important; color: var(--ink) !important; }
+.planned { display: flex; align-items: center; text-align: center; }
+.planned .hint { max-width: 26rem; }
 .nothing strong { font-weight: 500; }
 .nothing-icon { display: grid; place-items: center; width: 3rem; height: 3rem; color: var(--quiet); background: var(--soft); border-radius: 50%; }
 .nothing::before { display: none; }
