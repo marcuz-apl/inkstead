@@ -1,0 +1,24 @@
+# What must never be in an image: keys, your posts and sign-in, and the history
+.env*
+**/.env*
+*.sw?
+**/*.sw?
+*~
+data
+content
+*.zip
+*.log
+.git
+
+# What the blog doesn't need to run
+node_modules
+test
+cloudflare
+.gitattributes
+.gitignore
+.dockerignore
+Dockerfile*
+compose*.y*ml
+docker-compose*.y*ml
+CLAUDE.md
+README.md

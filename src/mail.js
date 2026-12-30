@@ -188,6 +188,7 @@ function accept(...email) {
   last = mine.catch(() => {});
   return mine;
 }
+// Gives false when the blog itself failed, so that whoever brought the email can bring it again.
 async function decide(who, { top, size, source, publish, arrived }) {
   const reject = (reason, extra = {}) => note({ ...who, state: "rejected", reason, ...extra });
   if (who.reason) return reject(who.server ? `${who.reason} (${who.server})` : who.reason);
@@ -199,10 +200,11 @@ async function decide(who, { top, size, source, publish, arrived }) {
   const bytes = await source();
   // Written down before the post is made. If the blog stops half-way, it doesn't make the post a second time.
   const id = note({ ...who, key, state: "started", reason: "The blog stopped while it worked on this email. Look among your drafts, and send it again if it isn't there." });
-  let r;
+  let r, failed = false;
   try { const files = await readAttachments(bytes); r = files.reason ? files : makePost(who, files, publish === "yes", sentAt(who.sent, arrived)); }
-  catch (e) { console.error("Email posting:", e); r = { reason: "Something went wrong while making the post. The details are in the blog's log." }; }
+  catch (e) { console.error("Email posting:", e); failed = true; r = { reason: "Something went wrong while making the post. The details are in the blog's log." }; }
   run("UPDATE mail_log SET state = ?, reason = ?, slug = ? WHERE id = ?", r.state || "rejected", r.reason || "", r.slug || "", id);
+  return !failed;
 }
 
 let running, refused = ""; // the mailbox and password that were refused: asking again and again can lock a mailbox
@@ -275,8 +277,9 @@ export async function handOver(ctx) {
   if (!sameKey(ctx.req.headers.authorization || "", `Bearer ${s.handKey}`)) return answer(401, "That isn't the key.");
   const source = await readBody(ctx.req, largest + 1024 * 1024), end = source.indexOf("\r\n\r\n"), top = end < 0 ? source : source.subarray(0, end + 4);
   const who = await checkSender(top, { sender: s.sender, secret: s.secret, checker: "mx.cloudflare.net" });
-  await accept(who, { top, size: source.length, publish: read().publish, source: async () => source });
+  const done = await accept(who, { top, size: source.length, publish: read().publish, source: async () => source });
   write({ handedAt: Date.now() });
+  if (done === false) return answer(500, "Something went wrong while making the post.");
   answer(202, "Received");
 }
 export function startMail() {

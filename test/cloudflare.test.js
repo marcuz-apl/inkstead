@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import worker from "../cloudflare/email-worker.js";
@@ -78,4 +78,16 @@ test("Resend keeps working beside it, and nothing secret is in the log", async (
   assert.ok(posts().includes("both.md"));
   for (const s of [key, secret]) assert.ok(!blog.log().includes(s));
   assert.doesNotMatch(blog.log(), /Error|Email posting:/);
+});
+test("when the blog can't save the post, the email is sent again later and isn't lost", async () => {
+  env();
+  const images = join(blog.dir, "data/content/images"), raw = mail("Disk trouble", { files: { "a.md": "# Disk trouble", "p.png": Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.from("rest")]) } });
+  renameSync(images, `${images}-away`);
+  writeFileSync(images, "in the way");
+  assert.equal((await hand(raw)).status, 500);
+  assert.ok(!posts().includes("disk-trouble.md"));
+  rmSync(images);
+  renameSync(`${images}-away`, images);
+  assert.equal((await hand(raw)).status, 202);
+  assert.ok(posts().includes("disk-trouble.md") && existsSync(images));
 });

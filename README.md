@@ -51,6 +51,9 @@ Both commands run where the blog runs, so visitors can't use them. Posts, media 
 - **Windows PowerShell** may refuse `npm` because scripts are blocked. Type `npm.cmd` instead, as in `npm.cmd run reset-password`.
 - **Docker:** Inkstead has no Docker setup of its own yet, so this is for a container you made yourself. Replace `inkstead` with the name of your container, which `docker ps` shows, and keep the container running. On a Synology NAS, put `sudo` in front if Docker asks for permission.
 - **Keep `data/` outside the container**, as a volume or a mounted folder. Otherwise your posts and sign-in are lost when the container is replaced.
+- **In the container** the blog needs `HOST=0.0.0.0`, Node.js 24 and write access to `data/` only, so it can run without root rights. Start it with `node src/server.js`. `/health` answers `ok`. Keep `data/` on a disk of the machine itself, because SQLite isn't safe on a network share.
+- **Keys:** `.dockerignore` keeps `.env` and `data/` out of the image. Pass the keys when the container starts.
+- **Moving a blog:** stop it before you copy `data/`, so that the copy is complete.
 
 `reset-password` asks you to type `yes`, removes the old sign-in, signs out every device and shows a **setup code**. That is a one-time code, not your new password: it proves that you are the one who runs the blog. Open `/admin`, enter the code, and choose a new user name and password. The code is also in `data/setup-code.txt`, and the file is deleted once the sign-in is made. Two-step sign-in has to be set up again.
 
