@@ -45,3 +45,10 @@ for (const b of document.querySelectorAll("[data-copy-from]")) {
     catch { /* the address is selected, so Ctrl+C works */ }
   });
 }
+
+// Phones: the menu also closes with Escape or a tap beside it.
+const burger = document.querySelector(".burger");
+if (burger) {
+  addEventListener("click", (e) => { if (!burger.contains(e.target)) burger.open = false; });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && burger.open) { burger.open = false; burger.querySelector("summary").focus(); } });
+}

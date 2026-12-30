@@ -48,6 +48,16 @@
     <div class="site-actions">
       <a class="search-link" href="/search/" data-search aria-label="Search" title="Search (Ctrl+K)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg></a>
       <a class="sign-in" href="/admin" rel="nofollow">Sign in</a>
+      {#- Phones show this instead of the links above. It opens without any script. #}
+      <details class="burger">
+        <summary aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="lines" d="M4 7h16M4 12h16M4 17h16"/><path class="cross" d="m6 6 12 12M18 6 6 18"/></svg></summary>
+        <nav aria-label="Menu">
+          {%- for item in site.menu %}
+          <a href="{{ item.url }}"{% if item.url == path %} aria-current="page"{% endif %}>{{ item.label }}</a>
+          {%- endfor %}
+          <a href="/admin" rel="nofollow">Sign in</a>
+        </nav>
+      </details>
     </div>
   </header>
   <main id="main">

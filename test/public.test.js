@@ -37,6 +37,8 @@ test("the header has the menu, the name, search and sign-in", async () => {
   const html = await (await blog.get("/")).text();
   const header = html.match(/<header class="site-header">[\s\S]*?<\/header>/)[0];
   assert.match(header, /Home[\s\S]*About[\s\S]*Inkstead[\s\S]*data-search[\s\S]*href="\/admin"[^>]*>Sign in/);
+  const burger = header.match(/<details class="burger">[\s\S]*<\/details>/)[0]; // the same links for phones
+  assert.match(burger, /href="\/"[^>]*>Home[\s\S]*href="\/about\/"[^>]*>About[\s\S]*href="\/admin"[^>]*>Sign in/);
   assert.equal((await blog.get("/theme/icon.svg")).headers.get("content-type"), "image/svg+xml");
   assert.equal((await blog.get("/theme/site.js")).status, 200);
 });
