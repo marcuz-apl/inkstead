@@ -55,6 +55,39 @@ if (upload) {
   addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("dropping"); if (e.dataTransfer.files.length) send([...e.dataTransfer.files]); });
 }
 
+// Restore: send the file, show what is in it, and wait for a yes.
+const restoreFile = $("restore-file");
+if (restoreFile) {
+  const box = $("restore"), state = $("restore-state"), before = state.textContent;
+  let id = "", working = false;
+  const say = (text, bad = false) => { state.textContent = text; state.classList.toggle("bad-text", bad); };
+  restoreFile.addEventListener("change", async () => {
+    const [file] = restoreFile.files;
+    if (!file) return;
+    restoreFile.disabled = true;
+    say(`Reading ${file.name}…`);
+    try {
+      const found = await request("/admin/api/restore", { method: "POST", body: file, headers: { "content-type": "application/octet-stream" } });
+      id = found.id;
+      for (const cell of box.querySelectorAll("[data-from]")) cell.textContent = found[cell.dataset.from];
+      $("restore-error").textContent = "";
+      say(before);
+      box.showModal();
+    } catch (e) { say(e.message, true); }
+    restoreFile.value = ""; restoreFile.disabled = false;
+  });
+  $("restore-go").onclick = async () => {
+    working = $("restore-go").disabled = true;
+    $("restore-go").textContent = "Restoring…";
+    try { await request(`/admin/api/restore/${id}`, { method: "POST" }); id = ""; location.href = "/admin/account?done=restored-blog"; }
+    catch (e) { $("restore-error").textContent = e.message; $("restore-go").disabled = false; $("restore-go").textContent = "Restore"; }
+    working = false;
+  };
+  box.addEventListener("cancel", (e) => { if (working) e.preventDefault(); });
+  box.querySelector("[data-close]").addEventListener("click", (e) => { if (working) e.stopPropagation(); }); // a restore that runs can't be called back
+  box.addEventListener("close", () => { if (id) { request(`/admin/api/restore/${id}/forget`, { method: "POST" }).catch(() => {}); id = ""; } });
+}
+
 // Small screens: the menu folds away.
 $("menu-button")?.addEventListener("click", () => $("menu-button").setAttribute("aria-expanded", $("side-bar").classList.toggle("open")));
 
@@ -76,7 +109,7 @@ const finder = $("finder");
 if (finder) {
   const places = [["New post", "/admin/posts/new"], ["New page", "/admin/pages/new"], ["Analytics: page views", "/admin"], ["Posts", "/admin/posts"], ["Pages", "/admin/pages"], ["Tags", "/admin/tags"], ["Media: images and files", "/admin/media"], ["Trash", "/admin/trash"],
     ["Settings: name, language, time zone", "/admin/settings/general"], ["Your profile: name, picture, about you", "/admin/settings/profile"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: hero on the home page", "/admin/settings/design#hero"], ["Settings: footer and social links", "/admin/settings/navigation#footerMenu"], ["Settings: count page views", "/admin/settings/general#counting"], ["Settings: meta data, search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
-    ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Download a backup", "/admin/account#backup"]];
+    ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Backup and restore", "/admin/account#backup"]];
   let turn = 0, at = 0;
   const links = () => [...$("finder-list").querySelectorAll("a")];
   const mark = (n) => { const all = links(); if (!all.length) return; at = (n + all.length) % all.length; all.forEach((l, i) => l.classList.toggle("on", i === at)); all[at].scrollIntoView({ block: "nearest" }); };

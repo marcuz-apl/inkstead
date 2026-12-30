@@ -72,8 +72,38 @@
   </div>
 </section>
 <section class="sheet split" id="backup">
-  <div><h2>Backup</h2><p class="hint">One .zip file with every post, page, image, file and the settings. It holds no passwords.</p></div>
-  <div><a class="button" href="/admin/backup">{{ ui.icon("download") }} Download backup</a></div>
+  <div><h2>Backup and restore</h2><p class="hint">One .zip file with every post, page, image, file and the settings. It holds no passwords, page views or earlier versions of posts.</p></div>
+  <div>
+    <div class="actions"><a class="button" href="/admin/backup">{{ ui.icon("download") }} Download backup</a><label class="button">{{ ui.icon("restore") }} Restore a backup<input type="file" id="restore-file" class="unseen" accept=".zip,application/zip"></label></div>
+    <p class="hint after" id="restore-state" role="status">Restoring replaces the whole blog. You see what is in the file first, and the blog of now is saved.</p>
+    {%- if saved.length %}
+    <h3 class="after">Saved before a restore</h3>
+    <ul class="rows">
+      {%- for b in saved %}
+      <li><div class="grow"><span class="row-title">{{ b.at | dateTime }}</span><p class="hint">{{ b.size | fileSize }}</p></div>
+        <a class="button icon" href="/admin/backups/{{ b.name }}" download="{{ b.name }}" aria-label="Download the backup of {{ b.at | dateTime }}" title="Download">{{ ui.icon("download") }}</a>
+        <form method="post" action="/admin/backups/{{ b.name }}/restore" data-confirm="Go back to the blog as it was on {{ b.at | dateTime }}? The blog of now is saved first."><button class="quiet-button">Restore</button></form></li>
+      {%- endfor %}
+    </ul>
+    <p class="hint after">The last five are kept, in the folder <code>data/backups</code>.</p>
+    {%- endif %}
+  </div>
 </section>
+<dialog id="restore" class="ready" aria-labelledby="restore-title">
+  <h2 id="restore-title">Restore this backup?</h2>
+  <table class="table restore-table">
+    <thead><tr><th scope="col"></th><th scope="col">Now</th><th scope="col">In the backup</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Blog</th><td>{{ site.title }}</td><td data-from="title"></td></tr>
+      <tr><th scope="row">Posts</th><td>{{ now.posts }}</td><td data-from="posts"></td></tr>
+      <tr><th scope="row">Pages</th><td>{{ now.pages }}</td><td data-from="pages"></td></tr>
+      <tr><th scope="row">Images and files</th><td></td><td data-from="media"></td></tr>
+      <tr><th scope="row">Made on</th><td></td><td data-from="at"></td></tr>
+    </tbody>
+  </table>
+  <p>Everything under Now is replaced, settings included. It is saved to a backup first, so you can go back. Your sign-in stays the same.</p>
+  <p class="hint bad-text" id="restore-error" role="alert"></p>
+  <div class="actions"><button type="button" class="main" id="restore-go">Restore</button><button type="button" data-close>Cancel</button></div>
+</dialog>
 </div>
 {% endblock %}

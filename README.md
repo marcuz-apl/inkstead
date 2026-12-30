@@ -70,10 +70,13 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 | Admin addresses | `src/admin.js` |
 | Sign-in and passwords | `src/auth.js` |
 | Authenticator and recovery codes | `src/mfa.js` |
+| Backup and restore | `src/restore.js` |
 
 `content/` and `data/` are made at the first start and are not part of the repository, so your posts and sign-in stay on your computer.
 
 To back up everything, stop the blog and copy `content/` and `data/`. The backup button in the panel holds `content/` and the settings, but not the sign-in, page views or earlier versions.
+
+To bring a blog back, or move it to another computer, use Restore a backup under Settings, Backup and restore. It shows what is in the file before it replaces anything, and saves the blog of now to `data/backups/` first. The sign-in stays as it is.
 
 ## Options
 

@@ -1,9 +1,10 @@
 // Everything under /admin.
-import { readFileSync, readdirSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as auth from "./auth.js";
 import { appVersion, config } from "./config.js";
 import { render } from "./markdown.js";
+import { backupFiles, countNow, forget, receive, restoreBlog, restoreUpload, savedBackup, savedBackups } from "./restore.js";
 import * as content from "./content.js";
 import { UserError } from "./errors.js";
 import { adminHeaders, clientOf, cookies, fromOwnPage, readBody, readForm, readJson, redirect, send, sendFile } from "./http.js";
@@ -20,6 +21,7 @@ const json = (ctx, value, status = 200) => send(ctx, status, "application/json",
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
 
 const messages = {
+  "restored-blog": "The blog is back as it was in the backup. The blog from before is kept under Backup and restore.",
   settings: "Settings saved.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
   "mfa-off": "Two-step sign-in is off.", revoked: "The phone was unlinked and other devices were signed out. Link your new phone here.", required: "Two-step sign-in is now required for everyone.", optional: "Two-step sign-in is now optional.",
   recovered: "You signed in with a recovery code, which no longer works. If your phone is lost, revoke it below.",
@@ -161,15 +163,6 @@ const deviceName = (ua) => {
   const system = [["Windows", "Windows"], ["Android", "Android"], ["iPhone", "iPhone"], ["iPad", "iPad"], ["Mac OS", "Mac"], ["Linux", "Linux"]].find(([k]) => ua.includes(k))?.[1] || "unknown device";
   return `${browser} on ${system}`;
 };
-
-function* backupFiles() {
-  yield { name: "settings.json", read: () => Buffer.from(JSON.stringify(getSettings(), null, 2)) };
-  for (const f of readdirSync(config.contentDir, { recursive: true, withFileTypes: true })) {
-    const path = join(f.parentPath, f.name);
-    const name = relative(config.contentDir, path).split(sep).join("/");
-    if (f.isFile() && !name.startsWith(".")) yield { name: `content/${name}`, read: () => readFileSync(path) };
-  }
-}
 
 export const adminRoutes = [
   ["GET", /^\/admin\/assets\/([a-z-]+\.(?:css|js|woff2))$/, (ctx, name) => { if (!sendFile(ctx, join(config.adminDir, "assets", name), { trusted: true, cache: "no-cache" })) throw new UserError("Not found", 404); }],
@@ -340,6 +333,15 @@ export const adminRoutes = [
       go(ctx, `/admin/account?done=${auth.mfaRequired() ? "required" : "optional"}`);
     } catch (e) { if (!(e instanceof UserError)) throw e; accountPage(ctx, e); }
   })],
+  // Restore: the file is sent and looked at first, and used after a yes
+  ["POST", /^\/admin\/api\/restore$/, api((ctx) => receive(ctx.req))],
+  ["POST", /^\/admin\/api\/restore\/([0-9a-f]{24})$/, api(async (ctx, id) => { await restoreUpload(id); return { ok: true }; })],
+  ["POST", /^\/admin\/api\/restore\/([0-9a-f]{24})\/forget$/, api((ctx, id) => { forget(id); return { ok: true }; })],
+  ["GET", /^\/admin\/backups\/([\w-]+\.zip)$/, page((ctx, name) => { sendFile(ctx, savedBackup(name), { cache: "no-store" }); })],
+  ["POST", /^\/admin\/backups\/([\w-]+\.zip)\/restore$/, page(async (ctx, name) => {
+    try { await restoreBlog(savedBackup(name)); } catch (e) { if (!(e instanceof UserError)) throw e; return accountPage(ctx, e); }
+    go(ctx, "/admin/account?done=restored-blog#backup");
+  })],
   ["GET", /^\/admin\/backup$/, page(async (ctx) => {
     ctx.res.writeHead(200, { ...adminHeaders, "content-type": "application/zip", "content-disposition": `attachment; filename="inkstead-${new Date().toISOString().slice(0, 10)}.zip"` });
     await zip(backupFiles(), ctx.res);
@@ -350,7 +352,7 @@ export const adminRoutes = [
 
 function accountPage(ctx, error) {
   const devices = auth.sessions(ctx.session.userId).map((s) => ({ name: deviceName(s.device), at: s.created_at, current: s.token_hash === ctx.session.id }));
-  show(ctx, "account.njk", { title: "Account and backup", section: "account", devices, mfa: ctx.session.mfa, mfaRequired: auth.mfaRequired(), codesLeft: auth.recoveryCodesLeft(ctx.session), error: error?.message }, error?.status || 200);
+  show(ctx, "account.njk", { title: "Account and backup", section: "account", devices, saved: savedBackups(), now: countNow(), mfa: ctx.session.mfa, mfaRequired: auth.mfaRequired(), codesLeft: auth.recoveryCodesLeft(ctx.session), error: error?.message }, error?.status || 200);
 }
 function mfaPage(ctx, error) {
   if (ctx.session.mfa) return go(ctx, "/admin/account");

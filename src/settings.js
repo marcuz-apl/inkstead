@@ -58,7 +58,7 @@ export const menuItems = (text) => text.split("\n").map((line) => {
   return { label: label.trim(), url: rest.join("|").trim() };
 }).filter((m) => m.label && m.url);
 
-function checkSettings(input) {
+export function checkSettings(input) {
   const s = {};
   for (const key of Object.keys(defaults)) if (typeof input[key] === "string") s[key] = input[key].replace(/\r\n/g, "\n").trim();
   if ("title" in s && !s.title) throw new UserError("The site needs a name.");
