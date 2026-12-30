@@ -34,7 +34,8 @@ async function handle(req, res) {
   }
 }
 
-export const server = createServer(handle);
+// Node stops a request after five minutes, which cuts off a video or backup sent over a slow line. The head of a request still has a minute.
+export const server = createServer({ requestTimeout: 60 * 60_000, headersTimeout: 60_000 }, handle);
 tidy();
 server.listen(config.port, config.host, () => {
   const { port } = server.address();
