@@ -315,7 +315,7 @@ if (settingsSearch) {
   settingsSearch.addEventListener("input", () => {
     const words = settingsSearch.value.trim().toLowerCase().split(/\s+/);
     for (const group of groups) {
-      for (const a of group.querySelectorAll("a")) { const text = `${a.textContent} ${a.dataset.words}`.toLowerCase(); a.hidden = !words.every((w) => text.includes(w)); }
+      for (const a of group.querySelectorAll("a")) { const text = `${group.textContent.trim().split("\n")[0]} ${a.textContent} ${a.dataset.words}`.toLowerCase(); a.hidden = !words.every((w) => text.includes(w)); }
       group.hidden = !group.querySelector("a:not([hidden])");
     }
     $("settings-none").hidden = found().length > 0;
