@@ -22,6 +22,25 @@
 </div>
 {% endmacro %}
 
+{#- The two fields for a new password and its rules, the same as checkNewPassword in src/auth.js. They tick off while someone types. #}
+{% macro newPassword(first, second) %}
+<div class="new-password stack" data-new-password>
+  <div class="password-head"><label for="new-password">{{ first }}</label><button type="button" class="plain" data-show aria-pressed="false" hidden>Show</button></div>
+  <input type="password" id="new-password" name="password" autocomplete="new-password" minlength="12" maxlength="200" required aria-describedby="password-rules">
+  <div class="rules" id="password-rules">
+    <ul>
+      <li data-rule="long">{{ icon("check") }}At least 12 characters</li>
+      <li data-rule="varied">{{ icon("check") }}At least 5 different characters</li>
+      <li data-rule="own">{{ icon("check") }}Not the same as the user name</li>
+    </ul>
+    <p class="hint">Capitals, numbers and symbols are not needed. A few words that don't belong together are easy to remember and hard to guess. Save it in your browser or a password manager.</p>
+  </div>
+  <label for="password-again">{{ second }}</label>
+  <input type="password" id="password-again" name="again" autocomplete="new-password" minlength="12" maxlength="200" required aria-describedby="password-same">
+  <div class="rules" id="password-same"><ul><li data-rule="same">{{ icon("check") }}Both are the same</li></ul></div>
+</div>
+{% endmacro %}
+
 {% macro saveBar(label) %}
 <div class="save-bar"><div><p class="hint" data-unsaved hidden>You have changes that aren't saved yet.</p><button class="main">{{ label }}</button></div></div>
 {% endmacro %}

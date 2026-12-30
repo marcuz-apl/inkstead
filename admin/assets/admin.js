@@ -104,6 +104,27 @@ if (who) {
   addEventListener("resize", () => whoMenu.hidePopover());
 }
 
+// A new password: the rules tick off while it is typed.
+for (const box of document.querySelectorAll("[data-new-password]")) {
+  const form = box.closest("form"), [first, again] = box.querySelectorAll("input"), user = form.elements.username, reveal = box.querySelector("[data-show]");
+  const words = { varied: "Use at least 5 different characters.", own: "The password can't be the same as the user name.", same: "The two passwords are not the same." };
+  const check = () => {
+    const value = first.value, name = user.value.trim().toLowerCase();
+    const met = { long: value.length >= 12, varied: new Set(value.toLowerCase()).size >= 5, own: !!value && value.toLowerCase() !== name, same: !!value && value === again.value };
+    for (const li of box.querySelectorAll("[data-rule]")) li.classList.toggle("met", met[li.dataset.rule]);
+    first.setCustomValidity(!value || (met.varied && met.own) ? "" : met.varied ? words.own : words.varied);
+    again.setCustomValidity(!again.value || met.same ? "" : words.same);
+  };
+  form.addEventListener("input", check); check();
+  reveal.hidden = false;
+  reveal.onclick = () => {
+    const on = first.type === "password";
+    first.type = again.type = on ? "text" : "password";
+    reveal.textContent = on ? "Hide" : "Show"; reveal.setAttribute("aria-pressed", on);
+  };
+  form.addEventListener("submit", () => { first.type = again.type = "password"; }); // or the browser wouldn't offer to save it
+}
+
 // Ctrl+K: jump to anything.
 const finder = $("finder");
 if (finder) {

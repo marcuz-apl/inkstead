@@ -11,12 +11,11 @@
 <div class="narrow">
 <h1>Account and backup</h1>
 <section class="sheet split" id="password">
-  <div><h2>Password</h2><p class="hint">At least 12 characters. A few random words work well. Changing it signs out your other devices.</p></div>
+  <div><h2>Password</h2><p class="hint">Changing it signs out your other devices.</p></div>
   <form method="post" action="/admin/account/password" class="stack">
     <input type="hidden" name="username" value="{{ user }}" autocomplete="username">
     <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
-    <label>New password <input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
-    <label>New password again <input type="password" name="again" autocomplete="new-password" minlength="12" required></label>
+    {{ ui.newPassword("New password", "New password again") }}
     <div><button>Change password</button></div>
   </form>
 </section>

@@ -81,3 +81,15 @@ test("changing the password needs the old one and signs out other devices", asyn
   assert.equal((await login(password)).status, 401);
   assert.equal((await login(next)).status, 303);
 });
+test("the pages that take a new password show its rules, and the sign-in page tells what to do without one", async () => {
+  const rules = /name="password"[^>]*aria-describedby="password-rules"[\s\S]*At least 12 characters[\s\S]*At least 5 different characters[\s\S]*Not the same as the user name/;
+  assert.match(await (await blog.get("/admin/setup")).text(), rules);
+  // What the rules on the page say is what the blog accepts.
+  const make = async (pw) => (await blog.form("/admin/setup", { code: blog.code(), username: "tester-of-blog", password: pw, again: pw })).status;
+  for (const bad of ["elevenchars", "aaaabbbbcccc", "Tester-of-blog"]) assert.equal(await make(bad), 400, bad);
+  assert.equal(await make("abcdeabcdeab"), 303);
+  blog.cookie = "";
+  assert.match(await (await blog.get("/admin/login")).text(), /Forgot your password\?[\s\S]*npm run reset-password/);
+  blog.take(await blog.form("/admin/login", { username: "tester-of-blog", password: "abcdeabcdeab" }));
+  assert.match(await (await blog.get("/admin/account")).text(), rules);
+});

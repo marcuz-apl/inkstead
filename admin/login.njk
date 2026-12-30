@@ -9,4 +9,14 @@
   <label class="check"><input type="checkbox" name="remember"> Keep me signed in for 30 days</label>
   <button class="main wide-button">Sign in</button>
 </form>
+<details class="lost">
+  <summary>Forgot your password?</summary>
+  <p>Only someone at the computer that runs the blog can set a new one:</p>
+  <ol>
+    <li>Open a terminal there, in the Inkstead folder.</li>
+    <li>Run <code>npm run reset-password</code> and type <code>yes</code>. It shows a setup code.</li>
+    <li><a href="/admin/login">Load this page again</a> and create a new sign-in with that code.</li>
+  </ol>
+  <p class="hint">Your posts, media and settings stay as they are. Two-step sign-in has to be set up again.</p>
+</details>
 {% endblock %}
