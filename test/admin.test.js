@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { Script } from "node:vm";
 import { start } from "./helper.js";
 
@@ -25,7 +25,7 @@ test("draft, publish, edit, rename and restore a version", async () => {
   const moved = await blog.get("/hello-world/");
   assert.equal(moved.status, 301);
   assert.equal(moved.headers.get("location"), "/new-name/");
-  assert.ok(!existsSync(join(blog.dir, "data/content/posts/hello-world.md")));
+  assert.ok(!existsSync(blog.where("posts/hello-world.md")));
   const list = await (await blog.get("/admin/api/versions/post/new-name")).json();
   assert.equal(list.length, 3);
   assert.equal((await (await blog.get(`/admin/api/version/${list.at(-1).id}`)).json()).body.trim(), "One");
@@ -214,7 +214,7 @@ test("backup is a zip and holds no sign-in data", async () => {
   const bytes = Buffer.from(await res.arrayBuffer());
   assert.equal(bytes.subarray(0, 4).toString("latin1"), "PK\x03\x04");
   const names = bytes.toString("latin1");
-  assert.match(names, /content\/posts\/old\.md/);
+  assert.match(names, /content\/posts\/2024\/05\/old\.md/);
   assert.match(names, /settings\.json/);
   assert.doesNotMatch(names, /inkstead\.db|setup-code/);
 });
@@ -241,7 +241,7 @@ test("drafts saved by themselves follow the title and share one version", async 
   r = await blog.save("post", { title: "My idea", slug: "", oldSlug: r.slug, hash: r.hash, body: "ab", draft: true, auto: true });
   assert.equal(r.slug, "my-idea");
   r = await blog.save("post", { title: "My idea", slug: "", oldSlug: r.slug, hash: r.hash, body: "abc", draft: true, auto: true });
-  assert.ok(!existsSync(join(blog.dir, "data/content/posts/my-id.md")));
+  assert.ok(!existsSync(blog.where("posts/my-id.md")));
   assert.equal((await (await blog.get("/admin/api/versions/post/my-idea")).json()).length, 1);
   assert.equal((await blog.save("post", { title: "My idea", slug: "", body: "other", draft: true })).slug, "my-idea-2");
   assert.equal((await blog.save("page", { title: "Search", slug: "", body: "x", draft: true })).slug, "search-2");
@@ -347,6 +347,43 @@ test("a video plays in a post, also from the middle", async () => {
   assert.equal((await part("bytes=0-1,4-5"))[0], 200);
   await blog.save("post", { title: "With film", body: `Look:\n\n<video controls preload="metadata" src="${url}"></video>\n`, tags: [] });
   assert.match(await (await blog.get("/with-film/")).text(), /<video controls preload="metadata" src="\/content\/files\//);
+});
+test("posts are in folders by year and month, which never show in an address", async () => {
+  const at = (name) => relative(join(blog.dir, "data/content"), blog.where(name)).replaceAll("\\", "/"), now = new Date().toISOString().slice(0, 7).replace("-", "/");
+  assert.equal(at("posts/old.md"), "posts/2024/05/old.md"); // was directly in posts when the blog started
+  let r = await blog.save("post", { title: "Moves about", body: "x", tags: [], draft: true });
+  assert.equal(at("posts/moves-about.md"), `posts/${now}/moves-about.md`);
+  r = await blog.save("post", { ...r, title: "Moves about", body: "x", tags: [], draft: false, oldSlug: "moves-about", slug: "moves-about", hash: r.hash, date: "2021-01-31T23:59:59Z" });
+  assert.equal(r.status, 200, r.error);
+  assert.equal(at("posts/moves-about.md"), "posts/2021/01/moves-about.md");
+  assert.equal((await blog.get("/moves-about/")).status, 200);
+  await blog.save("post", { title: "Moves about", body: "x", tags: [], draft: false, oldSlug: "moves-about", slug: "moved", hash: r.hash, date: "2022-02-01T00:00:00Z" });
+  assert.equal(at("posts/moved.md"), "posts/2022/02/moved.md");
+  assert.ok(!existsSync(join(blog.dir, "data/content/posts/2021"))); // empty folders go
+  assert.equal((await blog.get("/moves-about/")).headers.get("location"), "/moved/");
+  await blog.form("/admin/posts/trash/moved", {});
+  assert.ok(!existsSync(join(blog.dir, "data/content/posts/2022")));
+  const id = (await (await blog.get("/admin/trash")).text()).match(/posts\/2022\/02\/moved\.md[\s\S]*?trash\/restore\/(\d+)/)[1];
+  assert.equal((await blog.form(`/admin/trash/restore/${id}`, {})).status, 303);
+  assert.equal(at("posts/moved.md"), "posts/2022/02/moved.md");
+  await blog.save("page", { title: "Flat page", body: "x" });
+  assert.equal(at("pages/flat-page.md"), "pages/flat-page.md");
+});
+test("files put anywhere by hand are found, and two with one name are reported, not mixed up", async () => {
+  const put = (path, text) => { const p = join(blog.dir, "data/content", path); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); };
+  const seen = async (url, words) => { for (let n = 0; n < 40; n++) { const r = await blog.get(url), t = await r.text(); if (r.status === 200 && words.test(t)) return true; await new Promise((ok) => setTimeout(ok, 100)); } return false; };
+  put("posts/my notes/deep/by-hand.md", "---\ntitle: By hand\ndate: 2020-03-04T00:00:00Z\n---\n\nFirst copy\n");
+  assert.ok(await seen("/by-hand/", /First copy/));
+  put("posts/2019/01/by-hand.md", "---\ntitle: Twin\ndate: 2019-01-01T00:00:00Z\n---\n\nSecond copy\n");
+  assert.ok(await seen("/admin", /Two files want the address \/by-hand\/[\s\S]*my notes\/deep\/by-hand\.md[\s\S]*2019\/01\/by-hand\.md/));
+  assert.ok(await seen("/by-hand/", /First copy/)); // the one that was there first stays
+  // Saving with the date of the twin must not write over it.
+  const { hash } = JSON.parse((await (await blog.get("/admin/posts/edit/by-hand")).text()).match(/id="start">(.*?)<\/script>/)[1]);
+  assert.equal((await blog.save("post", { title: "By hand", body: "x", tags: [], oldSlug: "by-hand", slug: "by-hand", hash, date: "2019-01-05T00:00:00Z" })).status, 409);
+  assert.match(readFileSync(join(blog.dir, "data/content/posts/2019/01/by-hand.md"), "utf8"), /Second copy/);
+  rmSync(join(blog.dir, "data/content/posts/2019"), { recursive: true });
+  assert.equal((await blog.save("post", { title: "By hand", body: "x", tags: [], oldSlug: "by-hand", slug: "by-hand", hash, date: "2020-03-04T00:00:00Z" })).status, 200);
+  assert.ok(existsSync(join(blog.dir, "data/content/posts/2020/03/by-hand.md")) && !existsSync(join(blog.dir, "data/content/posts/my notes")));
 });
 test("the scripts of the panel can share a page", () => { // two of them declaring the same name would stop the second
   const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");

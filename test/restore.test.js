@@ -20,11 +20,12 @@ const backup = async () => Buffer.from(await (await blog.get("/admin/backup")).a
 const send = async (bytes) => { const r = await blog.post("/admin/api/restore", bytes); return { status: r.status, ...(await r.json()) }; };
 const yes = (id) => blog.post(`/admin/api/restore/${id}`, "");
 const names = (folder) => readdirSync(join(blog.dir, "data/content", folder), { recursive: true }).map((n) => n.replaceAll("\\", "/")).sort();
+const files = (folder) => names(folder).filter((n) => n.endsWith(".md"));
 const saved = async () => [...(await (await blog.get("/admin/account")).text()).matchAll(/href="\/admin\/backups\/([^"]+)"/g)].map((m) => m[1]);
 
 test("a backup brings the blog back, and the blog from before can be brought back too", async () => {
   const old = new Date("2025-03-04T05:06:08Z");
-  utimesSync(join(blog.dir, "data/content/posts/one.md"), old, old);
+  utimesSync(blog.where("posts/one.md"), old, old);
   await blog.form("/admin/settings/general", { title: "First name" });
   const file = await backup();
   await blog.save("post", { title: "Two", body: "Second text", tags: [] });
@@ -37,9 +38,9 @@ test("a backup brings the blog back, and the blog from before can be brought bac
   assert.deepEqual([found.status, found.title, found.posts, found.pages, found.media, found.now.posts], [200, "First name", 1, 0, 2, 2]);
   assert.match(blog.read("posts/one.md"), /One changed/); // looking changes nothing
   assert.equal((await yes(found.id)).status, 200);
-  assert.deepEqual(names("posts"), ["one.md"]);
+  assert.deepEqual(files("posts"), ["2024/05/one.md"]);
   assert.match(blog.read("posts/one.md"), /mood: calm[\s\S]*First text/);
-  assert.equal(statSync(join(blog.dir, "data/content/posts/one.md")).mtimeMs, old.getTime());
+  assert.equal(statSync(blog.where("posts/one.md")).mtimeMs, old.getTime());
   assert.equal(blog.read("images/2024/05/a.png"), "picture");
   const home = await (await blog.get("/")).text();
   assert.match(home, /First name/);
@@ -51,11 +52,18 @@ test("a backup brings the blog back, and the blog from before can be brought bac
   const [before] = await saved();
   assert.equal((await blog.get(`/admin/backups/${before}`)).status, 200);
   assert.equal((await blog.form(`/admin/backups/${before}/restore`, {})).status, 303);
-  assert.deepEqual(names("posts"), ["one.md", "two.md"]);
+  assert.deepEqual(files("posts").map((n) => n.split("/").at(-1)).sort(), ["one.md", "two.md"]);
   assert.match(blog.read("posts/one.md"), /One changed/);
   assert.match(await (await blog.get("/")).text(), /Second name/);
   assert.equal((await saved()).length, 2);
   assert.deepEqual(readdirSync(join(blog.dir, "data/content")).filter((n) => /^\.(new|old)/.test(n)), []);
+});
+test("a backup from before the year and month folders still works", async () => {
+  const found = await send(await pack({ "settings.json": JSON.stringify({ title: "Older" }), "content/posts/flat.md": "---\ntitle: Flat\ndate: 2023-11-30T23:30:00Z\n---\n\nx\n", "content/pages/p.md": "---\ntitle: P\n---\n\nx\n" }));
+  assert.deepEqual([found.posts, found.pages], [1, 1]);
+  assert.equal((await yes(found.id)).status, 200);
+  assert.deepEqual([files("posts"), files("pages")], [["2023/11/flat.md"], ["p.md"]]);
+  assert.equal((await blog.get("/flat/")).status, 200);
 });
 test("wrong, damaged and dangerous files change nothing", async () => {
   const settings = JSON.stringify({ title: "Bad" }), good = await backup(), before = blog.read("posts/one.md");

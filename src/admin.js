@@ -1,5 +1,4 @@
 // Everything under /admin.
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as auth from "./auth.js";
 import { appVersion, config } from "./config.js";
@@ -123,7 +122,7 @@ function overviewPage(ctx) {
   report.top = report.top.map((t) => ({ ...t, entry: bySlug.get(t.slug) })).filter((t) => t.entry);
   show(ctx, "overview.njk", { title: "Analytics", section: "overview", report,
     drafts: every.filter((e) => e.draft).sort((a, b) => b.mtime - a.mtime).slice(0, 5), scheduled: every.filter((e) => e.scheduled).sort((a, b) => a.date - b.date),
-    broken: every.filter((e) => e.error), periods: Object.entries(periods), author: getSettings().authorName,
+    broken: every.filter((e) => e.error), doubles: content.doubles, periods: Object.entries(periods), author: getSettings().authorName,
     latest: latest && { ...latest, views: views.get(latest.slug) || 0 } });
 }
 
@@ -156,7 +155,7 @@ function editPage(ctx, kind, slug) {
       autoSlug: e.draft && e.slug === content.slugify(e.title) }
     : { kind, slug: "", hash: "", title: "", date: null, tags: [], image: "", imageAlt: "", description: "", draft: true, body: "",
       featured: false, hideHeader: false, imageCaption: "", seoTitle: "", seoDescription: "", canonical: "", autoSlug: true };
-  if (e?.error && !e.body) state.body = readFileSync(join(config.contentDir, content.kinds[kind], `${slug}.md`), "utf8");
+  if (e?.error && !e.body) state.body = content.readSource(kind, slug) || "";
   show(ctx, "edit.njk", { title: e ? e.title : `New ${kind}`, section: content.kinds[kind], kind, fileError: e?.error, state, tagNames: allTags().map((t) => t.name) });
 }
 

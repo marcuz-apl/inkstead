@@ -10,6 +10,9 @@
 {%- for e in broken %}
 <p class="notice bad">“{{ e.title }}” has a mistake at the top of its file: {{ e.error }} <a href="/admin/{{ e.kind }}s/edit/{{ e.slug | urlencode }}">Open it</a></p>
 {%- endfor %}
+{%- for d in doubles %}
+<p class="notice bad">Two files want the address /{{ d.slug }}/. The blog uses <code>{{ d.used }}</code> and ignores <code>{{ d.ignored }}</code>. Rename or remove one of them.</p>
+{%- endfor %}
 <section class="sheet" aria-label="Page views">
   <dl class="kpis">
     <div><dt>{{ ui.icon("eye") }}Page views</dt><dd>{{ report.total }}{% if report.change !== null %} <span class="change{{ ' up' if report.change > 0 else (' down' if report.change < 0) }}" title="Compared with the {{ period | replace('last', 'previous') }}">{{ "+" if report.change > 0 }}{{ report.change }}%</span>{% endif %}</dd></div>

@@ -1,6 +1,6 @@
 // Starts the real server on a free port with its own empty folders.
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,14 @@ const freePort = async () => {
 export const password = "test only password 1";
 export async function start(files = {}) {
   const dir = mkdtempSync(join(tmpdir(), "inkstead-"));
-  const put = (name, text) => { const p = join(dir, "data", "content", name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
+  // Posts are found by name alone, in whichever month they are.
+  const where = (name) => {
+    const [folder, ...rest] = name.split("/"), home = join(dir, "data", "content");
+    if (folder !== "posts" || rest.length !== 1 || !existsSync(join(home, "posts"))) return join(home, name);
+    const found = readdirSync(join(home, "posts"), { recursive: true, withFileTypes: true }).find((f) => f.name === rest[0]);
+    return found ? join(found.parentPath, found.name) : join(home, name);
+  };
+  const put = (name, text) => { const p = where(name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
   for (const [name, text] of Object.entries(files)) put(name, text);
   const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: String(await freePort()), HOST: "127.0.0.1", DATA_DIR: join(dir, "data"), CONTENT_DIR: "" } });
   let log = "";
@@ -29,8 +36,8 @@ export async function start(files = {}) {
   });
   const origin = "https://inkstead.alfazen.org"; // the default web address
   const blog = {
-    dir, base, put, log: () => log, cookie: "",
-    read: (name) => readFileSync(join(dir, "data", "content", name), "utf8"),
+    dir, base, put, where, log: () => log, cookie: "",
+    read: (name) => readFileSync(where(name), "utf8"),
     code: () => readFileSync(join(dir, "data", "setup-code.txt"), "utf8").trim(),
     get: (path, headers = {}) => fetch(base + path, { redirect: "manual", headers: { cookie: blog.cookie, ...headers } }),
     post: (path, body, headers = {}) => fetch(base + path, { method: "POST", redirect: "manual", body, headers: { cookie: blog.cookie, origin, ...headers } }),

@@ -29,7 +29,7 @@ db.exec(`
   DROP TABLE IF EXISTS entries;
   DROP TABLE IF EXISTS search;
   CREATE TABLE entries (
-    id INTEGER PRIMARY KEY, kind TEXT NOT NULL, slug TEXT NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, hash TEXT NOT NULL,
+    id INTEGER PRIMARY KEY, kind TEXT NOT NULL, slug TEXT NOT NULL, path TEXT NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, hash TEXT NOT NULL,
     title TEXT NOT NULL, date INTEGER NOT NULL, dated INTEGER NOT NULL DEFAULT 0, draft INTEGER NOT NULL, tags TEXT NOT NULL, image TEXT NOT NULL, image_alt TEXT NOT NULL,
     description TEXT NOT NULL, featured INTEGER NOT NULL DEFAULT 0, more TEXT NOT NULL DEFAULT '{}', body TEXT NOT NULL, html TEXT NOT NULL, error TEXT NOT NULL, UNIQUE (kind, slug));
   CREATE VIRTUAL TABLE search USING fts5(title, tags, body, tokenize = "unicode61 remove_diacritics 2");

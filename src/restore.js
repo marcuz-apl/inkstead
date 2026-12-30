@@ -5,7 +5,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { finished } from "node:stream/promises";
 import { crc32, inflateRawSync } from "node:zlib";
 import { config } from "./config.js";
-import { entries, sync } from "./content.js";
+import { entries, tidy } from "./content.js";
 import { UserError } from "./errors.js";
 import { checkSettings, defaults, getSettings, saveSettings } from "./settings.js";
 import { zip } from "./zip.js";
@@ -67,7 +67,7 @@ function openBackup(path) {
         if (parts[0] !== "content" || parts.length < 2 || /\\|\0/.test(name) || parts.some((p) => !p || p === "." || p === "..")) throw notOurs();
         if (parts.some((p) => p.startsWith(".")) || parts.length < 3) continue;
         if (!folders.includes(parts[1])) continue; // put in the content folder by hand; the blog doesn't use it
-        if (["posts", "pages"].includes(parts[1]) && (parts.length !== 3 || !name.endsWith(".md"))) continue;
+        if (["posts", "pages"].includes(parts[1]) && !name.endsWith(".md")) continue;
         if (!parts.every(goodName)) throw new UserError(`The backup holds a file with a name that can't be used on every computer: ${name}. Nothing was changed.`);
       }
       if (seen.has(key)) throw notOurs();
@@ -156,7 +156,7 @@ async function saveCurrent() {
     try {
       const there = new Set(b.files.map((f) => f.name));
       for (const f of b.files) { f.read(); await rest(); }
-      for (const { name } of list) if (/^content\/(?:(?:posts|pages)\/[^/]+\.md|(?:images|files)\/.+)$/.test(name) && !there.has(name)) throw new UserError("The blog of now could not be saved completely, so nothing was restored. Try again.", 409);
+      for (const { name } of list) if (/^content\/(?:(?:posts|pages)\/.+\.md|(?:images|files)\/.+)$/.test(name) && !there.has(name)) throw new UserError("The blog of now could not be saved completely, so nothing was restored. Try again.", 409);
     } finally { b.close(); }
     renameSync(`${path}.part`, path);
   } catch (e) { out.destroy(); rmSync(`${path}.part`, { force: true }); throw e; }
@@ -212,7 +212,7 @@ export async function restoreBlog(path) {
       for (const [from, to] of moved.reverse()) move(from, to);
       throw e;
     }
-    sync(true);
+    tidy(); // a backup from before 0.4.4 has all posts in one folder
     for (const b of savedBackups().slice(keptBackups)) rmSync(join(backups, b.name), { force: true });
     return saved;
   } finally {

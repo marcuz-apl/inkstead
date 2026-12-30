@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { adminRoutes } from "./admin.js";
 import { prepareSetup } from "./auth.js";
 import { config } from "./config.js";
-import { sync } from "./content.js";
+import { sync, tidy } from "./content.js";
 import { UserError } from "./errors.js";
 import { redirect, send } from "./http.js";
 import { notFound, publicRoutes } from "./public.js";
@@ -34,7 +34,7 @@ async function handle(req, res) {
 }
 
 export const server = createServer(handle);
-sync(true);
+tidy();
 server.listen(config.port, config.host, () => {
   const { port } = server.address();
   const setup = prepareSetup();

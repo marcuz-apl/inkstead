@@ -21,7 +21,9 @@ Two-step sign-in with an authenticator app is under Settings, Account: set it up
 
 ## Write by hand
 
-Every post is `data/content/posts/<address>.md` and every page is `data/content/pages/<address>.md`. Edit them in any editor. The blog notices within two seconds.
+Every post is `data/content/posts/<year>/<month>/<address>.md` and every page is `data/content/pages/<address>.md`. Edit them in any editor. The blog notices within two seconds.
+
+The year and month come from the date of the post; a draft without a date is in the month it was begun. They are only for order and never part of the web address, so two posts can't have the same file name. Changing the date in the panel moves the file. A post you add by hand can be in any folder below `posts`; one that lies directly in `posts` gets its year and month at the next start.
 
 ```yaml
 ---
