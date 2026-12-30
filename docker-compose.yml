@@ -1,0 +1,32 @@
+# Runs an image of Inkstead that you built yourself, for example with: docker build -t inkstead .
+# Change nothing here for your keys: they belong in the file .env beside this one (copy .env.example). It never gets into the image.
+# This expects the app in /app inside the image, and that it starts with: node src/server.js
+services:
+  inkstead:
+    image: inkstead:latest
+    container_name: inkstead
+    restart: unless-stopped
+    ports:
+      # The blog without https. If the tunnel runs on this same machine outside Docker, use "127.0.0.1:4080:4080".
+      # If it runs in a container on the same Docker network, take these lines away and point it at http://inkstead:4080
+      - "4080:4080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: "4080"
+    volumes:
+      # Everything of the blog: posts, pictures, sign-in and settings. Keep it on a disk of this machine, not on a network share.
+      - ./data:/app/data
+    # Who owns ./data on this machine. The commands "id -u" and "id -g" show the numbers; put PUID and PGID in .env.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    # The blog writes only to /app/data and needs no special rights
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 1m
+      timeout: 5s
+      start_period: 20s

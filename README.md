@@ -49,10 +49,10 @@ Both commands run where the blog runs, so visitors can't use them. Posts, media 
 | Lost phone, no recovery codes left | `npm run reset-mfa` | `docker exec -it inkstead npm run reset-mfa` |
 
 - **Windows PowerShell** may refuse `npm` because scripts are blocked. Type `npm.cmd` instead, as in `npm.cmd run reset-password`.
-- **Docker:** Inkstead has no Docker setup of its own yet, so this is for a container you made yourself. Replace `inkstead` with the name of your container, which `docker ps` shows, and keep the container running. On a Synology NAS, put `sudo` in front if Docker asks for permission.
+- **Docker:** `docker-compose.yml` runs an image that you build yourself, and names the container `inkstead`. If yours has another name, use that one, and keep the container running. On a Synology NAS, put `sudo` in front if Docker asks for permission.
 - **Keep `data/` outside the container**, as a volume or a mounted folder. Otherwise your posts and sign-in are lost when the container is replaced.
 - **In the container** the blog needs `HOST=0.0.0.0`, Node.js 24 and write access to `data/` only, so it can run without root rights. Start it with `node src/server.js`. `/health` answers `ok`. Keep `data/` on a disk of the machine itself, because SQLite isn't safe on a network share.
-- **Keys:** `.dockerignore` keeps `.env` and `data/` out of the image. Pass the keys when the container starts.
+- **Keys:** `.dockerignore` keeps `.env` and `data/` out of the image. With `docker-compose.yml` they stay in `.env` beside it; after a change there, run `docker compose up -d` again.
 - **Moving a blog:** stop it before you copy `data/`, so that the copy is complete.
 
 `reset-password` asks you to type `yes`, removes the old sign-in, signs out every device and shows a **setup code**. That is a one-time code, not your new password: it proves that you are the one who runs the blog. Open `/admin`, enter the code, and choose a new user name and password. The code is also in `data/setup-code.txt`, and the file is deleted once the sign-in is made. Two-step sign-in has to be set up again.
@@ -218,8 +218,9 @@ The blog never redirects between http and https and never needs to know which on
 
 - Use https, through your proxy or tunnel. Then the sign-in cookie is only sent over https.
 - Turn on two-step sign-in under Settings, Account.
-- Password guesses are limited to 8 wrong tries per visitor and 100 from everyone in 15 minutes. After that, nobody can sign in until the 15 minutes are over. Devices that are signed in already keep working.
+- Password guesses are limited to 8 wrong tries per visitor and 100 from everyone in 15 minutes. After 100, a new device has to wait until the 15 minutes are over. A device that has signed in during the last year can still sign in, and has 8 tries of its own, so strangers can't lock you out.
 - Uploaded pictures and files are public for anyone who knows their address, also while the post is a draft.
+- The place, time and camera are taken out of JPEG, PNG, WebP, AVIF and HEIC pictures and MP4 and MOV videos when you upload or email them. Other files stay as they are, and so does everything you put into `data/` by hand. Action cameras can also record the route inside the video itself, and that stays.
 - What you paste under Added code runs on every public page and can do what you can do, so only use code you trust. The same goes for HTML in posts, and for a backup file from someone else.
 - Keep `data/` and `.env` private, and make backups.
 
