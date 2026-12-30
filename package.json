@@ -1,6 +1,6 @@
 {
   "name": "inkstead",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "description": "A small blog: Markdown files, SQLite and an admin panel",
   "license": "MIT",
   "private": true,
@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "imapflow": "2.15.3",
-    "markdown-it": "15.2.2",
+    "markdown-it": "15.3.0",
     "nunjucks": "3.2.5",
     "postal-mime": "4.3.1",
     "prismjs": "1.30.0",

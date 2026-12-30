@@ -442,6 +442,16 @@ test("the top of a pasted Markdown file is read, and the rest stays exactly as i
   assert.ok((await top("---\ntitle: [oops\n---\n\nx")).error);
   assert.equal((await blog.post("/admin/api/read-markdown", "{}", { cookie: "" })).status, 401);
 });
+test("a very long line at the top of a pasted text doesn't hold up the blog", async () => {
+  const read = async (text) => (await blog.post("/admin/api/read-markdown", JSON.stringify({ text }))).json(), began = Date.now();
+  assert.equal((await read(`# a${" ".repeat(500_000)}b\ntext`)).body, "text");
+  await read(`# a${"#".repeat(500_000)}b\ntext`);
+  assert.ok(Date.now() - began < 5000);
+  for (const [text, title, body] of [["# One ##\n\nx", "One", "x"], ["# C#\nx", "C#", "x"], ["\n# One", "One", ""], ["One\n===\nx", "One", "x"], ["One\n==x", undefined, "One\n==x"], ["# One\n\n\nx\n", "One", "x\n"], ["## Two\nx", undefined, "## Two\nx"]]) {
+    const r = await read(text);
+    assert.deepEqual([r.found.title, r.body], [title, body], text);
+  }
+});
 test("the app icons come in every size, follow the colour, and can be made from another picture", async () => {
   const get = async (path) => { const r = await blog.get(path); return { status: r.status, type: r.headers.get("content-type"), to: r.headers.get("location"), body: Buffer.from(await r.arrayBuffer()) }; };
   const side = (png) => png.readUInt32BE(16), sizes = [32, 48, 180, 192, 512], json = async (path) => JSON.parse((await get(path)).body);

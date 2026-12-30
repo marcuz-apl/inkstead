@@ -56,6 +56,12 @@ const alsoCalled = {
   slug: ["slug", "permalink"], image: ["image", "cover", "coverimage", "featuredimage", "featureimage", "thumbnail", "banner", "hero"], imageAlt: ["imagealt", "coveralt", "featureimagealt"], imageCaption: ["imagecaption", "featureimagecaption"],
   seoTitle: ["seotitle", "metatitle"], seoDescription: ["seodescription", "metadescription"], canonical: ["canonical", "canonicalurl"],
 };
+// "Title ##" is "Title". Done by hand, since a pattern for it needs minutes for a very long line of spaces.
+function withoutHashes(title) {
+  let end = title.length;
+  while (title[end - 1] === "#") end--;
+  return end === title.length || (end && !/\s/.test(title[end - 1])) ? title : title.slice(0, end).trimEnd();
+}
 export function readMarkdown(source) {
   const start = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/^\s*\n/, "");
   const { head, body } = split(start), found = {}, ignored = [];
@@ -80,10 +86,12 @@ export function readMarkdown(source) {
     }
   }
   // The first line as a title: "# Title", or "Title" with ==== below it. The page shows the title by itself.
-  const line = rest.match(/^\s*(?:#[ \t]+([^\n]+?)(?:[ \t]+#+)?[ \t]*(?:\n|$)|([^\n#>|\-\s][^\n]*)\n=+[ \t]*(?:\n|$))/), heading = line ? plainText(renderInline(line[1] || line[2])) : "";
+  const [top, line, below = ""] = rest.match(/^\s*([^\n]*)(?:\n([^\n]*))?/), under = /^[^#>|\-\s]/.test(line) && /^=+[ \t]*$/.test(below);
+  const heading = under ? plainText(renderInline(line)) : /^#[ \t]/.test(line) ? plainText(renderInline(withoutHashes(line.slice(1).trim()))) : "";
+  const after = rest.slice(under || !below ? top.length : top.length - below.length);
   const isTitle = !!heading && (!found.title || slugify(found.title) === slugify(heading));
   for (const k of Object.keys(found)) if (!found[k]?.length) delete found[k];
-  return { found: { ...(isTitle && { title: heading }), ...found }, ignored, draft, fromHeading: isTitle && !found.title, body: isTitle ? rest.slice(line[0].length).replace(/^\n+/, "") : rest, withHeading: rest };
+  return { found: { ...(isTitle && { title: heading }), ...found }, ignored, draft, fromHeading: isTitle && !found.title, body: isTitle ? after.replace(/^\n+/, "") : rest, withHeading: rest };
 }
 
 // Changes only the fields we know, so anything else written by hand at the top of a file stays.
