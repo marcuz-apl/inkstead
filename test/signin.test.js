@@ -69,6 +69,29 @@ test("many addresses of one IPv6 network count as one visitor", async () => {
   assert.equal((await from("2001:db8:1:3::1")).status, 401);
   assert.equal((await from("203.0.113.9")).status, 401);
 });
+test("strangers can't lock out a device that has signed in before", async () => {
+  const cookiesOf = (res) => res.headers.getSetCookie().map((c) => c.split(";")[0]), device = cookiesOf(await blog.setup()).find((c) => c.includes("-device="));
+  const from = (ip, pw, cookie = "", username = "tester") => blog.form("/admin/login", { username, password: pw }, { "cf-connecting-ip": ip, cookie });
+  assert.match((await login(password)).headers.getSetCookie()[1], /^__Secure-inkstead-device=.*Path=\/admin; HttpOnly; SameSite=Lax; Secure; Max-Age=31536000/);
+  for (let i = 0; i < 99; i += 3) await Promise.all([0, 1, 2].map((k) => from(`198.51.100.${i + k}`, "wrong password 00")));
+  await from("198.51.100.200", "wrong password 00");
+  assert.equal((await from("203.0.113.7", password)).status, 429); // a new device has to wait
+  assert.equal((await from("203.0.113.7", password, "__Secure-inkstead-device=made-up")).status, 429);
+  assert.equal((await from("203.0.113.7", password, device, "someone")).status, 429); // only for its own user
+  // The setup's token was replaced by the sign-in above, which came without it, so both still count
+  const res = await from("198.51.100.1", password, device), fresh = cookiesOf(res).find((c) => c.includes("-device="));
+  assert.equal(res.status, 303);
+  assert.equal((await from("203.0.113.7", password, device)).status, 429); // each token is replaced when it is used
+  // Changing the password works too, and other devices count as strangers after it
+  blog.take(res);
+  const next = "another test password";
+  assert.equal((await blog.form("/admin/account/password", { current: password, password: next, again: next })).status, 303);
+  // It opens nothing by itself, and has 8 tries of its own
+  assert.match((await blog.get("/admin", { cookie: fresh })).headers.get("location"), /login/);
+  const tries = [];
+  for (let i = 0; i < 9; i++) tries.push((await from(`203.0.113.${i}`, "wrong password 00", fresh)).status);
+  assert.deepEqual(tries, [...Array(8).fill(401), 429]);
+});
 test("other users of the computer can't read the database", { skip: process.platform === "win32" && "Windows has other rules" }, () => {
   assert.equal(statSync(join(blog.dir, "data/inkstead.db")).mode & 0o077, 0);
 });

@@ -60,12 +60,14 @@ const messages = {
 // https. The browser's Origin says so; the proxy's idea of it isn't used.
 const names = { true: "__Secure-inkstead", false: "inkstead" };
 const onHttps = (req) => /^https:/i.test(req.headers.origin || "");
-const cookie = (req, value, maxAge) =>
-  `${names[onHttps(req)]}=${value}; Path=/admin; HttpOnly; SameSite=Lax${onHttps(req) ? "; Secure" : ""}${maxAge === null ? "" : `; Max-Age=${maxAge}`}`;
+const cookie = (req, value, maxAge, what = "") =>
+  `${names[onHttps(req)]}${what}=${value}; Path=/admin; HttpOnly; SameSite=Lax${onHttps(req) ? "; Secure" : ""}${maxAge === null ? "" : `; Max-Age=${maxAge}`}`;
 const sessionOf = (req) => { const c = cookies(req); return auth.findSession(c[names.true]) || auth.findSession(c[names.false]); };
+// A second cookie marks a device that has signed in before, so that strangers can't lock it out. See src/auth.js.
+const deviceOf = (req) => { const c = cookies(req); return c[`${names.true}-device`] || c[`${names.false}-device`]; };
 const newSession = (ctx, userId, remember) => {
-  const { token, maxAge } = auth.startSession(userId, { remember, device: ctx.req.headers["user-agent"] || "Unknown" });
-  return { "set-cookie": cookie(ctx.req, token, maxAge) };
+  const { token, own, maxAge } = auth.startSession(userId, { remember, known: deviceOf(ctx.req), device: ctx.req.headers["user-agent"] || "Unknown" });
+  return { "set-cookie": [cookie(ctx.req, token, maxAge), cookie(ctx.req, own, 365 * 86_400, "-device")] };
 };
 const safeNext = (next) => (/^\/admin(\/[\w\-/%]*)?$/.test(next || "") ? next : "/admin");
 
@@ -210,7 +212,7 @@ export const adminRoutes = [
     show(ctx, "login.njk", { title: "Sign in", next: safeNext(ctx.url.searchParams.get("next")) });
   }],
   ["POST", /^\/admin\/login\/?$/, open("login.njk", "Sign in", async (ctx, form) => {
-    const { userId, needsCode } = await auth.signIn({ ...form, client: clientOf(ctx.req) });
+    const { userId, needsCode } = await auth.signIn({ ...form, client: clientOf(ctx.req), device: deviceOf(ctx.req) });
     const next = safeNext(form.next), remember = form.remember === "on";
     if (needsCode) return show(ctx, "login-code.njk", { title: "Enter your code", ticket: auth.startTicket(userId, { next, remember }) });
     go(ctx, next, newSession(ctx, userId, remember));
@@ -218,7 +220,7 @@ export const adminRoutes = [
   ["GET", /^\/admin\/login\/code$/, (ctx) => go(ctx, "/admin/login")],
   ["POST", /^\/admin\/login\/code$/, open("login-code.njk", "Enter your code", (ctx, form) => {
     if (!auth.findTicket(form.ticket)) return show(ctx, "login.njk", { title: "Sign in", next: "/admin", error: "That took too long. Sign in again." }, 401);
-    const { userId, next, remember } = auth.finishSignIn(form.ticket, { ...form, client: clientOf(ctx.req) });
+    const { userId, next, remember } = auth.finishSignIn(form.ticket, { ...form, client: clientOf(ctx.req), device: deviceOf(ctx.req) });
     go(ctx, form.recovery ? "/admin/account?done=recovered" : next, newSession(ctx, userId, remember));
   })],
   ["POST", /^\/admin\/logout$/, page((ctx) => { auth.endSession(ctx.session.id); go(ctx, "/admin/login", { "set-cookie": cookie(ctx.req, "", 0) }); }, true)],

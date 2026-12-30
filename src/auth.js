@@ -17,9 +17,10 @@ const same = (a, b) => timingSafeEqual(Buffer.from(sha(a), "hex"), Buffer.from(s
 
 const cost = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 let hashing = 0;
-async function derive(password, salt) {
+async function derive(password, salt, own) {
   // Hashing is slow on purpose. A flood of sign-in tries must not use up the whole machine.
-  if (hashing >= 4) throw new UserError("Too many sign-in tries at the moment. Wait a few seconds and try again.", 429);
+  // Two places are kept free for the owner's own devices.
+  if (hashing >= (own ? 6 : 4)) throw new UserError("Too many sign-in tries at the moment. Wait a few seconds and try again.", 429);
   hashing++;
   try { return await new Promise((ok, fail) => scrypt(password.normalize("NFKC"), salt, 32, cost, (e, key) => (e ? fail(e) : ok(key)))); }
   finally { hashing--; }
@@ -28,9 +29,9 @@ async function hashPassword(password) {
   const salt = randomBytes(16);
   return `${salt.toString("base64url")}.${(await derive(password, salt)).toString("base64url")}`;
 }
-async function checkPassword(password, stored) {
+async function checkPassword(password, stored, own) {
   const [salt, key] = stored.split(".").map((s) => Buffer.from(s, "base64url"));
-  return timingSafeEqual(await derive(password, salt), key);
+  return timingSafeEqual(await derive(password, salt, own), key);
 }
 const nobody = `${randomBytes(16).toString("base64url")}.${randomBytes(32).toString("base64url")}`;
 
@@ -41,17 +42,28 @@ function checkNewPassword(password, username = "") {
 }
 
 // ---- Slowing down guesses -------------------------------------------------
-// 8 wrong tries per visitor and 100 overall in 15 minutes. Someone already signed in is not affected.
+// 8 wrong tries per visitor and 100 overall in 15 minutes. The 100 don't count for someone already signed in, nor for a
+// device that has signed in before ("own"), so strangers can't lock the owner out. Such a device has 8 tries of its own.
 
-function checkTries(client) {
+function checkTries(client, own) {
   const since = Date.now() - 15 * minute;
   run("DELETE FROM failures WHERE at < ?", since);
   const mine = get("SELECT count(*) AS n FROM failures WHERE client = ?", client).n;
   const everyone = get("SELECT count(*) AS n FROM failures").n;
-  if (mine >= 8 || everyone >= 100) throw new UserError("Too many wrong tries. Wait 15 minutes and try again.", 429);
+  if (mine >= 8 || (!own && everyone >= 100)) throw new UserError("Too many wrong tries. Wait 15 minutes and try again.", 429);
 }
 // Counted before the slow check, so tries sent at the same moment can't slip past the limit.
-const countTry = (client) => { checkTries(client); return run("INSERT INTO failures VALUES (?, ?)", client, Date.now()).lastInsertRowid; };
+const countTry = (client, own) => { checkTries(client, own); return run("INSERT INTO failures VALUES (?, ?)", client, Date.now()).lastInsertRowid; };
+
+// The browser keeps a random token after each complete sign-in. It opens nothing: password and code are still needed.
+const ownDevice = (token, userId) => (token && userId && get("SELECT 1 FROM devices WHERE token_hash = ? AND user_id = ? AND expires_at > ?", sha(token), userId, Date.now()) ? `device ${sha(token)}` : "");
+function rememberDevice(userId, old) {
+  const token = randomBytes(32).toString("base64url");
+  run("DELETE FROM devices WHERE expires_at < ? OR token_hash = ?", Date.now(), sha(old || ""));
+  run("INSERT INTO devices VALUES (?, ?, ?)", sha(token), userId, Date.now() + 365 * day);
+  run("DELETE FROM devices WHERE user_id = ? AND token_hash NOT IN (SELECT token_hash FROM devices WHERE user_id = ? ORDER BY expires_at DESC LIMIT 20)", userId, userId);
+  return token;
+}
 
 // ---- First admin ----------------------------------------------------------
 
@@ -88,11 +100,12 @@ export async function createAdmin({ code = "", username = "", password = "", cli
 
 // ---- Signing in -----------------------------------------------------------
 
-export async function signIn({ username = "", password = "", client }) {
-  const attempt = countTry(client);
-  const user = get("SELECT * FROM users WHERE username = ?", username.trim());
+export async function signIn({ username = "", password = "", client, device }) {
+  const user = get("SELECT * FROM users WHERE username = ?", username.trim()), own = ownDevice(device, user?.id);
+  if (own) client = own;
+  const attempt = countTry(client, own);
   let good;
-  try { good = await checkPassword(password.slice(0, 1000), user?.password || nobody); }
+  try { good = await checkPassword(password.slice(0, 1000), user?.password || nobody, own); }
   catch (e) { run("DELETE FROM failures WHERE rowid = ?", attempt); throw e; }
   if (!user || !good) throw new UserError("The user name or password isn't right.", 401);
   if (user.totp_secret) { // Not in yet, so earlier wrong tries still count.
@@ -115,14 +128,14 @@ export function startTicket(userId, extra) {
 }
 export const findTicket = (key) => { const t = tickets.get(key); return t && t.expires > Date.now() && t.signIn === signInNow(t.userId) ? t : null; };
 
-export function finishSignIn(key, { code = "", recovery = "", client }) {
+export function finishSignIn(key, { code = "", recovery = "", client, device }) {
   const ticket = findTicket(key), user = ticket && get("SELECT * FROM users WHERE id = ?", ticket.userId);
   if (!user) throw new UserError("That took too long. Sign in again.", 401);
   // Wrong codes also count per account, so using many addresses doesn't help to guess one.
   const account = `account ${user.id}`;
-  checkTries(account);
-  countTry(client);
-  countTry(account);
+  const own = ownDevice(device, user.id);
+  if (own) countTry(client = own, own);
+  else { checkTries(account); countTry(client); countTry(account); }
   if (!(recovery ? mfa.useRecoveryCode(user.id, recovery) : mfa.useCode(user, code))) {
     throw new UserError(recovery ? "That recovery code isn't right, or it was used before." : "That code isn't right. Enter the one the app shows now. Each code works once.", 401);
   }
@@ -131,24 +144,27 @@ export function finishSignIn(key, { code = "", recovery = "", client }) {
   return ticket;
 }
 
-export function startSession(userId, { remember, device }) {
-  const token = randomBytes(32).toString("base64url");
+export function startSession(userId, { remember, device, known }) {
+  const token = randomBytes(32).toString("base64url"), own = rememberDevice(userId, known);
   const life = remember ? 30 * day : 12 * 60 * minute;
   run("DELETE FROM sessions WHERE expires_at < ?", Date.now());
-  run("INSERT INTO sessions (token_hash, user_id, created_at, expires_at, device) VALUES (?, ?, ?, ?, ?)", sha(token), userId, Date.now(), Date.now() + life, device.slice(0, 200));
-  return { token, maxAge: remember ? life / 1000 : null };
+  run("INSERT INTO sessions (token_hash, user_id, created_at, expires_at, device, own_device) VALUES (?, ?, ?, ?, ?, ?)", sha(token), userId, Date.now(), Date.now() + life, device.slice(0, 200), sha(own));
+  return { token, own, maxAge: remember ? life / 1000 : null };
 }
 export const findSession = (token) => token &&
   get("SELECT s.token_hash AS id, s.user_id AS userId, u.username, u.totp_secret <> '' AS mfa FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?", sha(token), Date.now());
 export const sessions = (userId) => all("SELECT * FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC", userId, Date.now());
 export const endSession = (id) => run("DELETE FROM sessions WHERE token_hash = ?", id);
-export const endOtherSessions = (userId, keep) => run("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", userId, keep);
+export function endOtherSessions(userId, keep) {
+  run("DELETE FROM devices WHERE user_id = ? AND token_hash NOT IN (SELECT own_device FROM sessions WHERE token_hash = ?)", userId, keep);
+  run("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", userId, keep);
+}
 
 // Asked again before a change to the sign-in, in case someone finds the panel left open.
 async function confirmPassword(session, current, client) {
-  const attempt = countTry(client);
+  const attempt = countTry(client, true);
   const user = get("SELECT * FROM users WHERE id = ?", session.userId);
-  if (!(await checkPassword(current.slice(0, 1000), user.password))) throw new UserError("The current password isn't right.", 403);
+  if (!(await checkPassword(current.slice(0, 1000), user.password, true))) throw new UserError("The current password isn't right.", 403);
   run("DELETE FROM failures WHERE rowid = ?", attempt);
   return user;
 }
@@ -206,6 +222,7 @@ export async function requireMfa(session, { required = "", current = "" }, clien
 export function revokeEveryone() {
   for (const { id } of all("SELECT id FROM users")) mfa.unlink(id);
   run("DELETE FROM sessions");
+  run("DELETE FROM devices");
   run("DELETE FROM failures");
 }
 

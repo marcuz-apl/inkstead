@@ -21,6 +21,8 @@ db.exec(`
     created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, device TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS recovery_codes (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, PRIMARY KEY (user_id, code_hash)) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS devices (
+    token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS failures (client TEXT NOT NULL, at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS mail (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -49,6 +51,7 @@ for (const [table, column, type] of [
   ["versions", "auto", "INTEGER NOT NULL DEFAULT 0"],
   ["users", "totp_secret", "TEXT NOT NULL DEFAULT ''"], // empty: two-step sign-in is off
   ["users", "totp_step", "INTEGER NOT NULL DEFAULT 0"], // the last code used, so that none works twice
+  ["sessions", "own_device", "TEXT NOT NULL DEFAULT ''"], // the device of the table above that it belongs to
   ["sessions", "new_secret", "TEXT NOT NULL DEFAULT ''"], // while an authenticator app is being linked
 ]) if (!db.prepare("SELECT 1 FROM pragma_table_info(?) WHERE name = ?").get(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 
