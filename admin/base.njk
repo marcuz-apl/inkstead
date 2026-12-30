@@ -26,36 +26,14 @@
       {%- if section == "settings" or section == "account" %}
       <div class="settings-top"><a class="button" href="/admin" aria-label="Leave the settings" title="Leave the settings">{{ ui.icon("back") }}</a><label class="settings-search">{{ ui.icon("search") }}<input type="search" id="settings-search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"><kbd>/</kbd></label></div>
       <nav aria-label="Settings" class="settings-nav" id="settings-nav">
-        <div role="group" aria-labelledby="nav-0">
-          <p class="nav-label" id="nav-0">General settings</p>
-          <a href="/admin/settings/general#blog" data-words="name web address url description">{{ ui.icon("title") }}Title and tagline</a>
-          <a href="/admin/settings/general#time" data-words="date">{{ ui.icon("clock") }}Language and time zone</a>
-          <a href="/admin/settings/profile#author" data-words="author name bio picture">{{ ui.icon("person") }}Your profile</a>
-          <a href="/admin/settings/sharing#sharing" data-words="meta data seo image description">{{ ui.icon("layers") }}Meta data</a>
-          <a href="/admin/settings/navigation#socialLinks" data-words="social links email linkedin x">{{ ui.icon("link") }}Social accounts</a>
-          <a href="/admin/settings/general#counting" data-words="page views count statistics privacy">{{ ui.icon("trend") }}Analytics</a>
+        {%- for g in settingsMenu %}
+        <div role="group" aria-labelledby="nav-{{ g.id }}">
+          <p class="nav-label" id="nav-{{ g.id }}">{{ g.name }}</p>
+          {%- for s in g.items %}
+          <a href="{{ g.url }}#{{ s.id }}" data-words="{{ s.words }}">{{ ui.icon(s.icon) }}{{ s.name }}</a>
+          {%- endfor %}
         </div>
-        <div role="group" aria-labelledby="nav-1">
-          <p class="nav-label" id="nav-1">Site</p>
-          <a href="/admin/settings/design#home" data-words="list cards design">{{ ui.icon("home") }}Home page</a>
-          <a href="/admin/settings/design#hero" data-words="cover picture design">{{ ui.icon("image") }}Hero</a>
-          <a href="/admin/settings/design#look" data-words="design branding logo accent header">{{ ui.icon("brush") }}Design and branding</a>
-          <a href="/admin/settings/design#texts" data-words="design text copyright">{{ ui.icon("horn") }}Announcement and footer</a>
-          <a href="/admin/settings/navigation#menu" data-words="navigation links header">{{ ui.icon("menu") }}Main menu</a>
-          <a href="/admin/settings/navigation#footerMenu" data-words="navigation links">{{ ui.icon("line") }}Footer menu</a>
-        </div>
-        <div role="group" aria-labelledby="nav-2">
-          <p class="nav-label" id="nav-2">Account</p>
-          <a href="/admin/account#password" data-words="sign in">{{ ui.icon("key") }}Password</a>
-          <a href="/admin/account#mfa" data-words="mfa authenticator qr code recovery">{{ ui.icon("shield") }}Two-step sign-in</a>
-          <a href="/admin/account#devices" data-words="sessions sign out">{{ ui.icon("device") }}Signed-in devices</a>
-        </div>
-        <div role="group" aria-labelledby="nav-3">
-          <p class="nav-label" id="nav-3">Advanced</p>
-          <a href="/admin/account#backup" data-words="zip export import restore">{{ ui.icon("download") }}Backup and restore</a>
-          <a href="/admin/settings/design#css" data-words="design style">{{ ui.icon("css") }}Extra CSS</a>
-          <a href="/admin/settings/code#code" data-words="head script html injection">{{ ui.icon("code") }}Added code</a>
-        </div>
+        {%- endfor %}
         <p class="hint" id="settings-none" hidden>No setting found.</p>
       </nav>
       {%- else %}
@@ -84,9 +62,9 @@
         {%- if section != "settings" and section != "account" %}
         {{ item("/admin/settings/general", "Settings", "settings", false) }}
         {%- endif %}
-        <button type="button" class="who" id="who" popovertarget="who-menu">{% if authorImage %}<img class="face" src="{{ authorImage }}" alt="">{% else %}<span class="face" aria-hidden="true">{{ user | first | upper }}</span>{% endif %}<span class="who-name">{{ user }}<small>Inkstead {{ appVersion }}</small></span>{{ ui.icon("updown") }}</button>
+        <button type="button" class="who" id="who" data-name="{{ user }}" popovertarget="who-menu"><img class="face" src="{{ site.authorImage }}" alt=""{% if not site.authorImage %} hidden{% endif %}><span class="face" aria-hidden="true"{% if site.authorImage %} hidden{% endif %}>{{ user | first | upper }}</span><span class="who-name">{{ user }}<small>Inkstead {{ appVersion }}</small></span>{{ ui.icon("updown") }}</button>
         <div popover id="who-menu" class="who-menu" aria-label="Your menu">
-          <a href="/admin/settings/profile">{{ ui.icon("person") }}Your profile</a>
+          <button type="button" id="profile-open">{{ ui.icon("person") }}Your profile</button>
           <form method="post" action="/admin/logout"><button>{{ ui.icon("out") }}Sign out</button></form>
         </div>
       </div>
@@ -101,6 +79,32 @@
     {% block content %}{% endblock %}
   </main>
 {%- if user %}
+  {%- if bodyClass != "editing" and bodyClass != "designing" %}
+  <dialog id="profile" class="profile" aria-labelledby="profile-name">
+    <form id="profile-form" autocomplete="off">
+      <div class="profile-body">
+        <div class="me">
+          <label class="me-picture" title="Choose a picture"><img src="{{ site.authorImage }}" alt=""{% if not site.authorImage %} hidden{% endif %}><span class="face" aria-hidden="true"{% if site.authorImage %} hidden{% endif %}>{{ site.authorName | first | upper }}</span><span class="me-change">{{ ui.icon("upload") }}</span><input type="file" id="profile-file" class="unseen" accept="image/*" aria-label="Choose your picture"></label>
+          <div class="grow"><h2 id="profile-name">{{ site.authorName }}</h2><p class="hint">Signs in as {{ user }}</p><button type="button" class="plain" id="profile-no-picture"{% if not site.authorImage %} hidden{% endif %}>Remove picture</button></div>
+        </div>
+        <input type="hidden" name="authorImage" value="{{ site.authorImage }}">
+        <div class="stack">
+          <label>Full name <input name="authorName" value="{{ site.authorName }}" maxlength="100" required aria-describedby="profile-name-hint"></label>
+          <p class="hint" id="profile-name-hint">Shown on your posts.</p>
+          <label for="profile-slug">Address of your page</label>
+          <div class="joined"><span>/author/</span><input id="profile-slug" name="authorSlug" value="{{ site.authorSlug }}" spellcheck="false"></div>
+          <label>About you <textarea name="authorBio" rows="4" aria-describedby="profile-bio-hint">{{ site.authorBio }}</textarea></label>
+          <p class="hint" id="profile-bio-hint">Shown under every post, with your picture. Leave it empty to show nothing.</p>
+        </div>
+        <ul class="rows">
+          <li><div class="grow"><span class="row-title">Password</span><p class="hint">••••••••••••</p></div><a class="button quiet-button" href="/admin/account#password">Change</a></li>
+          <li><div class="grow"><span class="row-title">Two-step sign-in</span><p class="hint">{{ "On" if mfa else "Off" }}</p></div><a class="button quiet-button" href="/admin/account#mfa">{{ "Manage" if mfa else "Set up" }}</a></li>
+        </ul>
+      </div>
+      <div class="profile-foot"><p class="hint grow" id="profile-state" role="status"></p><button type="button" id="profile-close">Close</button><button class="main">Save</button></div>
+    </form>
+  </dialog>
+  {%- endif %}
   <dialog id="finder" class="finder" aria-label="Search the admin panel">
     <input type="search" id="finder-text" placeholder="Find a post, page, tag or setting" aria-label="Find a post, page, tag or setting" autocomplete="off">
     <ul id="finder-list"></ul>

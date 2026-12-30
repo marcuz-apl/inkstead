@@ -1,17 +1,12 @@
+{#- One page for each group in the menu, and one card for each of its items: see settingsMenu in src/admin.js. -#}
 {% extends "base.njk" %}
 {% import "parts.njk" as ui %}
 {% block content %}
 <div class="narrow">
-{%- if group == "profile" %}
-<header class="me">{% if form.authorImage %}<img src="{{ form.authorImage }}" alt="">{% else %}<span class="face" aria-hidden="true">{{ form.authorName | first | upper }}</span>{% endif %}<div><h1>{{ form.authorName }}</h1><p class="hint"><a href="/author/{{ form.authorSlug | urlencode }}/" target="_blank">/author/{{ form.authorSlug }}/</a></p></div></header>
-{%- else %}
-<h1>{{ heading or title }}</h1>
-{%- endif %}
-<nav class="tabs" aria-label="Settings">
-  {%- for g in groups %}<a href="/admin/settings/{{ g[0] }}"{% if g[0] == group %} aria-current="page"{% endif %}>{{ g[1].title }}</a>{% endfor %}
-</nav>
-<form method="post" action="/admin/settings/{{ group }}" data-watch>
-  {%- if group == "general" %}
+<h1>{{ title }}</h1>
+{{ ui.settingsTabs(settingsMenu, group) }}
+{%- if group == "general" %}
+<form method="post" action="/admin/settings/general" data-watch>
   <section class="sheet" id="blog">
     <h2>Title and tagline</h2>
     <p class="hint">What your blog is called here, in browser tabs, in the feed and in search results.</p>
@@ -25,38 +20,6 @@
     {% call ui.row("language", "Language", "The language you write in, for browsers, screen readers and search engines. It doesn't translate anything: the blog's own words, such as Search, stay in English.") %}<input id="language" name="language" value="{{ form.language }}" required aria-describedby="language-hint">{% endcall %}
     {% call ui.row("timeZone", "Time zone", "For the dates and times shown on the blog and in this panel.") %}<input id="timeZone" name="timeZone" value="{{ form.timeZone }}" required><p class="hint" id="local-time"></p><button type="button" class="plain" id="zone-here" hidden></button>{% endcall %}
   </section>
-  <section class="sheet" id="counting">
-    <h2>Analytics</h2>
-    <p class="hint">Decide what is counted on your blog.</p>
-    <label class="switch"><span>Count page views<small class="hint" id="countViews-hint">One number per page and day. No cookies, and nothing about the visitor is kept.</small></span><input type="hidden" name="countViews" value="no"><input type="checkbox" name="countViews" value="yes"{% if form.countViews != "no" %} checked{% endif %} aria-describedby="countViews-hint"></label>
-  </section>
-  {%- elif group == "profile" %}
-  <section class="sheet" id="author">
-    <h2>Profile</h2>
-    <p class="hint">What your readers see about you.</p>
-    {% call ui.row("authorName", "Full name", "Shown on your posts.") %}<input id="authorName" name="authorName" aria-describedby="authorName-hint" value="{{ form.authorName }}" placeholder="The name chosen at setup">{% endcall %}
-    {% call ui.row("authorSlug", "Address", "The end of the author page's address.") %}<div class="joined"><span>/author/</span><input id="authorSlug" name="authorSlug" value="{{ form.authorSlug }}" placeholder="made-from-the-name" aria-describedby="authorSlug-hint"></div>{% endcall %}
-    {% call ui.row("authorBio", "About you", "Shown under every post. Leave empty to show nothing.", true) %}<textarea id="authorBio" name="authorBio" rows="3" aria-describedby="authorBio-hint">{{ form.authorBio }}</textarea>{% endcall %}
-    {{ ui.imageField("authorImage", form.authorImage, "Picture", "Shown beside the text about you, and at the bottom of the menu here.") }}
-  </section>
-  <section class="sheet" id="signing-in">
-    <h2>Signing in and links</h2>
-    <ul class="rows">
-      <li><div class="grow"><span class="row-title">User name</span><p class="hint">{{ user }}</p></div></li>
-      <li><div class="grow"><span class="row-title">Password</span><p class="hint">••••••••••••</p></div><a class="button quiet-button" href="/admin/account#password">Change</a></li>
-      <li><div class="grow"><span class="row-title">Two-step sign-in</span><p class="hint">{{ "On" if mfa else "Off" }}</p></div><a class="button quiet-button" href="/admin/account#mfa">{{ "Manage" if mfa else "Set up" }}</a></li>
-      <li><div class="grow"><span class="row-title">Social accounts</span><p class="hint">The icons in the footer of your blog.</p></div><a class="button quiet-button" href="/admin/settings/navigation#socialLinks">Edit</a></li>
-    </ul>
-  </section>
-  {%- elif group == "navigation" %}
-  {%- for m in [["menu", "Main menu", "At the left of the header, and in the menu on phones."], ["footerMenu", "Footer menu", "At the left of the footer."], ["socialLinks", "Social accounts", "Icons at the right of the footer. Email, LinkedIn and X have their own icon, and any other address gets a globe. For email, write the address as <code>mailto:you@example.org</code>."]] %}
-  <section class="sheet" id="{{ m[0] }}">
-    <h2 id="{{ m[0] }}-title">{{ m[1] }}</h2>
-    <p class="hint">{{ m[2] | safe }}</p>
-    <label data-menu aria-labelledby="{{ m[0] }}-title">One item per line: Label | address <textarea name="{{ m[0] }}" rows="5" class="mono">{{ form[m[0]] }}</textarea></label>
-  </section>
-  {%- endfor %}
-  {%- elif group == "sharing" %}
   <section class="sheet" id="sharing">
     <h2>Meta data</h2>
     <p class="hint">How it looks in search results and when someone shares it. Each post and page has its own version of this in the editor.</p>
@@ -71,16 +34,88 @@
       </div>
     </div>
   </section>
-  {%- else %}
+  <section class="sheet" id="socialLinks">
+    <h2 id="socialLinks-title">Social accounts</h2>
+    <p class="hint">Icons at the right of the footer. Email, LinkedIn and X have their own icon, and any other address gets a globe. For email, write the address as <code>mailto:you@example.org</code>.</p>
+    <label data-menu aria-labelledby="socialLinks-title">One item per line: Label | address <textarea name="socialLinks" rows="5" class="mono">{{ form.socialLinks }}</textarea></label>
+  </section>
+  <section class="sheet" id="counting">
+    <h2>Analytics</h2>
+    <p class="hint">Decide what is counted on your blog.</p>
+    <label class="switch"><span>Count page views<small class="hint" id="countViews-hint">One number per page and day. No cookies, and nothing about the visitor is kept.</small></span><input type="hidden" name="countViews" value="no"><input type="checkbox" name="countViews" value="yes"{% if form.countViews != "no" %} checked{% endif %} aria-describedby="countViews-hint"></label>
+  </section>
+  {{ ui.saveBar("Save changes") }}
+</form>
+{%- elif group == "site" %}
+<section class="sheet" id="design">
+  <div class="card-head"><div><h2>Design and branding</h2><p class="hint">Opens a window that shows your blog while you change it.</p></div><a class="button" href="/admin/settings/design">Customize</a></div>
+  <ul class="rows">
+    <li><div class="grow"><span class="row-title">Brand</span><p class="hint">Name in the header, logo, icon and colours</p></div><a class="button quiet-button" href="/admin/settings/design#look">Open</a></li>
+    <li><div class="grow"><span class="row-title">Home page</span><p class="hint">The hero picture and its text, and how posts are listed</p></div><a class="button quiet-button" href="/admin/settings/design#hero">Open</a></li>
+    <li><div class="grow"><span class="row-title">Text</span><p class="hint">Announcement at the top, and the text in the footer</p></div><a class="button quiet-button" href="/admin/settings/design#texts">Open</a></li>
+  </ul>
+</section>
+<form method="post" action="/admin/settings/site" class="goes-on" data-watch>
+  <section class="sheet" id="menu">
+    <h2 id="menu-title">Main menu</h2>
+    <p class="hint">At the left of the header, and in the menu on phones.</p>
+    <label data-menu aria-labelledby="menu-title">One item per line: Label | address <textarea name="menu" rows="5" class="mono">{{ form.menu }}</textarea></label>
+  </section>
+  <section class="sheet" id="footerMenu">
+    <h2 id="footerMenu-title">Footer menu</h2>
+    <p class="hint">At the left of the footer.</p>
+    <label data-menu aria-labelledby="footerMenu-title">One item per line: Label | address <textarea name="footerMenu" rows="5" class="mono">{{ form.footerMenu }}</textarea></label>
+  </section>
+  {{ ui.saveBar("Save changes") }}
+</form>
+{%- else %}
+<section class="sheet split" id="backup">
+  <div><h2>Backup and restore</h2><p class="hint">One .zip file with every post, page, image, file and the settings. It holds no passwords, page views or earlier versions of posts.</p></div>
+  <div>
+    <div class="actions"><a class="button" href="/admin/backup">{{ ui.icon("download") }} Download backup</a><label class="button">{{ ui.icon("restore") }} Restore a backup<input type="file" id="restore-file" class="unseen" accept=".zip,application/zip"></label></div>
+    <p class="hint after" id="restore-state" role="status">Restoring replaces the whole blog. You see what is in the file first, and the blog of now is saved.</p>
+    {%- if saved.length %}
+    <h3 class="after">Saved before a restore</h3>
+    <ul class="rows">
+      {%- for b in saved %}
+      <li><div class="grow"><span class="row-title">{{ b.at | dateTime }}</span><p class="hint">{{ b.size | fileSize }}</p></div>
+        <a class="button icon" href="/admin/backups/{{ b.name }}" download="{{ b.name }}" aria-label="Download the backup of {{ b.at | dateTime }}" title="Download">{{ ui.icon("download") }}</a>
+        <form method="post" action="/admin/backups/{{ b.name }}/restore" data-confirm="Go back to the blog as it was on {{ b.at | dateTime }}? The blog of now is saved first."><button class="quiet-button">Restore</button></form></li>
+      {%- endfor %}
+    </ul>
+    <p class="hint after">The last five are kept, in the folder <code>data/backups</code>.</p>
+    {%- endif %}
+  </div>
+</section>
+<section class="sheet" id="css">
+  <div class="card-head"><div><h2>Extra CSS</h2><p class="hint">Your own style rules, added after those of the theme. The Design window shows what they do.</p></div><a class="button" href="/admin/settings/design#css">Open</a></div>
+</section>
+<form method="post" action="/admin/settings/advanced" data-watch>
   <section class="sheet" id="code">
     <h2>Added code</h2>
     <p class="hint">Added to every public page, for example for a statistics service. Anything pasted here can do whatever you can do on this blog, so only use code you trust.</p>
     <label class="spaced">In the head <textarea name="codeHead" rows="8" class="mono" spellcheck="false">{{ form.codeHead }}</textarea></label>
     <label class="spaced">At the end of the page <textarea name="codeFoot" rows="8" class="mono" spellcheck="false">{{ form.codeFoot }}</textarea></label>
   </section>
-  {%- endif %}
   {{ ui.saveBar("Save changes") }}
 </form>
+<dialog id="restore" class="ready" aria-labelledby="restore-title">
+  <h2 id="restore-title">Restore this backup?</h2>
+  <table class="table restore-table">
+    <thead><tr><th scope="col"></th><th scope="col">Now</th><th scope="col">In the backup</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Blog</th><td>{{ site.title }}</td><td data-from="title"></td></tr>
+      <tr><th scope="row">Posts</th><td>{{ now.posts }}</td><td data-from="posts"></td></tr>
+      <tr><th scope="row">Pages</th><td>{{ now.pages }}</td><td data-from="pages"></td></tr>
+      <tr><th scope="row">Images and files</th><td></td><td data-from="media"></td></tr>
+      <tr><th scope="row">Made on</th><td></td><td data-from="at"></td></tr>
+    </tbody>
+  </table>
+  <p>Everything under Now is replaced, settings included. It is saved to a backup first, so you can go back. Your sign-in stays the same.</p>
+  <p class="hint bad-text" id="restore-error" role="alert"></p>
+  <div class="actions"><button type="button" class="main" id="restore-go">Restore</button><button type="button" data-close>Cancel</button></div>
+</dialog>
+{%- endif %}
 </div>
 {{ ui.picker(version) }}
 {%- if group == "general" %}

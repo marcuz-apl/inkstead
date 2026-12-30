@@ -76,7 +76,7 @@ if (restoreFile) {
   $("restore-go").onclick = async () => {
     working = $("restore-go").disabled = true;
     $("restore-go").textContent = "Restoring…";
-    try { await request(`/admin/api/restore/${id}`, { method: "POST" }); id = ""; location.href = "/admin/account?done=restored-blog"; }
+    try { await request(`/admin/api/restore/${id}`, { method: "POST" }); id = ""; location.href = "/admin/settings/advanced?done=restored-blog"; }
     catch (e) { $("restore-error").textContent = e.message; $("restore-go").disabled = false; $("restore-go").textContent = "Restore"; }
     working = false;
   };
@@ -122,12 +122,65 @@ for (const box of document.querySelectorAll("[data-new-password]")) {
   form.addEventListener("submit", () => { first.type = again.type = "password"; }); // or the browser wouldn't offer to save it
 }
 
+// Your profile: a window over the page you are on, which stays as it is.
+const profile = $("profile");
+if (profile) {
+  const form = $("profile-form"), field = form.elements, state = $("profile-state");
+  let saved = "", busy = false;
+  const values = () => ({ authorName: field.authorName.value, authorSlug: field.authorSlug.value, authorBio: field.authorBio.value, authorImage: field.authorImage.value });
+  const say = (text, bad = false) => { state.textContent = text; state.classList.toggle("bad-text", bad); };
+  const face = (holder, url, name) => { // the picture, or the first letter of the name
+    const img = holder.querySelector("img"), letter = holder.querySelector("span.face");
+    if (img) { img.hidden = !url; if (url) img.src = url; }
+    if (letter) { letter.hidden = !!url; letter.textContent = [...name.trim()][0]?.toUpperCase() || "?"; }
+  };
+  const draw = () => { $("profile-name").textContent = field.authorName.value; $("profile-no-picture").hidden = !field.authorImage.value; face(form.querySelector(".me-picture"), field.authorImage.value, field.authorName.value); };
+  const changed = () => JSON.stringify(values()) !== saved;
+  const openProfile = () => { $("who-menu").hidePopover(); if (document.querySelector("dialog[open]")) return; saved = JSON.stringify(values()); say(""); draw(); profile.showModal(); };
+  const leave = () => {
+    if (busy || (changed() && !confirm("Close without saving your changes?"))) return;
+    for (const [k, v] of Object.entries(JSON.parse(saved))) field[k].value = v;
+    profile.close();
+  };
+  $("profile-open").onclick = openProfile;
+  $("profile-close").onclick = leave;
+  profile.addEventListener("cancel", (e) => { e.preventDefault(); leave(); });
+  profile.addEventListener("click", (e) => { if (e.target === profile) leave(); });
+  form.addEventListener("input", () => { draw(); say(""); });
+  $("profile-no-picture").onclick = () => { field.authorImage.value = ""; draw(); say(""); };
+  $("profile-file").onchange = async () => {
+    const [file] = $("profile-file").files;
+    $("profile-file").value = "";
+    if (!file) return;
+    say("Uploading…");
+    try {
+      const f = await uploadFile(file);
+      if (!f.image) throw new Error("That isn't an image a browser can show.");
+      field.authorImage.value = f.url; draw(); say("Press Save to use this picture.");
+    } catch (e) { say(e.message, true); }
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    try {
+      const now = await request("/admin/api/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(values()) });
+      for (const [k, v] of Object.entries(now)) field[k].value = v;
+      saved = JSON.stringify(values());
+      draw(); face($("who"), now.authorImage, $("who").dataset.name); say("Saved.");
+    } catch (error) { say(error.message, true); }
+    busy = false;
+  };
+  if (new URLSearchParams(location.search).has("profile")) { history.replaceState(null, "", location.pathname); openProfile(); }
+}
+
 // Ctrl+K: jump to anything.
 const finder = $("finder");
 if (finder) {
   const places = [["New post", "/admin/posts/new"], ["New page", "/admin/pages/new"], ["Analytics: page views", "/admin"], ["Posts", "/admin/posts"], ["Pages", "/admin/pages"], ["Tags", "/admin/tags"], ["Media: images and files", "/admin/media"], ["Trash", "/admin/trash"],
-    ["Settings: name, language, time zone", "/admin/settings/general"], ["Your profile: name, picture, about you", "/admin/settings/profile"], ["Settings: design, logo, colour, announcement", "/admin/settings/design"], ["Settings: navigation, menu", "/admin/settings/navigation"], ["Settings: hero on the home page", "/admin/settings/design#hero"], ["Settings: footer and social links", "/admin/settings/navigation#footerMenu"], ["Settings: count page views", "/admin/settings/general#counting"], ["Settings: meta data, search and sharing", "/admin/settings/sharing"], ["Settings: code", "/admin/settings/code"],
-    ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Backup and restore", "/admin/account#backup"]];
+    ["Settings: name, language, time zone", "/admin/settings/general"], ["Settings: meta data, search and sharing", "/admin/settings/general#sharing"], ["Settings: social accounts", "/admin/settings/general#socialLinks"], ["Settings: count page views", "/admin/settings/general#counting"],
+    ["Settings: design, logo, colour", "/admin/settings/design"], ["Settings: hero and home page", "/admin/settings/design#hero"], ["Settings: announcement and footer text", "/admin/settings/design#texts"], ["Settings: main menu, navigation", "/admin/settings/site#menu"], ["Settings: footer menu", "/admin/settings/site#footerMenu"], ["Settings: extra CSS", "/admin/settings/design#css"], ["Settings: added code", "/admin/settings/advanced#code"], ["Your profile: name, picture, about you", "/admin/profile"],
+    ["Account, password, devices", "/admin/account"], ["Two-step sign-in (MFA)", "/admin/account#mfa"], ["Backup and restore", "/admin/settings/advanced#backup"]];
   let turn = 0, at = 0;
   const links = () => [...$("finder-list").querySelectorAll("a")];
   const mark = (n) => { const all = links(); if (!all.length) return; at = (n + all.length) % all.length; all.forEach((l, i) => l.classList.toggle("on", i === at)); all[at].scrollIntoView({ block: "nearest" }); };
@@ -233,6 +286,9 @@ for (const box of document.querySelectorAll("[data-menu]")) {
   rows.className = "menu-rows";
   box.after(rows, add);
 }
+// Old bookmarks of cards that are on another page since version 0.5.0. The server doesn't get to see the part after #.
+const movedTo = { "/admin/account#backup": "/admin/settings/advanced#backup", "/admin/settings/site#socialLinks": "/admin/settings/general#socialLinks", "/admin/settings/general#author": "/admin/profile" }[location.pathname + location.hash];
+if (movedTo) location.replace(movedTo);
 // Settings: the menu marks the part you are reading.
 const spy = $("settings-nav");
 if (spy) {
@@ -297,7 +353,7 @@ for (const box of document.querySelectorAll("[data-colour]")) {
 }
 
 // Design: the blog beside the options, with the choices that aren't saved yet.
-const design = $("design");
+const design = document.querySelector("form.design");
 if (design) {
   const stage = $("design-frame"), marks = (name, chosen) => { for (const b of design.querySelectorAll(`[data-${name}]`)) b.setAttribute("aria-pressed", b === chosen); };
   let what = "home", turn = 0, wait, from = 0;

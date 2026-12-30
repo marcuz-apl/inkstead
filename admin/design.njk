@@ -2,7 +2,7 @@
 {% import "parts.njk" as ui %}
 {% set bodyClass = "designing" %}
 {% block content %}
-<form method="post" action="/admin/settings/design" class="design" id="design" data-watch>
+<form method="post" action="/admin/settings/design" class="design" data-watch>
   <div class="stage">
     <div class="stage-bar">
       <div class="pills" role="group" aria-label="Page to show"><button type="button" data-what="home" aria-pressed="true">Home page</button><button type="button" data-what="post" aria-pressed="false">Post</button></div>
@@ -14,7 +14,7 @@
     <iframe id="design-frame" title="Preview of the blog" sandbox="allow-same-origin"></iframe>
   </div>
   <div class="panel">
-    <div class="panel-head"><h1>Design</h1><a class="button quiet-button" href="/admin/settings/general">Close</a><button class="main">Save</button></div>
+    <div class="panel-head"><h1>Design</h1><a class="button quiet-button" href="/admin/settings/site#design">Close</a><button class="main">Save</button></div>
     <p class="hint" data-unsaved hidden>The preview shows your changes. They aren't on the blog until you save.</p>
     <p class="hint bad-text" id="design-error" role="alert"></p>
     <div class="under" role="tablist" aria-label="Design">
@@ -55,7 +55,7 @@
     <h2>Announcement and footer</h2>
     <p class="hint">Text shown on every page.</p>
     {% call ui.row("announcement", "Announcement", "A line at the top of every page. Links work as in a post. Leave empty to hide it.") %}<input id="announcement" name="announcement" value="{{ form.announcement }}" placeholder="New: [read this](/my-post/)" aria-describedby="announcement-hint">{% endcall %}
-    {% call ui.row("footer", "Footer text", ("<code>{year}</code> becomes the current year, and links work as in a post. Leave empty to show the tagline. The links beside it are under <a href=\"/admin/settings/navigation\">Navigation</a>." | safe)) %}<input id="footer" name="footer" value="{{ form.footer }}" placeholder="© {year} {{ form.title }}" aria-describedby="footer-hint">{% endcall %}
+    {% call ui.row("footer", "Footer text", ("<code>{year}</code> becomes the current year, and links work as in a post. Leave empty to show the tagline. The links beside it are under <a href=\"/admin/settings/site#footerMenu\">Navigation</a>." | safe)) %}<input id="footer" name="footer" value="{{ form.footer }}" placeholder="© {year} {{ form.title }}" aria-describedby="footer-hint">{% endcall %}
   </section>
     </div>
     <div role="tabpanel" id="part-extra" aria-labelledby="tab-extra" hidden>

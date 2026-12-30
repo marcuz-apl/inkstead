@@ -21,7 +21,7 @@ const send = async (bytes) => { const r = await blog.post("/admin/api/restore", 
 const yes = (id) => blog.post(`/admin/api/restore/${id}`, "");
 const names = (folder) => readdirSync(join(blog.dir, "data/content", folder), { recursive: true }).map((n) => n.replaceAll("\\", "/")).sort();
 const files = (folder) => names(folder).filter((n) => n.endsWith(".md"));
-const saved = async () => [...(await (await blog.get("/admin/account")).text()).matchAll(/href="\/admin\/backups\/([^"]+)"/g)].map((m) => m[1]);
+const saved = async () => [...(await (await blog.get("/admin/settings/advanced")).text()).matchAll(/href="\/admin\/backups\/([^"]+)"/g)].map((m) => m[1]);
 
 test("a backup brings the blog back, and the blog from before can be brought back too", async () => {
   const old = new Date("2025-03-04T05:06:08Z");

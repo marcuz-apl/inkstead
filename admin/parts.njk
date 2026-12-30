@@ -41,6 +41,13 @@
 </div>
 {% endmacro %}
 
+{#- The groups of the settings, for phones, where the menu is folded away. #}
+{% macro settingsTabs(menu, group) %}
+<nav class="tabs" aria-label="Settings">
+  {%- for g in menu %}<a href="{{ g.url }}"{% if g.id == group %} aria-current="page"{% endif %}>{{ "General" if g.id == "general" else g.name }}</a>{% endfor %}
+</nav>
+{% endmacro %}
+
 {% macro saveBar(label) %}
 <div class="save-bar"><div><p class="hint" data-unsaved hidden>You have changes that aren't saved yet.</p><button class="main">{{ label }}</button></div></div>
 {% endmacro %}

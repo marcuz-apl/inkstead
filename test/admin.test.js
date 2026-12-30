@@ -143,7 +143,7 @@ test("trash and restore", async () => {
 });
 test("settings are checked, saved and used", async () => {
   assert.equal((await blog.form("/admin/settings/general", { title: "" })).status, 400);
-  assert.equal((await blog.form("/admin/settings/navigation", { menu: "Bad | javascript:alert(1)" })).status, 400);
+  assert.equal((await blog.form("/admin/settings/site", { menu: "Bad | javascript:alert(1)" })).status, 400);
   assert.equal((await blog.form("/admin/settings/general", { title: "Renamed & co", url: "https://example.org/x/", tagInfo: "broken" })).status, 303);
   const away = { origin: "https://example.org" }; // the web address just changed
   assert.equal((await blog.form("/admin/settings/design", { customCss: "body{}", accent: "#0b6bcb", home: "cards", announcement: "See [this](/x/)" }, away)).status, 303);
@@ -161,9 +161,9 @@ test("the author is the name chosen at setup, until another one is set", async (
   assert.match(await text("/old/"), /"name":"Tester"/);
   assert.match(await text("/feed.xml"), /<dc:creator>Tester</);
   assert.equal((await blog.get("/author/tester/")).status, 200);
-  await blog.form("/admin/settings/profile", { authorName: "Someone Else", authorSlug: "" });
+  await blog.post("/admin/api/profile", JSON.stringify({ authorName: "Someone Else", authorSlug: "" }));
   assert.match(await text("/old/"), /by <a href="\/author\/someone-else\/">Someone Else<\/a>/);
-  await blog.form("/admin/settings/profile", { authorName: "", authorSlug: "" });
+  await blog.post("/admin/api/profile", JSON.stringify({ authorName: "", authorSlug: "" }));
   assert.match(await text("/old/"), />Tester<\/a>/);
 });
 test("the icon colour can be changed", async () => {
@@ -197,8 +197,9 @@ test("the home page can have a hero, and only the home page", async () => {
 });
 test("the footer text, menu and social links can be changed", async () => {
   const save = (group, form) => blog.form(`/admin/settings/${group}`, form);
-  assert.equal((await save("navigation", { socialLinks: "Bad | javascript:alert(1)" })).status, 400);
-  assert.equal((await save("navigation", { footerMenu: "Terms | /terms/", socialLinks: "Email | mailto:me@example.org\nX | https://x.com/me" })).status, 303);
+  assert.equal((await save("general", { socialLinks: "Bad | javascript:alert(1)" })).status, 400);
+  assert.equal((await save("site", { footerMenu: "Terms | /terms/" })).status, 303);
+  assert.equal((await save("general", { socialLinks: "Email | mailto:me@example.org\nX | https://x.com/me" })).status, 303);
   assert.equal((await save("design", { footer: "© {year} Me & co, [more](/more/)" })).status, 303);
   const footer = (await (await blog.get("/")).text()).match(/<footer[\s\S]*<\/footer>/)[0];
   assert.match(footer, /href="\/terms\/">Terms/);
@@ -206,7 +207,8 @@ test("the footer text, menu and social links can be changed", async () => {
   assert.match(footer, /href="mailto:me@example\.org"[^>]*aria-label="Email"/);
   assert.match(footer, /href="https:\/\/x\.com\/me" target="_blank" rel="me noopener"/); // a new window
   assert.doesNotMatch(footer, /href="mailto:[^>]*target/); // the mail program is one already
-  await save("navigation", { footerMenu: "RSS | /follow/", socialLinks: "" });
+  await save("site", { footerMenu: "RSS | /follow/" });
+  await save("general", { socialLinks: "" });
   await save("design", { footer: "" });
 });
 test("backup is a zip and holds no sign-in data", async () => {
@@ -286,14 +288,14 @@ test("views are counted for people, not for bots", async () => {
 test("added code loosens the rules for public pages only", async () => {
   const csp = async (path) => (await blog.get(path)).headers.get("content-security-policy");
   assert.doesNotMatch(await csp("/"), /script-src[^;]*unsafe-inline/);
-  await blog.form("/admin/settings/code", { codeHead: "<script>1</script>" });
+  await blog.form("/admin/settings/advanced", { codeHead: "<script>1</script>" });
   assert.match(await (await blog.get("/")).text(), /<script>1<\/script>/);
   assert.match(await csp("/"), /script-src[^;]*unsafe-inline/);
   assert.doesNotMatch(await csp("/admin"), /script-src[^;]*unsafe-inline/);
 });
 test("every admin page opens, and asks for a sign-in", async () => {
   await blog.save("post", { title: "Tagged", body: "x", tags: ["Topic"] });
-  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/members", "/media", "?days=365", "?days=x", "/trash", "/account", ...["general", "profile", "design", "navigation", "sharing", "code"].map((g) => `/settings/${g}`)];
+  const pages = ["", "/posts", "/posts?sort=views&featured=yes", "/pages", "/posts/new", "/pages/new", "/tags", "/tags/topic", "/members", "/media", "?days=365", "?days=x", "/trash", "/account", ...["general", "site", "design", "advanced"].map((g) => `/settings/${g}`)];
   for (const p of pages) assert.equal((await blog.get(`/admin${p}`)).status, 200, p);
   for (const p of [...pages, "/backup"]) assert.equal((await blog.get(`/admin${p}`, { cookie: "" })).status, 303, p);
   for (const p of ["find", "media", "versions/post/tagged"]) assert.equal((await blog.get(`/admin/api/${p}`, { cookie: "" })).status, 401, p);
@@ -321,10 +323,10 @@ test("media is sorted into groups, and a file can be moved without changing its 
   const [logo, photo, silicon, clip, tool, face, ...papers] = await Promise.all(["My logo 2.png", "Photo.jpg", "silicon.png", "Clip.MP4", "tool.cmd", "face.png", "a.docx", "b.XLSX", "c.pptx", "d.pdf", "e.md"].map((n) => up(n)));
   assert.deepEqual(await Promise.all([logo, photo, silicon, clip, tool, face].map((f) => group(f.url))), ["system", "posts", "posts", "video", "other", "posts"]);
   for (const f of papers) assert.equal(await group(f.url), "documents", f.url);
-  await blog.form("/admin/settings/profile", { authorImage: face.url });
+  await blog.post("/admin/api/profile", JSON.stringify({ authorImage: face.url }));
   assert.equal(await group(face.url), "system"); // the blog itself shows it
   assert.match(await (await blog.get("/admin/media?group=system")).text(), /face\.png[\s\S]*?title="Your picture"/);
-  await blog.form("/admin/settings/profile", { authorImage: "" });
+  await blog.post("/admin/api/profile", JSON.stringify({ authorImage: "" }));
   const move = (url, to) => blog.form("/admin/media/move", { url, to, group: "posts" });
   assert.equal((await move(photo.url, "system")).headers.get("location"), "/admin/media?group=posts&done=moved-file");
   assert.equal((await move(logo.url, "posts")).status, 303);
@@ -384,6 +386,34 @@ test("files put anywhere by hand are found, and two with one name are reported, 
   rmSync(join(blog.dir, "data/content/posts/2019"), { recursive: true });
   assert.equal((await blog.save("post", { title: "By hand", body: "x", tags: [], oldSlug: "by-hand", slug: "by-hand", hash, date: "2020-03-04T00:00:00Z" })).status, 200);
   assert.ok(existsSync(join(blog.dir, "data/content/posts/2020/03/by-hand.md")) && !existsSync(join(blog.dir, "data/content/posts/my notes")));
+});
+test("the profile is a window of its own, not a part of the settings", async () => {
+  for (const old of ["/admin/profile", "/admin/settings/profile"]) assert.equal((await blog.get(old)).headers.get("location"), "/admin?profile", old);
+  const settings = await (await blog.get("/admin/settings/general")).text();
+  assert.doesNotMatch(settings.match(/id="settings-nav">[\s\S]*?<\/nav>/)[0], /profile/i);
+  assert.match(settings, /<dialog id="profile"/); // opens over every page
+  const save = async (values) => { const r = await blog.post("/admin/api/profile", JSON.stringify(values)); return { status: r.status, ...(await r.json()) }; };
+  let r = await save({ authorName: "Mary <Ann>", authorSlug: "", authorBio: "Writes.", title: "Not from here" });
+  assert.deepEqual([r.status, r.authorName, r.authorSlug, r.title], [200, "Mary <Ann>", "mary-ann", undefined]);
+  assert.doesNotMatch(await (await blog.get("/")).text(), /Not from here/);
+  assert.equal((await blog.get("/author/mary-ann/")).status, 200);
+  assert.equal((await save({ authorSlug: "a/b" })).status, 400);
+  assert.equal((await blog.post("/admin/api/profile", "{}", { cookie: "" })).status, 401);
+  await save({ authorName: "", authorSlug: "", authorBio: "" });
+});
+test("every item of the settings menu is a card on the page of its group, in the same order", async () => {
+  const text = async (url) => (await blog.get(url)).text(), plain = (s) => s.replace(/<[^>]+>/g, "").replace(/\s+(On|Off)$/, "").trim();
+  const nav = (await text("/admin/settings/general")).match(/id="settings-nav">([\s\S]*?)<\/nav>/)[1];
+  const groups = [...nav.matchAll(/class="nav-label"[^>]*>([^<]+)<\/p>([\s\S]*?)<\/div>/g)].map(([, name, items]) => ({ name, items: [...items.matchAll(/<a href="([^"#]+)#([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, url, id, label]) => ({ url, id, label: plain(label) })) }));
+  assert.deepEqual(groups.map((g) => g.name), ["General settings", "Site", "Account", "Advanced"]);
+  for (const { name, items } of groups) {
+    assert.equal(new Set(items.map((i) => i.url)).size, 1, name);
+    const page = (await text(items[0].url)).match(/<main[\s\S]*<\/main>/)[0];
+    assert.equal(plain(page.match(/<h1>([\s\S]*?)<\/h1>/)[1]), name);
+    const cards = [...page.matchAll(/<section class="sheet[^"]*" id="([^"]+)">[\s\S]*?<h2[^>]*>([\s\S]*?)<\/h2>/g)].map(([, id, title]) => [id, plain(title)]);
+    assert.deepEqual(cards, items.map((i) => [i.id, i.label]), name);
+  }
+  for (const [old, now] of [["navigation", "site"], ["sharing", "general#sharing"], ["code", "advanced#code"]]) assert.equal((await blog.get(`/admin/settings/${old}`)).headers.get("location"), `/admin/settings/${now}`);
 });
 test("the scripts of the panel can share a page", () => { // two of them declaring the same name would stop the second
   const read = (name) => readFileSync(join(import.meta.dirname, "../admin/assets", name), "utf8");

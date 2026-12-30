@@ -16,9 +16,32 @@ import { zip } from "./zip.js";
 
 const started = Date.now().toString(36);
 const show = (ctx, name, data = {}, status = 200) =>
-  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
+  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, settingsMenu, mfa: ctx.session?.mfa, counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
 const json = (ctx, value, status = 200) => send(ctx, status, "application/json", JSON.stringify(value), adminHeaders);
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
+
+// The menu of the settings. Each group is one page, and each item is one card on it, with the same name and in the same order.
+// "words" also find it in the search. A test compares this with the pages.
+export const settingsMenu = [
+  { id: "general", name: "General settings", url: "/admin/settings/general", items: [
+    { id: "blog", name: "Title and tagline", icon: "title", words: "name web address url description" },
+    { id: "time", name: "Language and time zone", icon: "clock", words: "date" },
+    { id: "sharing", name: "Meta data", icon: "layers", words: "seo search sharing image description preview" },
+    { id: "socialLinks", name: "Social accounts", icon: "link", words: "links email linkedin x" },
+    { id: "counting", name: "Analytics", icon: "trend", words: "page views count statistics privacy" }] },
+  { id: "site", name: "Site", url: "/admin/settings/site", items: [
+    { id: "design", name: "Design and branding", icon: "brush", words: "home page hero cover picture list cards logo icon colour accent header announcement footer text copyright" },
+    { id: "menu", name: "Main menu", icon: "menu", words: "navigation links header" },
+    { id: "footerMenu", name: "Footer menu", icon: "line", words: "navigation links" }] },
+  { id: "account", name: "Account", url: "/admin/account", items: [
+    { id: "password", name: "Password", icon: "key", words: "sign in" },
+    { id: "mfa", name: "Two-step sign-in", icon: "shield", words: "mfa authenticator qr code recovery" },
+    { id: "devices", name: "Signed-in devices", icon: "device", words: "sessions sign out" }] },
+  { id: "advanced", name: "Advanced", url: "/admin/settings/advanced", items: [
+    { id: "backup", name: "Backup and restore", icon: "download", words: "zip export import" },
+    { id: "css", name: "Extra CSS", icon: "css", words: "design style" },
+    { id: "code", name: "Added code", icon: "code", words: "head script html injection" }] },
+];
 
 const messages = {
   "moved-file": "The file is in the other group now. Its address stays the same.",
@@ -66,7 +89,7 @@ const api = (work) => async (ctx, ...args) => {
   try {
     ctx.session = sessionOf(ctx.req);
     if (!ctx.session) throw new UserError("You are signed out.", 401, "signed-out");
-    if (auth.mustSetUpMfa(ctx.session)) throw new UserError("Set up two-step sign-in first, under Account and backup.", 403);
+    if (auth.mustSetUpMfa(ctx.session)) throw new UserError("Set up two-step sign-in first, under Settings, Account.", 403);
     if (ctx.req.method !== "GET") ownPage(ctx);
     json(ctx, await work(ctx, ...args));
   } catch (e) {
@@ -197,6 +220,14 @@ export const adminRoutes = [
 
   // Posts and pages
   ["GET", /^\/admin\/?$/, page(overviewPage)],
+  // The profile is a window over any page. Its old address opens it over the first one.
+  ["GET", /^\/admin\/(?:settings\/)?profile$/, page((ctx) => go(ctx, "/admin?profile"))],
+  ["POST", /^\/admin\/api\/profile$/, api(async (ctx) => {
+    const form = await readJson(ctx.req);
+    saveSettings(Object.fromEntries(["authorName", "authorSlug", "authorBio", "authorImage"].filter((k) => k in form).map((k) => [k, form[k]])));
+    const { authorName, authorSlug, authorBio, authorImage } = getSettings();
+    return { authorName, authorSlug, authorBio, authorImage };
+  })],
   ["GET", /^\/admin\/members$/, page((ctx) => show(ctx, "members.njk", { title: "Members", section: "members" }))],
   ["GET", /^\/admin\/(posts|pages)\/?$/, page((ctx, section) => listPage(ctx, section))],
   ["GET", /^\/admin\/(posts|pages)\/new$/, page((ctx, section) => editPage(ctx, kindOf[section]))],
@@ -221,7 +252,7 @@ export const adminRoutes = [
   // The whole page as visitors would see it, with changes that aren't saved yet
   ["POST", /^\/admin\/api\/preview\/design$/, api(async (ctx) => {
     const { what, settings } = await readJson(ctx.req);
-    const chosen = Object.fromEntries(settingsGroups.design.keys.filter((k) => typeof settings?.[k] === "string").map((k) => [k, settings[k]]));
+    const chosen = Object.fromEntries(settingsGroups.design.filter((k) => typeof settings?.[k] === "string").map((k) => [k, settings[k]]));
     return { html: withSettings(chosen, () => sitePreview(what)) };
   })],
   ["POST", /^\/admin\/api\/preview\/(post|page)$/, api(async (ctx, kind) => ({ html: postPage(content.unsaved(kind, await readJson(ctx.req))) }))],
@@ -300,10 +331,14 @@ export const adminRoutes = [
 
   // Settings, account and backup
   ["GET", /^\/admin\/settings\/?$/, page((ctx) => go(ctx, "/admin/settings/general"))],
+  // Where these were until version 0.5.0. A browser keeps the part after # by itself.
+  ["GET", /^\/admin\/settings\/navigation$/, page((ctx) => go(ctx, "/admin/settings/site"))],
+  ["GET", /^\/admin\/settings\/sharing$/, page((ctx) => go(ctx, "/admin/settings/general#sharing"))],
+  ["GET", /^\/admin\/settings\/code$/, page((ctx) => go(ctx, "/admin/settings/advanced#code"))],
   ["GET", /^\/admin\/settings\/([a-z]+)$/, page((ctx, group) => settingsPage(ctx, group))],
   ["POST", /^\/admin\/settings\/([a-z]+)$/, page(async (ctx, group) => {
     const all = await readForm(ctx.req);
-    const form = Object.fromEntries((settingsGroups[group]?.keys || []).filter((k) => k in all).map((k) => [k, all[k]]));
+    const form = Object.fromEntries((settingsGroups[group] || []).filter((k) => k in all).map((k) => [k, all[k]]));
     try { saveSettings(form); } catch (e) {
       if (!(e instanceof UserError)) throw e;
       return settingsPage(ctx, group, form, e);
@@ -345,8 +380,8 @@ export const adminRoutes = [
   ["POST", /^\/admin\/api\/restore\/([0-9a-f]{24})\/forget$/, api((ctx, id) => { forget(id); return { ok: true }; })],
   ["GET", /^\/admin\/backups\/([\w-]+\.zip)$/, page((ctx, name) => { sendFile(ctx, savedBackup(name), { cache: "no-store" }); })],
   ["POST", /^\/admin\/backups\/([\w-]+\.zip)\/restore$/, page(async (ctx, name) => {
-    try { await restoreBlog(savedBackup(name)); } catch (e) { if (!(e instanceof UserError)) throw e; return accountPage(ctx, e); }
-    go(ctx, "/admin/account?done=restored-blog#backup");
+    try { await restoreBlog(savedBackup(name)); } catch (e) { if (!(e instanceof UserError)) throw e; return settingsPage(ctx, "advanced", {}, e); }
+    go(ctx, "/admin/settings/advanced?done=restored-blog#backup");
   })],
   ["GET", /^\/admin\/backup$/, page(async (ctx) => {
     ctx.res.writeHead(200, { ...adminHeaders, "content-type": "application/zip", "content-disposition": `attachment; filename="inkstead-${new Date().toISOString().slice(0, 10)}.zip"` });
@@ -363,7 +398,7 @@ function mediaPage(ctx) {
 }
 function accountPage(ctx, error) {
   const devices = auth.sessions(ctx.session.userId).map((s) => ({ name: deviceName(s.device), at: s.created_at, current: s.token_hash === ctx.session.id }));
-  show(ctx, "account.njk", { title: "Account and backup", section: "account", devices, saved: savedBackups(), now: countNow(), mfa: ctx.session.mfa, mfaRequired: auth.mfaRequired(), codesLeft: auth.recoveryCodesLeft(ctx.session), error: error?.message }, error?.status || 200);
+  show(ctx, "account.njk", { title: "Account", section: "account", devices, mfa: ctx.session.mfa, mfaRequired: auth.mfaRequired(), codesLeft: auth.recoveryCodesLeft(ctx.session), error: error?.message }, error?.status || 200);
 }
 function mfaPage(ctx, error) {
   if (ctx.session.mfa) return go(ctx, "/admin/account");
@@ -371,15 +406,15 @@ function mfaPage(ctx, error) {
   show(ctx, "mfa-setup.njk", { title: "Set up two-step sign-in", section: "account", ...auth.mfaSetup(ctx.session), forced, account: ctx.session.username, ...(forced && { user: undefined }), error: error?.message }, error?.status || 200);
 }
 
+// What each settings page saves. The Design window belongs to Site.
 const settingsGroups = {
-  general: { title: "General", heading: "General settings", keys: ["countViews", "title", "description", "url", "language", "timeZone"] },
-  profile: { title: "Your profile", keys: ["authorName", "authorSlug", "authorBio", "authorImage"] },
-  design: { title: "Design", keys: ["headerName", "iconColor", "home", "heroImage", "heroText", "accent", "logo", "icon", "announcement", "footer", "customCss"] },
-  navigation: { title: "Navigation", heading: "Navigation and social accounts", keys: ["menu", "footerMenu", "socialLinks"] },
-  sharing: { title: "Meta data", keys: ["seoTitle", "seoDescription", "shareImage"] },
-  code: { title: "Code", keys: ["codeHead", "codeFoot"] },
+  general: ["title", "description", "url", "language", "timeZone", "seoTitle", "seoDescription", "shareImage", "socialLinks", "countViews"],
+  site: ["menu", "footerMenu"],
+  design: ["headerName", "iconColor", "home", "heroImage", "heroText", "accent", "logo", "icon", "announcement", "footer", "customCss"],
+  advanced: ["codeHead", "codeFoot"],
 };
 function settingsPage(ctx, group, form = {}, error) {
   if (!Object.hasOwn(settingsGroups, group)) throw new UserError("There is no such page in the admin panel.", 404);
-  show(ctx, group === "design" ? "design.njk" : "settings.njk", { title: settingsGroups[group].title, heading: settingsGroups[group].heading, section: "settings", group, mfa: ctx.session.mfa, groups: Object.entries(settingsGroups), form: { ...getSettings(), ...form }, error: error?.message }, error?.status || 200);
+  show(ctx, group === "design" ? "design.njk" : "settings.njk", { title: settingsMenu.find((g) => g.id === group)?.name || "Design", section: "settings", group, form: { ...getSettings(), ...form },
+    ...(group === "advanced" && { saved: savedBackups(), now: countNow() }), error: error?.message }, error?.status || 200);
 }
