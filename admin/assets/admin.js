@@ -307,6 +307,17 @@ if (spy) {
   addEventListener("scroll", markPart, { passive: true });
   choose();
 }
+// Require two-step sign-in: the switch asks for the password before anything changes.
+const require2 = document.querySelector("[data-require]");
+if (require2) {
+  const box = require2.elements.required, saved = require2.dataset.require === "yes", ask = require2.querySelector("[data-confirm-switch]"), cancel = require2.querySelector("[data-cancel]"), next = require2.querySelector("[data-next]");
+  const show = () => { const other = box.checked !== saved; ask.hidden = !other; if (next) next.hidden = !box.checked; return other; };
+  cancel.hidden = false;
+  box.onchange = () => { if (show()) require2.elements.current.focus(); };
+  cancel.onclick = () => { box.checked = saved; require2.elements.current.value = ""; show(); box.focus(); };
+  box.checked = saved; // a browser may bring back a switch that was never saved
+  show();
+}
 // Settings: find one by name, also with the "/" key.
 const settingsSearch = $("settings-search");
 if (settingsSearch) {

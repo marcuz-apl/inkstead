@@ -489,6 +489,11 @@ summary { cursor: pointer; }
 .action:last-child > summary { padding-bottom: 0; }
 .action[open]:last-child > summary { padding-bottom: .8rem; }
 .ask { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; padding-bottom: 1.1rem; }
+.require { border-top: 1px solid var(--card-line, var(--line)); }
+.require .switch { margin: 0; padding: .9rem 0; }
+.require .switch small { max-width: 38rem; }
+.require .ask { padding: .2rem 0 .4rem; }
+.require .ask .hint { flex-basis: 100%; }
 .ask label { flex: 0 1 17rem; }
 
 h3 { margin: 0; font-size: .875rem; font-weight: 600; }

@@ -36,7 +36,7 @@
     </details>
     <details class="action"><summary>Turn off two-step sign-in</summary>
       {%- if mfaRequired %}
-      <p>It is required for everyone at the moment. Make it optional below first.</p>
+      <p>It is required for everyone at the moment. Switch that off below first.</p>
       {%- else %}
       <p>Your password alone will be enough to sign in.</p>
       {{ ask("off", "Turn off", "danger", user) }}
@@ -45,19 +45,16 @@
     {%- else %}
     <p class="first"><a class="button main" href="/admin/account/mfa">Set up with a QR code</a></p>
     {%- endif %}
-    <details class="action"><summary>Require it for everyone <span class="hint">{{ "Yes" if mfaRequired else "No" }}</span></summary>
-      {%- if mfaRequired %}
-      <p>Everyone who signs in must have two-step sign-in. If you make it optional, each person can turn it off.</p>
-      {{ ask("require", "Make it optional", "", user) }}
-      {%- else %}
-      <p>Anyone without two-step sign-in must set it up before they can use the panel.{% if not mfa %} That includes you: the QR code comes next.{% endif %}</p>
-      <form method="post" action="/admin/account/mfa/require" class="ask">
-        <input type="hidden" name="username" value="{{ user }}" autocomplete="username"><input type="hidden" name="required" value="yes">
-        <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
-        <button>Require it</button>
-      </form>
-      {%- endif %}
-    </details>
+    <form method="post" action="/admin/account/mfa/require" class="require" data-require="{{ 'yes' if mfaRequired }}">
+      <input type="hidden" name="username" value="{{ user }}" autocomplete="username">
+      <label class="switch"><span>Require it for everyone<small class="hint" id="require-hint">Nobody can use this panel without it, and nobody can turn it off. That matters most once a blog has several users. For you alone it means that it stays on, and that you set it up again after a password reset.</small></span><input type="checkbox" name="required" value="yes"{% if mfaRequired %} checked{% endif %} aria-describedby="require-hint"></label>
+      <div class="ask" data-confirm-switch>
+        <label>Current password, to confirm <input type="password" name="current" autocomplete="current-password" required></label>
+        <button class="main">Save</button>
+        <button type="button" class="quiet-button" data-cancel hidden>Cancel</button>
+        {%- if not mfa %}<p class="hint" data-next hidden>You don't have it yet, so the QR code comes next.</p>{% endif %}
+      </div>
+    </form>
   </div>
 </section>
 <section class="sheet split" id="devices">
