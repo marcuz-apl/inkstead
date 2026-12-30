@@ -36,24 +36,32 @@ export function readResults(line) {
 const same = (a, b) => timingSafeEqual(...[a, b].map((t) => createHash("sha256").update(t.normalize("NFKC").toLowerCase()).digest()));
 
 // The top of an email: { sender, subject } when all is well, { sender, subject, reason } when not.
-// "subject" never holds the secret word.
-export async function checkSender(head, { sender: allowed, secret, checker }) {
+// "subject" never holds the secret word. "verdict" is what Resend found out about the sender, or null. Without it,
+// the line of the mail server at the top of the email counts.
+export async function checkSender(head, { sender: allowed, secret, checker, verdict }) {
   const mail = await PostalMime.parse(head), of = (key) => mail.headers.filter((h) => h.key === key).map((h) => h.value);
   const people = of("from").flatMap((v) => addressParser(v, { flatten: true })), sender = clean(people[0]?.address).toLowerCase().slice(0, 200);
   const no = (reason, extra = {}) => ({ sender: sender || "Unknown sender", subject: "", reason, ...extra });
   if (of("from").length !== 1 || people.length !== 1) return no("It has no sender, or more than one.");
   if (sender !== allowed.toLowerCase()) return no("This isn't your address.");
 
-  // Only the topmost line counts: the receiving server puts its own above anything the sender wrote.
-  const [line] = of("authentication-results"), { server, results } = readResults(line || "");
-  if (!line) return no("The mail server didn't say whether the sender is real.");
-  if (!within(server, checker.toLowerCase())) return no(checker ? "The check of the sender didn't come from your mail server." : "Your mail server isn't named yet, so its check of the sender can't be trusted. If you sent this email yourself, put this name in the field Name of your mail server.", { server: clean(server).slice(0, 100) });
-  const domain = sender.split("@").pop(), about = (method) => results.filter((r) => r.method === method);
-  const dmarc = about("dmarc"), dkim = about("dkim").some((r) => {
-    const by = r.props["header.d"] || (r.props["header.i"] || "").split("@").pop();
-    return r.result === "pass" && by.includes(".") && within(domain, by);
-  });
-  if (dmarc.length ? !dmarc.every((r) => r.result === "pass" && (!r.props["header.from"] || r.props["header.from"] === domain)) : !dkim) return no("The sender could not be proved to be real.");
+  const domain = sender.split("@").pop();
+  if (verdict !== undefined) {
+    // "gray" for DMARC means that the domain has no rule for it. Then its signature decides, and "pass" there means that it is of the same domain.
+    if (!verdict?.dmarc) return no("Resend didn't say whether the sender is real.");
+    if (verdict.dmarc !== "pass" && !(verdict.dmarc === "gray" && verdict.dkim === "pass")) return no("The sender could not be proved to be real.");
+  } else {
+    // Only the topmost line counts: the receiving server puts its own above anything the sender wrote.
+    const [line] = of("authentication-results"), { server, results } = readResults(line || "");
+    if (!line) return no("The mail server didn't say whether the sender is real.");
+    if (!within(server, checker.toLowerCase())) return no(checker ? "The check of the sender didn't come from your mail server." : "Your mail server isn't named yet, so its check of the sender can't be trusted. If you sent this email yourself, put this name in the field Name of your mail server.", { server: clean(server).slice(0, 100) });
+    const about = (method) => results.filter((r) => r.method === method);
+    const dmarc = about("dmarc"), dkim = about("dkim").some((r) => {
+      const by = r.props["header.d"] || (r.props["header.i"] || "").split("@").pop();
+      return r.result === "pass" && by.includes(".") && within(domain, by);
+    });
+    if (dmarc.length ? !dmarc.every((r) => r.result === "pass" && (!r.props["header.from"] || r.props["header.from"] === domain)) : !dkim) return no("The sender could not be proved to be real.");
+  }
 
   // The secret word is the first or the last word of the subject
   const words = clean(mail.subject).split(/\s+/).filter(Boolean);

@@ -1,5 +1,6 @@
 // A stand-in for a mail server: one inbox, IMAP over TLS, with a certificate made for this run.
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { createServer as createHttps } from "node:https";
 import { createServer } from "node:tls";
 
 const der = (tag, ...parts) => { const body = Buffer.concat(parts.map((p) => Buffer.from(p))), n = body.length; return Buffer.concat([Buffer.from(n < 128 ? [tag, n] : n < 256 ? [tag, 0x81, n] : [tag, 0x82, n >> 8, n & 255]), body]); };
@@ -48,6 +49,34 @@ export async function mailbox({ user, password, tls }) {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   return { port: server.address().port, seen, renumber: () => { validity++; }, deliver: (raw, size) => { mails.push({ uid: next++, raw, size }); }, stop: () => { for (const s of sockets) s.destroy(); return new Promise((r) => server.close(r)); } };
+}
+
+// A stand-in for Resend: the list of emails that came in, one of them, and the original for download.
+export async function resend({ key, tls }) {
+  const mails = [], seen = [];
+  let base, down = 0;
+  const server = createHttps(tls, (req, res) => {
+    const url = new URL(req.url, base), say = (status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+    seen.push({ method: req.method, path: url.pathname, query: url.searchParams, key: req.headers.authorization });
+    if (url.pathname.startsWith("/raw/")) { const m = mails.find((x) => x.id === url.pathname.slice(5)); res.writeHead(m.gone ? 404 : 200); return res.end(m.source); }
+    if (!req.headers["user-agent"]) return say(403, { message: "1010" });
+    if (down) return say(down, { message: "Oops" });
+    if (req.headers.authorization === "Bearer re_sending") return say(401, { name: "restricted_api_key", message: "This API key is restricted to only send emails." });
+    if (req.headers.authorization !== `Bearer ${key}`) return say(400, { name: "validation_error", message: "API key is invalid" });
+    const id = url.pathname.match(/^\/emails\/receiving\/(.+)$/)?.[1];
+    if (id) { const m = mails.find((x) => x.id === id); return m.quota ? say(403, { name: "email_above_quota" }) : say(200, { ...m.row, authentication: m.authentication, raw: m.noRaw ? null : { download_url: `${base}/raw/${id}` } }); }
+    const from = Date.parse(url.searchParams.get("start_date") || 0), all = mails.filter((m) => Date.parse(m.row.created_at) >= from).map((m) => m.row).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    const limit = Number(url.searchParams.get("limit")), at = url.searchParams.has("after") ? all.findIndex((m) => m.id === url.searchParams.get("after")) + 1 : 0;
+    say(200, { object: "list", has_more: at + limit < all.length, data: all.slice(at, at + limit) });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  base = `https://localhost:${server.address().port}`;
+  return { base, seen, fail: (status) => { down = status; }, stop: () => { server.closeAllConnections(); return new Promise((r) => server.close(r)); },
+    deliver: (source, { authentication = { spf: "pass", dkim: "pass", dmarc: "pass" }, to = ["post@blog.example"], at = Date.now(), from = "me@example.org", ...more } = {}) => {
+      const id = randomBytes(8).toString("hex");
+      mails.push({ id, source, authentication, ...more, row: { id, to, from, cc: [], bcc: [], subject: "x", created_at: new Date(at).toISOString() } });
+      return id;
+    } };
 }
 
 // An email as it lies in the mailbox, with the line of the receiving server at the top.

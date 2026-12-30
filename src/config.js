@@ -1,10 +1,20 @@
-// Where things are. Every value can be changed with an environment variable.
+// Where things are. Every value can be changed with an environment variable, or in the file .env.
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { parseEnv } from "node:util";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const dir = (name, fallback) => resolve(process.env[name] || join(root, fallback));
+
+// Read again each time, so the settings for email posting work without a restart. The values stay out of process.env,
+// where every program that the blog starts would get them too.
+const envFile = resolve(process.env.ENV_FILE || join(root, ".env"));
+export function env(name) {
+  if (process.env[name]) return process.env[name];
+  try { return parseEnv(readFileSync(envFile, "utf8").replace(/^\uFEFF/, ""))[name] || ""; }
+  catch (e) { if (e.code !== "ENOENT") console.error(`The file ${envFile} can't be read (${e.code}).`); return ""; }
+}
+const dir = (name, fallback) => resolve(env(name) || join(root, fallback));
 
 export const appVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 
@@ -23,13 +33,13 @@ export function contentHome(data, old, mayMove) {
 }
 
 export const config = {
-  host: process.env.HOST || "127.0.0.1", // only this computer; use 0.0.0.0 inside Docker
-  port: Number(process.env.PORT || 4080),
+  host: env("HOST") || "127.0.0.1", // only this computer; use 0.0.0.0 inside Docker
+  port: Number(env("PORT") || 4080),
   dataDir,
-  contentDir: process.env.CONTENT_DIR ? dir("CONTENT_DIR") : contentHome(dataDir, join(root, "content"), !process.env.DATA_DIR),
+  contentDir: env("CONTENT_DIR") ? dir("CONTENT_DIR") : contentHome(dataDir, join(root, "content"), !env("DATA_DIR")),
   themeDir: dir("THEME_DIR", "theme"),
   adminDir: join(root, "admin"),
-  maxUploadBytes: Number(process.env.MAX_UPLOAD_MB || 50) * 1024 * 1024,
+  maxUploadBytes: Number(env("MAX_UPLOAD_MB") || 50) * 1024 * 1024,
 };
 
 for (const d of [config.dataDir, ...["posts", "pages", "images", "files", ".trash"].map((n) => join(config.contentDir, n))]) {

@@ -27,7 +27,7 @@ export async function start(files = {}, env = {}) {
   };
   const put = (name, text) => { const p = where(name); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, text); };
   for (const [name, text] of Object.entries(files)) put(name, text);
-  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: String(await freePort()), HOST: "127.0.0.1", DATA_DIR: join(dir, "data"), CONTENT_DIR: "", ...env } });
+  const child = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, PORT: String(await freePort()), HOST: "127.0.0.1", DATA_DIR: join(dir, "data"), CONTENT_DIR: "", ENV_FILE: join(dir, ".env"), RESEND_API_KEY: "", ...env } });
   let log = "";
   child.stderr.on("data", (d) => (log += d));
   const base = await new Promise((ok, fail) => {

@@ -433,7 +433,8 @@ if (design) {
 // ---- Email posting --------------------------------------------------------
 if ($("mail-form")) {
   const form = $("mail-form"), said = $("mail-said"), test = $("mail-test"), make = $("mail-make");
-  test.hidden = make.hidden = false;
+  test.hidden = false;
+  if (make) make.hidden = false;
   test.onclick = async () => {
     said.classList.remove("bad-text"); said.textContent = "Connecting…"; test.disabled = true;
     try { said.textContent = (await request("/admin/api/email/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) })).message; }
@@ -441,7 +442,7 @@ if ($("mail-form")) {
     test.disabled = false;
   };
   // Without letters and numbers that look alike
-  make.onclick = () => {
+  if (make) make.onclick = () => {
     const signs = "abcdefghjkmnpqrstuvwxyz23456789", bytes = crypto.getRandomValues(new Uint8Array(16));
     $("mail-secret").value = [...bytes].map((n) => signs[n % signs.length]).join("").replace(/(.{4})(?=.)/g, "$1-");
     $("mail-secret").focus(); $("mail-secret").select();

@@ -10,3 +10,4 @@ data/
 # Backups and local settings
 *.zip
 .env*
+!.env.example
