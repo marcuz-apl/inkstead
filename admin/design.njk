@@ -62,7 +62,12 @@
   <section id="css">
     <h2>Extra CSS</h2>
     <p class="hint">Added after the theme's own style. For bigger changes, edit the files in the <code>theme</code> folder.</p>
-    <textarea name="customCss" rows="8" class="mono" spellcheck="false" aria-label="Extra CSS">{{ form.customCss }}</textarea>
+    <div class="example" data-example><textarea name="customCss" rows="12" class="mono" spellcheck="false" aria-label="Extra CSS" placeholder="/* Larger text in posts */
+.prose { font-size: 1.2rem; }
+
+/* Rounded pictures in posts */
+.prose img { border-radius: 12px; }">{{ form.customCss }}</textarea>
+    <button type="button" class="plain" hidden>Put the example in the box</button></div>
   </section>
     </div>
   </div>

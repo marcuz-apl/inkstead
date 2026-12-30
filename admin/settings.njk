@@ -76,14 +76,14 @@
   <div><h2>Backup and restore</h2><p class="hint">One .zip file with every post, page, image, file and the settings. It holds no passwords, page views or earlier versions of posts.</p></div>
   <div>
     <div class="actions"><a class="button" href="/admin/backup">{{ ui.icon("download") }} Download backup</a><label class="button">{{ ui.icon("restore") }} Restore a backup<input type="file" id="restore-file" class="unseen" accept=".zip,application/zip"></label></div>
-    <p class="hint after" id="restore-state" role="status">Restoring replaces the whole blog. You see what is in the file first, and the blog of now is saved.</p>
+    <p class="hint after" id="restore-state" role="status">Restoring replaces the whole blog. You see what is in the file first, and your current blog is saved before anything changes.</p>
     {%- if saved.length %}
     <h3 class="after">Saved before a restore</h3>
     <ul class="rows">
       {%- for b in saved %}
       <li><div class="grow"><span class="row-title">{{ b.at | dateTime }}</span><p class="hint">{{ b.size | fileSize }}</p></div>
         <a class="button icon" href="/admin/backups/{{ b.name }}" download="{{ b.name }}" aria-label="Download the backup of {{ b.at | dateTime }}" title="Download">{{ ui.icon("download") }}</a>
-        <form method="post" action="/admin/backups/{{ b.name }}/restore" data-confirm="Go back to the blog as it was on {{ b.at | dateTime }}? The blog of now is saved first."><button class="quiet-button">Restore</button></form></li>
+        <form method="post" action="/admin/backups/{{ b.name }}/restore" data-confirm="Go back to the blog as it was on {{ b.at | dateTime }}? Your current blog is saved first."><button class="quiet-button">Restore</button></form></li>
       {%- endfor %}
     </ul>
     <p class="hint after">The last five are kept, in the folder <code>data/backups</code>.</p>
@@ -93,9 +93,29 @@
 <form method="post" action="/admin/settings/advanced" class="goes-on" data-watch>
   <section class="sheet" id="code">
     <h2>Added code</h2>
-    <p class="hint">Added to every public page, for example for a statistics service. Anything pasted here can do whatever you can do on this blog, so only use code you trust.</p>
-    <label class="spaced">In the head <textarea name="codeHead" rows="8" class="mono" spellcheck="false">{{ form.codeHead }}</textarea></label>
-    <label class="spaced">At the end of the page <textarea name="codeFoot" rows="8" class="mono" spellcheck="false">{{ form.codeFoot }}</textarea></label>
+    <p class="hint">Added to every public page, for example for a statistics service. Anything pasted here can do whatever you can do on this blog, so only use code you trust. The grey text is an example. It does nothing until you put your own in the box and save.</p>
+    <div class="spaced example" data-example>
+      <label for="codeHead">In the head</label>
+      <p class="hint" id="codeHead-hint">For what must be there before the page shows: proof that the blog is yours, statistics, fonts.</p>
+      <textarea id="codeHead" name="codeHead" rows="9" class="mono" spellcheck="false" aria-describedby="codeHead-hint" placeholder="&lt;!-- Proves to Google that this blog is yours --&gt;
+&lt;meta name=&quot;google-site-verification&quot; content=&quot;the-code-google-gives-you&quot;&gt;
+
+&lt;!-- A visitor statistics service --&gt;
+&lt;script defer src=&quot;https://statistics.example.com/script.js&quot; data-website-id=&quot;your-id&quot;&gt;&lt;/script&gt;">{{ form.codeHead }}</textarea>
+      <button type="button" class="plain" hidden>Put the example in the box</button>
+    </div>
+    <div class="spaced example" data-example>
+      <label for="codeFoot">At the end of the page</label>
+      <p class="hint" id="codeFoot-hint">For small scripts that work with what is on the page.</p>
+      <textarea id="codeFoot" name="codeFoot" rows="9" class="mono" spellcheck="false" aria-describedby="codeFoot-hint" placeholder="&lt;!-- Links to other websites in a post open in a new tab --&gt;
+&lt;script&gt;
+  for (const link of document.querySelectorAll(&#x27;.prose a[href^=&quot;http&quot;]&#x27;)) {
+    link.target = &quot;_blank&quot;;
+    link.rel = &quot;noopener&quot;;
+  }
+&lt;/script&gt;">{{ form.codeFoot }}</textarea>
+      <button type="button" class="plain" hidden>Put the example in the box</button>
+    </div>
   </section>
   {{ ui.saveBar("Save changes") }}
 </form>

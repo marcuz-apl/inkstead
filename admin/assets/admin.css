@@ -237,6 +237,9 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .sheet > h2 + :is(ul, fieldset) { margin-top: 1rem; }
 .sheet.flush { padding: 0; }
 .spaced { margin-top: 1.25rem; }
+.example textarea { display: block; margin-top: .5rem; }
+.example button { margin-top: .5rem; font-size: .8125rem; font-weight: 500; }
+.panel section > .hint + .example { margin-top: 1.1rem; }
 .notice { display: flex; align-items: center; gap: .75rem; margin: 0 0 1.25rem; padding: .7rem 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
 .notice.good { background: color-mix(in srgb, var(--good) 9%, var(--paper)); border-color: color-mix(in srgb, var(--good) 28%, transparent); }
 .notice.good > .i { color: var(--good); }

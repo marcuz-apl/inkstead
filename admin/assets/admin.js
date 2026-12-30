@@ -318,6 +318,14 @@ if (require2) {
   box.checked = saved; // a browser may bring back a switch that was never saved
   show();
 }
+// Code boxes: the grey example can be put in the box to start from. It is saved only with the rest.
+for (const box of document.querySelectorAll("[data-example]")) {
+  const area = box.querySelector("textarea"), use = box.querySelector("button");
+  const show = () => { use.hidden = !!area.value; };
+  area.addEventListener("input", show);
+  use.onclick = () => { area.value = area.placeholder; area.dispatchEvent(new Event("input", { bubbles: true })); area.focus(); area.setSelectionRange(0, 0); };
+  show();
+}
 // Settings: find one by name, also with the "/" key.
 const settingsSearch = $("settings-search");
 if (settingsSearch) {
