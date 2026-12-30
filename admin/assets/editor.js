@@ -194,7 +194,7 @@ async function preview() {
     if (page) { page.innerHTML = html; follow(); }
   } catch { /* the save button reports connection trouble */ }
 }
-frame.srcdoc = `<!doctype html><base target="_blank"><link rel="stylesheet" href="${site.style}"><link rel="stylesheet" href="/custom.css"><style>body { display: block; min-height: 0; padding: 1.25rem 1.5rem; }</style><body><div class="prose" id="prose"></div>`;
+frame.srcdoc = withLook(`<!doctype html><html><base target="_blank"><link rel="stylesheet" href="${site.style}"><link rel="stylesheet" href="/custom.css"><style>body { display: block; min-height: 0; padding: 1.25rem 1.5rem; }</style><body><div class="prose" id="prose"></div>`);
 frame.addEventListener("load", preview);
 
 // Keeps the preview roughly beside the text.
@@ -213,7 +213,7 @@ function setView(view) {
 for (const b of document.querySelectorAll("button[data-view]")) b.onclick = () => setView(b.dataset.view);
 
 // The whole page, with changes that aren't saved yet.
-const draw = async (into, value) => { into.srcdoc = (await request(`/admin/api/preview/${state.kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) })).html; };
+const draw = async (into, value) => { into.srcdoc = withLook((await request(`/admin/api/preview/${state.kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) })).html); };
 $("see").onclick = async () => { $("full").showModal(); try { await draw($("full-frame"), read()); } catch (e) { $("full").close(); banner(e.message); } };
 for (const b of document.querySelectorAll("[data-width]")) b.onclick = () => {
   $("full-frame").style.width = b.dataset.width;

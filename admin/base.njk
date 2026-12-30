@@ -8,6 +8,7 @@
   {%- set mark = site.icon or '/icon.svg?v=' + version + site.iconColor | replace('#', '-') %}
   <link rel="icon" href="{{ mark }}">
   <link rel="stylesheet" href="/admin/assets/admin.css?v={{ version }}">
+  <script src="/theme/look.js?v={{ version }}"></script>
   <script src="/admin/assets/admin.js?v={{ version }}" defer></script>
 </head>
 <body class="{{ bodyClass or ('' if user else 'door') }}{% if user and (section == "settings" or section == "account") %} in-settings{% endif %}">

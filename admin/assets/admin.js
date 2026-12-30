@@ -10,6 +10,8 @@ async function request(url, options = {}) {
 }
 const uploadFile = (file) => request(`/admin/api/upload?name=${encodeURIComponent(file.name || "image.png")}`, { method: "POST", body: file, headers: { "content-type": "application/octet-stream" } });
 
+// A preview has no scripts of its own, so it is told which colours are in use here.
+const withLook = (html) => html.replace("<html", () => `<html data-js${document.documentElement.dataset.look ? ` data-look="${document.documentElement.dataset.look}"` : ""}`);
 document.addEventListener("submit", (e) => { const text = e.target.dataset.confirm; if (text && !confirm(text)) e.preventDefault(); });
 document.addEventListener("change", (e) => { if ("autosubmit" in e.target.dataset) e.target.form.requestSubmit(); });
 document.addEventListener("click", async (e) => {
@@ -255,7 +257,7 @@ if (design) {
       if (mine !== turn) return;
       $("design-error").textContent = "";
       from = stage.contentWindow?.scrollY || 0;
-      stage.srcdoc = html;
+      stage.srcdoc = withLook(html);
     } catch (e) { if (mine === turn) $("design-error").textContent = e.message; }
   };
   stage.addEventListener("load", () => {
