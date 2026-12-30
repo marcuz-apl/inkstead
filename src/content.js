@@ -6,6 +6,7 @@ import { isMap, parseDocument } from "yaml";
 import { config } from "./config.js";
 import { all, get, run, transaction } from "./db.js";
 import { UserError } from "./errors.js";
+import { withoutHiddenData } from "./photo.js";
 import { plainText, render, renderInline, summary } from "./markdown.js";
 
 export const kinds = { post: "posts", page: "pages" };
@@ -452,6 +453,7 @@ export function media() {
 
 export function addMedia(name, bytes) {
   if (!bytes.length) throw new UserError("That file is empty.");
+  bytes = withoutHiddenData(bytes);
   const ext = extname(name).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 20);
   let stem = slugify(basename(name, extname(name))) || "file";
   if (reserved.test(stem)) stem = `file-${stem}`;
