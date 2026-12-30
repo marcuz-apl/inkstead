@@ -29,7 +29,7 @@ export const settingsMenu = [
     { id: "sharing", name: "Meta data", icon: "layers", words: "seo search sharing image description preview" },
     { id: "socialLinks", name: "Social accounts", icon: "link", words: "links email linkedin x" },
     { id: "counting", name: "Analytics", icon: "trend", words: "page views count statistics privacy" }] },
-  { id: "site", name: "Site", url: "/admin/settings/site", items: [
+  { id: "site", name: "Site design", url: "/admin/settings/site", items: [
     { id: "design", name: "Design and branding", icon: "brush", words: "home page hero cover picture list cards logo icon colour accent header announcement footer text copyright" },
     { id: "menu", name: "Main menu", icon: "menu", words: "navigation links header" },
     { id: "footerMenu", name: "Footer menu", icon: "line", words: "navigation links" }] },
@@ -406,7 +406,7 @@ function mfaPage(ctx, error) {
   show(ctx, "mfa-setup.njk", { title: "Set up two-step sign-in", section: "account", ...auth.mfaSetup(ctx.session), forced, account: ctx.session.username, ...(forced && { user: undefined }), error: error?.message }, error?.status || 200);
 }
 
-// What each settings page saves. The Design window belongs to Site.
+// What each settings page saves. The Design window belongs to Site design.
 const settingsGroups = {
   general: ["title", "description", "url", "language", "timeZone", "seoTitle", "seoDescription", "shareImage", "socialLinks", "countViews"],
   site: ["menu", "footerMenu"],

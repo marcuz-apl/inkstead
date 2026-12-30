@@ -74,7 +74,7 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 - Media sorts files into System (logos, icons and pictures of the blog itself), Posts, Video, Documents and Other. Moving a file to another group never changes its address.
 - The video button in the editor uploads a video, up to the upload limit, or takes the address of a YouTube or Vimeo video. Browsers play .mp4 (H.264) best.
 - Everything deleted goes to the trash first, tags included, and one click on Restore brings it back.
-- Settings, Design shows the blog beside the options while you change them. Nothing reaches the blog until you press Save.
+- Settings, Site design, Customize shows the blog beside the options while you change them. Nothing reaches the blog until you press Save.
 - History shows how each earlier version looked before you bring it back.
 - Analytics counts page views per day without cookies, for the last 7, 30 or 90 days or 12 months. Known bots are left out.
 

@@ -405,7 +405,7 @@ test("every item of the settings menu is a card on the page of its group, in the
   const text = async (url) => (await blog.get(url)).text(), plain = (s) => s.replace(/<[^>]+>/g, "").replace(/\s+(On|Off)$/, "").trim();
   const nav = (await text("/admin/settings/general")).match(/id="settings-nav">([\s\S]*?)<\/nav>/)[1];
   const groups = [...nav.matchAll(/class="nav-label"[^>]*>([^<]+)<\/p>([\s\S]*?)<\/div>/g)].map(([, name, items]) => ({ name, items: [...items.matchAll(/<a href="([^"#]+)#([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, url, id, label]) => ({ url, id, label: plain(label) })) }));
-  assert.deepEqual(groups.map((g) => g.name), ["General settings", "Site", "Account", "Advanced"]);
+  assert.deepEqual(groups.map((g) => g.name), ["General settings", "Site design", "Account", "Advanced"]);
   for (const { name, items } of groups) {
     assert.equal(new Set(items.map((i) => i.url)).size, 1, name);
     const page = (await text(items[0].url)).match(/<main[\s\S]*<\/main>/)[0];
