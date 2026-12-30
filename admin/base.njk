@@ -44,7 +44,7 @@
   {%- endif %}
 {%- endif %}
   <main id="main">
-    {%- if done %}<p class="notice good" role="status">{{ done }}</p>{% endif %}
+    {%- if done %}<div class="notice good" role="status">{{ done }}{% if undo %}<form method="post" action="/admin/trash/restore/{{ undo }}"><input type="hidden" name="back" value="{{ place }}"><button>Restore</button></form>{% endif %}</div>{% endif %}
     {%- if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>

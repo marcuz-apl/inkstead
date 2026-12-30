@@ -87,7 +87,7 @@ test("tags can be added and deleted, and posts left without one are listed as un
   assert.equal((await blog.get("/tag/fresh-idea/")).status, 404); // nothing to read there yet
   for (const name of ["fresh IDEA", "", "a, b", "Untagged", "!?"]) assert.equal((await blog.form("/admin/tags", { name })).status, 400, name);
   assert.match(await text("/admin/tags"), /Delete the tag Solo\? It is taken off 2 posts\. No post is deleted\. 1 of them, without another tag, will be listed as Untagged/);
-  assert.equal((await blog.form("/admin/tags/solo", { action: "remove" })).headers.get("location"), "/admin/tags?done=tag-deleted");
+  assert.match((await blog.form("/admin/tags/solo", { action: "remove" })).headers.get("location"), /^\/admin\/tags\?done=tag-deleted&undo=\d+$/);
   await blog.form("/admin/tags/fresh-idea", { action: "remove" });
   const page = await text("/admin/tags");
   assert.doesNotMatch(page, /tags\/solo|fresh-idea/);
@@ -97,6 +97,40 @@ test("tags can be added and deleted, and posts left without one are listed as un
   assert.doesNotMatch(list, /Has two/);
   assert.match(blog.read("posts/has-two.md"), /tags: \[ ?Other ?\]/);
   assert.equal((await blog.get("/only-one/")).status, 200);
+});
+test("everything deleted can be restored at once, from the message or the trash", async () => {
+  const text = async (path) => (await blog.get(path)).text();
+  const undoIn = (res) => res.headers.get("location").match(/undo=([\d-]+)/)[1];
+  await blog.save("page", { title: "Page a", body: "x", draft: false });
+  await blog.save("post", { title: "Post a", body: "x", tags: ["First", "Second", "Third"], draft: false, date: "2020-01-02T03:04:05.000Z" });
+  await blog.save("post", { title: "Post b", body: "x", tags: ["Second"], draft: false });
+  assert.match(await text("/admin/pages"), /formaction="\/admin\/pages\/trash\/page-a"/);
+
+  let res = await blog.form("/admin/pages/trash/page-a", { slug: "post-a", action: "", value: "" });
+  assert.equal((await blog.get("/page-a/")).status, 404);
+  assert.match(await text(res.headers.get("location")), /trash\/restore\/\d+"><input type="hidden" name="back" value="\/admin\/pages">/);
+  res = await blog.form(`/admin/trash/restore/${undoIn(res)}`, { back: "/admin/pages" });
+  assert.equal(res.headers.get("location"), "/admin/pages?done=restored");
+  assert.equal((await blog.get("/page-a/")).status, 200);
+
+  res = await blog.post("/admin/posts/bulk", new URLSearchParams([["slug", "post-a"], ["slug", "post-b"], ["action", "trash"]]));
+  assert.equal((await blog.get("/post-a/")).status, 404);
+  await blog.form(`/admin/trash/restore/${undoIn(res)}`, {});
+  for (const p of ["/post-a/", "/post-b/"]) assert.equal((await blog.get(p)).status, 200);
+
+  const before = blog.read("posts/post-a.md");
+  await blog.form("/admin/tags/second", { name: "Second", description: "Kept words" });
+  res = await blog.form("/admin/tags/second", { action: "remove" });
+  assert.match(blog.read("posts/post-a.md"), /tags: \[ ?First, Third ?\]/);
+  assert.match(await text("/admin/trash"), /Tag, was on 2 posts/);
+  await blog.form(`/admin/trash/restore/${undoIn(res)}`, { back: "/admin/tags" });
+  assert.equal(blog.read("posts/post-a.md"), before);
+  assert.match(await text("/tag/second/"), /Kept words/);
+  await blog.form("/admin/tags/second", { action: "remove" });
+  const id = (await text("/admin/trash")).match(/delete\/(\d+)/)[1];
+  assert.equal((await blog.form(`/admin/trash/delete/${id}`, {})).status, 303);
+  assert.equal((await blog.form(`/admin/trash/restore/${id}`, {})).status, 404);
+  assert.equal((await blog.form("/admin/trash/restore/999", { back: "//evil.example" })).status, 404);
 });
 test("trash and restore", async () => {
   await blog.save("page", { title: "Gone", body: "bye" });

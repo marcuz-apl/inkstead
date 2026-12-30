@@ -15,7 +15,7 @@ import { zip } from "./zip.js";
 
 const started = Date.now().toString(36);
 const show = (ctx, name, data = {}, status = 200) =>
-  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
+  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
 const json = (ctx, value, status = 200) => send(ctx, status, "application/json", JSON.stringify(value), adminHeaders);
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
 
@@ -207,13 +207,15 @@ export const adminRoutes = [
     if (!e) throw new UserError("That no longer exists.", 404);
     send(ctx, 200, "text/html; charset=utf-8", postPage(e, { preview: true }), adminHeaders);
   })],
-  ["POST", /^\/admin\/(posts|pages)\/trash\/([^/]+)$/, page((ctx, section, slug) => { content.trashEntry(kindOf[section], slug); go(ctx, `/admin/${section}?done=trashed`); })],
+  ["POST", /^\/admin\/(posts|pages)\/trash\/([^/]+)$/, page((ctx, section, slug) => go(ctx, `/admin/${section}?done=trashed&undo=${content.trashEntry(kindOf[section], slug)}`))],
 
   ["POST", /^\/admin\/(posts|pages)\/bulk$/, page(async (ctx, section) => {
     const form = new URLSearchParams((await readBody(ctx.req, 1024 * 1024)).toString("utf8"));
-    content.bulk(kindOf[section], form.getAll("slug"), form.get("action") || "", form.get("value") || "");
+    const results = content.bulk(kindOf[section], form.getAll("slug"), form.get("action") || "", form.get("value") || "");
     const back = new URLSearchParams(form.get("here") || "");
+    back.delete("undo");
     back.set("done", form.get("action") === "trash" ? "trashed" : "bulk");
+    if (form.get("action") === "trash") back.set("undo", results.join("-"));
     go(ctx, `/admin/${section}?${back}`);
   })],
 
@@ -238,7 +240,7 @@ export const adminRoutes = [
   ["GET", /^\/admin\/media\/?$/, page((ctx) => show(ctx, "media.njk", { title: "Images and files", section: "media", items: content.media(), maxMb: config.maxUploadBytes / 1024 / 1024 }))],
   ["GET", /^\/admin\/api\/media$/, api(() => content.media().map(({ url, name, image }) => ({ url, name, image })))],
   ["POST", /^\/admin\/api\/upload$/, api(async (ctx) => content.addMedia(ctx.url.searchParams.get("name") || "file", await readBody(ctx.req, config.maxUploadBytes)))],
-  ["POST", /^\/admin\/media\/trash$/, page(async (ctx) => { content.trashMedia((await readForm(ctx.req)).url || ""); go(ctx, "/admin/media?done=trashed"); })],
+  ["POST", /^\/admin\/media\/trash$/, page(async (ctx) => go(ctx, `/admin/media?done=trashed&undo=${content.trashMedia((await readForm(ctx.req)).url || "")}`))],
 
   // Tags
   ["GET", /^\/admin\/tags\/?$/, page((ctx) => tagsPage(ctx))],
@@ -264,17 +266,28 @@ export const adminRoutes = [
     if (image && !/^(\/(?!\/)|https:\/\/)/i.test(image)) throw new UserError("The image address must start with / or https://");
     const tag = allTags().find((t) => t.slug === slug);
     if (!tag) throw new UserError("This tag no longer exists.", 404);
-    if (remove || name !== tag.name || tag.posts.some((p) => !p.tags.includes(name))) content.changeTag(slug, remove ? "" : name);
-    saveTagInfo(slug, remove ? "" : content.slugify(name), { name, description: (form.description || "").trim(), image });
-    go(ctx, `/admin/tags?done=${remove ? "tag-deleted" : "tag"}`);
+    if (remove) {
+      const undo = content.trashTag(tag, tagInfo(slug));
+      saveTagInfo(slug, "");
+      return go(ctx, `/admin/tags?done=tag-deleted&undo=${undo}`);
+    }
+    if (name !== tag.name || tag.posts.some((p) => !p.tags.includes(name))) content.changeTag(slug, name);
+    saveTagInfo(slug, content.slugify(name), { name, description: (form.description || "").trim(), image });
+    go(ctx, `/admin/tags?done=tag`);
   })],
 
   // Trash
   ["GET", /^\/admin\/trash\/?$/, page((ctx) => show(ctx, "trash.njk", { title: "Trash", section: "trash", items: content.trash() }))],
-  ["POST", /^\/admin\/trash\/(restore|delete)\/(\d+)$/, page((ctx, action, id) => {
-    if (action === "restore") content.restore(Number(id)); else content.deleteForever(Number(id));
-    go(ctx, `/admin/trash?done=${action === "restore" ? "restored" : "deleted"}`);
+  // One, or several joined with "-" after a list was moved to the trash
+  ["POST", /^\/admin\/trash\/restore\/(\d+(?:-\d+)*)$/, page(async (ctx, ids) => {
+    const back = safeNext((await readForm(ctx.req)).back || "/admin/trash");
+    for (const id of ids.split("-")) {
+      const tag = content.restore(Number(id));
+      if (tag && !keptTags().some((t) => t.slug === tag.slug)) saveTagInfo(tag.slug, tag.slug, { ...tag.info, name: tag.name });
+    }
+    go(ctx, `${back}?done=restored`);
   })],
+  ["POST", /^\/admin\/trash\/delete\/(\d+)$/, page((ctx, id) => { content.deleteForever(Number(id)); go(ctx, "/admin/trash?done=deleted"); })],
 
   // Settings, account and backup
   ["GET", /^\/admin\/settings\/?$/, page((ctx) => go(ctx, "/admin/settings/general"))],

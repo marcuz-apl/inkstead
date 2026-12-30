@@ -303,8 +303,7 @@ export function bulk(kind, slugs, action, value = "") {
     trash: (e) => trashEntry(kind, e.slug),
   };
   if (!Object.hasOwn(work, action)) throw new UserError("Choose what to do first.");
-  for (const e of chosen) work[action](e);
-  return chosen.length;
+  return chosen.map((e) => work[action](e)); // for the trash: what is needed to restore them
 }
 
 // Renames a tag in every post that has it. An empty new name removes it.
@@ -373,25 +372,46 @@ function toTrash(path, title) {
   const rel = relative(config.contentDir, path);
   const stored = `${Date.now()}-${basename(path)}`;
   renameSync(path, join(config.contentDir, ".trash", stored));
-  run("INSERT INTO trash (title, path, stored, deleted_at) VALUES (?, ?, ?, ?)", title, rel.split(sep).join("/"), stored, Date.now());
+  return addToTrash(title, rel.split(sep).join("/"), stored);
 }
+const addToTrash = (title, path, stored) => run("INSERT INTO trash (title, path, stored, deleted_at) VALUES (?, ?, ?, ?)", title, path, stored, Date.now()).lastInsertRowid;
 
 export function trashEntry(kind, slug) {
   sync(true);
   const e = Object.hasOwn(kinds, kind) && entry(kind, slug);
   if (!e) throw new UserError("That no longer exists.", 404);
-  toTrash(fileOf(kind, slug), e.title);
+  const id = toTrash(fileOf(kind, slug), e.title);
   sync(true);
+  return id;
 }
 export function trashMedia(url) {
   const path = mediaPath(url);
   if (!path) throw new UserError("Unknown file.", 404);
-  toTrash(path, basename(path));
+  return toTrash(path, basename(path));
 }
-export const trash = () => all("SELECT * FROM trash ORDER BY id DESC");
+// A tag has no file. What is kept is where it was: which posts, and at which place among their tags.
+export function trashTag({ slug, name }, info) {
+  sync(true);
+  const posts = entries("post").map((p) => [p.slug, p.tags.findIndex((t) => slugify(t) === slug)]).filter(([, at]) => at >= 0);
+  changeTag(slug, "");
+  return addToTrash(name, `tag/${slug}`, JSON.stringify({ slug, name, info, posts }));
+}
+function restoreTag(t) {
+  const { slug, name, posts } = JSON.parse(t.stored);
+  const back = posts.map(([p, at]) => [entry("post", p), at]).filter(([p]) => p && !p.tags.some((x) => slugify(x) === slug));
+  if (back.some(([p]) => p.error)) throw new UserError("One of these posts has a mistake at the top of its file. Fix that first.");
+  for (const [p, at] of back) again(p, { tags: p.tags.toSpliced(at, 0, name) });
+}
+export const trash = () => all("SELECT * FROM trash ORDER BY id DESC").map((t) => ({ ...t, tag: t.path.startsWith("tag/") ? JSON.parse(t.stored) : null }));
 export function restore(id) {
   const t = get("SELECT * FROM trash WHERE id = ?", id);
   if (!t) throw new UserError("That is no longer in the trash.", 404);
+  if (t.path.startsWith("tag/")) {
+    sync(true);
+    restoreTag(t);
+    run("DELETE FROM trash WHERE id = ?", id);
+    return JSON.parse(t.stored);
+  }
   const path = join(config.contentDir, t.path);
   const found = t.path.match(/^(?:posts|pages)\/(.+)\.md$/);
   if (found) checkFree(found[1]);
@@ -404,7 +424,7 @@ export function restore(id) {
 export function deleteForever(id) {
   const t = get("SELECT * FROM trash WHERE id = ?", id);
   if (!t) return;
-  rmSync(join(config.contentDir, ".trash", t.stored), { force: true });
+  if (!t.path.startsWith("tag/")) rmSync(join(config.contentDir, ".trash", t.stored), { force: true });
   run("DELETE FROM trash WHERE id = ?", id);
   const found = t.path.match(/^(posts|pages)\/(.+)\.md$/);
   if (found) run("DELETE FROM versions WHERE kind = ? AND slug = ? AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.kind = versions.kind AND e.slug = versions.slug)", found[1].slice(0, -1), found[2]);

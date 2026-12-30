@@ -102,6 +102,7 @@ if (bulk) {
   $("pick-all").onchange = () => { for (const b of boxes) b.checked = $("pick-all").checked; show(); };
   $("bulk").addEventListener("change", (e) => { if (e.target.id !== "pick-all") show(); });
   $("bulk").addEventListener("submit", (e) => {
+    if (e.submitter?.hasAttribute("formaction")) return; // the delete button of one row
     const n = boxes.filter((b) => b.checked).length, action = $("bulk-action").value;
     if (!n || !action) return e.preventDefault();
     const ask = { trash: `Move ${n} to the trash? You can restore them from there.`, draft: `Take ${n} off the blog and keep them as drafts?`, publish: `Publish ${n} now?` }[action];
