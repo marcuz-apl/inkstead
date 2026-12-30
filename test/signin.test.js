@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { password, start } from "./helper.js";
 
@@ -66,6 +68,9 @@ test("many addresses of one IPv6 network count as one visitor", async () => {
   assert.deepEqual(statuses, [...Array(8).fill(401), 429]);
   assert.equal((await from("2001:db8:1:3::1")).status, 401);
   assert.equal((await from("203.0.113.9")).status, 401);
+});
+test("other users of the computer can't read the database", { skip: process.platform === "win32" && "Windows has other rules" }, () => {
+  assert.equal(statSync(join(blog.dir, "data/inkstead.db")).mode & 0o077, 0);
 });
 test("sign-out ends the session; next can't point to another site", async () => {
   await blog.setup();

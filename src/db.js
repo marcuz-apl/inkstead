@@ -1,10 +1,15 @@
 // SQLite holds what files don't suit: the sign-in, settings, saved versions and the search index.
 // The entries and search tables are only a copy of the Markdown files, rebuilt at every start.
 import { DatabaseSync } from "node:sqlite";
+import { chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "./config.js";
 
-export const db = new DatabaseSync(join(config.dataDir, "inkstead.db"), { timeout: 5000 });
+const file = join(config.dataDir, "inkstead.db");
+export const db = new DatabaseSync(file, { timeout: 5000 });
+// It holds the sign-in and the password of the mailbox, so other users of this computer can't read it. Windows has
+// other rules, set on the folder. The two files beside it get the same rights from SQLite, unless they are older.
+if (process.platform !== "win32") for (const f of [file, `${file}-wal`, `${file}-shm`]) try { if (existsSync(f)) chmodSync(f, 0o600); } catch (e) { console.error(`Others on this computer may be able to read ${f}: ${e.message}`); }
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
