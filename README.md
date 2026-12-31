@@ -39,6 +39,43 @@ npm start
 
 `data/` and `.env` stay as they are. What changed is under [Releases](https://github.com/marcuz-apl/inkstead/releases).
 
+## Run it in Docker
+
+`Dockerfile` makes the image and `docker-compose.yml` runs it. Your posts and keys never get into the image.
+
+**On the machine where you build,** in the Inkstead folder:
+
+```
+docker build -t inkstead .
+docker compose up -d
+```
+
+**Build on a computer, run on a NAS:**
+
+1. Look up the processor of the NAS: `uname -m` over SSH prints `x86_64` (Intel or AMD) or `aarch64` (ARM).
+2. On the computer, build for that processor and write the image into a file. For ARM, use `linux/arm64`:
+
+   ```
+   docker build --platform linux/amd64 -t inkstead .
+   docker save -o inkstead.tar inkstead
+   ```
+
+3. Make a folder for the blog on the NAS. Copy `inkstead.tar`, `docker-compose.yml` and your `.env` into it.
+4. On the NAS, in that folder. The second line shows the numbers for `PUID` and `PGID`; put both in `.env` before you start the blog:
+
+   ```
+   mkdir -p data
+   id
+   docker load -i inkstead.tar
+   docker compose up -d
+   ```
+
+- **`data/` must exist before the first start** and belong to `PUID` and `PGID`. Otherwise Docker makes it for root, and the blog can't write to it.
+- **To take a blog along,** stop it, and copy its whole `data/` into the folder before the first start.
+- **The setup code** of a new blog is in `data/setup-code.txt`, and in `docker logs inkstead`.
+- **To update,** build, save and load again, then run `docker compose up -d`. `data/` and `.env` stay as they are.
+- On a Synology NAS, `docker` may need `sudo` in front.
+
 ## Forgotten password or lost phone
 
 Both commands run where the blog runs, so visitors can't use them. Posts, media and settings stay as they are.
@@ -49,7 +86,7 @@ Both commands run where the blog runs, so visitors can't use them. Posts, media 
 | Lost phone, no recovery codes left | `npm run reset-mfa` | `docker exec -it inkstead npm run reset-mfa` |
 
 - **Windows PowerShell** may refuse `npm` because scripts are blocked. Type `npm.cmd` instead, as in `npm.cmd run reset-password`.
-- **Docker:** `docker-compose.yml` runs an image that you build yourself, and names the container `inkstead`. If yours has another name, use that one, and keep the container running. On a Synology NAS, put `sudo` in front if Docker asks for permission.
+- **Docker:** `docker-compose.yml` names the container `inkstead`. If yours has another name, use that one, and keep the container running. On a Synology NAS, put `sudo` in front if Docker asks for permission.
 - **Keep `data/` outside the container**, as a volume or a mounted folder. Otherwise your posts and sign-in are lost when the container is replaced.
 - **In the container** the blog needs `HOST=0.0.0.0`, Node.js 24 and write access to `data/` only, so it can run without root rights. Start it with `node src/server.js`. `/health` answers `ok`. Keep `data/` on a disk of the machine itself, because SQLite isn't safe on a network share.
 - **Keys:** `.dockerignore` keeps `.env` and `data/` out of the image. With `docker-compose.yml` they stay in `.env` beside it; after a change there, run `docker compose up -d` again.
