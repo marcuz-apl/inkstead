@@ -1,6 +1,11 @@
 {#- One page for each group in the menu, and one card for each of its items: see settingsMenu in src/admin.js. -#}
 {% extends "base.njk" %}
 {% import "parts.njk" as ui %}
+{% macro savedRow(b) %}
+      <li><div class="grow"><span class="row-title">{{ b.at | dateTime }}</span><p class="hint">{{ b.size | fileSize }}</p></div>
+        <a class="button icon" href="/admin/backups/{{ b.name }}" download="{{ b.name }}" aria-label="Download the backup of {{ b.at | dateTime }}" title="Download">{{ ui.icon("download") }}</a>
+        <form method="post" action="/admin/backups/{{ b.name }}/restore" data-confirm="Go back to the blog as it was on {{ b.at | dateTime }}? Your current blog is saved first."><button class="quiet-button">Restore</button></form></li>
+{%- endmacro %}
 {% block content %}
 <div class="narrow">
 <h1>{{ title }}</h1>
@@ -77,15 +82,30 @@
   <div>
     <div class="actions"><a class="button" href="/admin/backup">{{ ui.icon("download") }} Download backup</a><label class="button">{{ ui.icon("restore") }} Restore a backup<input type="file" id="restore-file" class="unseen" accept=".zip,application/zip"></label></div>
     <p class="hint after" id="restore-state" role="status">Restoring replaces the whole blog. You see what is in the file first, and your current blog is saved before anything changes.</p>
+    <h3 class="after">Automatic backups</h3>
+    <div class="mail-state" role="status">
+      <p>{% if auto.running %}A backup is being made. Load this page again in a while.{% elif auto.problem %}<strong class="bad-text">The last backup didn't work. {{ auto.problem }}</strong>{% if auto.every != "off" %} The blog tries again within the hour.{% endif %}{% else %}{% if auto.list.length %}Last backup {{ auto.list[0].at | dateTime }}.{% if auto.same %} Nothing has changed since then, so no other was needed.{% endif %}{% elif auto.every != "off" %}The first backup is made within a minute or two.{% endif %}{% if auto.next %} The next one is due {{ auto.next }}.{% elif auto.every == "off" %} Automatic backups are off.{% endif %}{% endif %}</p>
+      <button type="submit" form="backup-now">Back up now</button>
+    </div>
+    <form method="post" action="/admin/settings/backup">
+      <div class="choices">
+        <label>Make a backup <select name="every">{% for id, name in auto.rhythms %}<option value="{{ id }}"{% if id == auto.every %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+        <label>At <select name="at">{% for h in auto.hours %}<option value="{{ loop.index0 }}"{% if loop.index0 == auto.at %} selected{% endif %}>{{ h }}</option>{% endfor %}</select></label>
+        <label>Keep the last <select name="keep">{% for n in auto.keeps %}<option{% if n == auto.keep %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+      </div>
+      <p class="hint">By the clock of the blog's time zone, {{ site.timeZone }}. If nothing has changed, no new file is made. They are in the folder <code>data/backups</code>, on the same disk as the blog, so also keep a copy somewhere else now and then.</p>
+      <div class="actions after"><button class="main">Save automatic backups</button></div>
+    </form>
+    <form method="post" action="/admin/settings/backup/now" id="backup-now"></form>
+    {%- if auto.list.length %}
+    <ul class="rows after">{% for b in auto.list.slice(0, 3) %}{{ savedRow(b) }}{% endfor %}</ul>
+    {%- if auto.list.length > 3 %}
+    <details class="more"><summary>Older ones ({{ auto.list.length - 3 }})</summary><ul class="rows">{% for b in auto.list.slice(3) %}{{ savedRow(b) }}{% endfor %}</ul></details>
+    {%- endif %}
+    {%- endif %}
     {%- if saved.length %}
     <h3 class="after">Saved before a restore</h3>
-    <ul class="rows">
-      {%- for b in saved %}
-      <li><div class="grow"><span class="row-title">{{ b.at | dateTime }}</span><p class="hint">{{ b.size | fileSize }}</p></div>
-        <a class="button icon" href="/admin/backups/{{ b.name }}" download="{{ b.name }}" aria-label="Download the backup of {{ b.at | dateTime }}" title="Download">{{ ui.icon("download") }}</a>
-        <form method="post" action="/admin/backups/{{ b.name }}/restore" data-confirm="Go back to the blog as it was on {{ b.at | dateTime }}? Your current blog is saved first."><button class="quiet-button">Restore</button></form></li>
-      {%- endfor %}
-    </ul>
+    <ul class="rows">{% for b in saved %}{{ savedRow(b) }}{% endfor %}</ul>
     <p class="hint after">The last five are kept, in the folder <code>data/backups</code>.</p>
     {%- endif %}
   </div>

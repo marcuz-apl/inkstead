@@ -1,6 +1,9 @@
-// Writes a .zip file piece by piece, for the backup download.
+// Writes a .zip file piece by piece, for the backups.
 import { once } from "node:events";
-import { crc32, deflateRawSync } from "node:zlib";
+import { promisify } from "node:util";
+import { crc32, deflateRaw } from "node:zlib";
+
+const pack = promisify(deflateRaw); // beside the other work, so visitors don't wait for it
 
 export async function zip(files, out) {
   const directory = [];
@@ -10,7 +13,7 @@ export async function zip(files, out) {
     if (out.destroyed) return;
     let raw;
     try { raw = read(); } catch { continue; } // deleted since the list was made
-    const packed = deflateRawSync(raw);
+    const packed = await pack(raw);
     const file = Buffer.from(name);
     const head = Buffer.alloc(26);
     head.writeUInt16LE(20, 0); head.writeUInt16LE(0x800, 2); head.writeUInt16LE(8, 4);

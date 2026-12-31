@@ -2,6 +2,7 @@
 import { createServer } from "node:http";
 import { adminRoutes } from "./admin.js";
 import { prepareSetup } from "./auth.js";
+import { startBackups } from "./backup.js";
 import { config } from "./config.js";
 import { sync, tidy } from "./content.js";
 import { UserError } from "./errors.js";
@@ -40,6 +41,7 @@ tidy();
 server.listen(config.port, config.host, () => {
   const { port } = server.address();
   startMail();
+  startBackups();
   const setup = prepareSetup();
   console.log(`Blog:  http://localhost:${port}\nAdmin: http://localhost:${port}/admin`);
   if (setup) console.log(`\nNo admin yet. Open /admin and enter this setup code: ${setup.code}\n(It is also in ${setup.file})\n`);

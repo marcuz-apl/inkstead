@@ -5,7 +5,7 @@ A small blog. Posts are Markdown files, SQLite holds the rest, and `/admin` is t
 - Write in the panel with a live preview, paste or drop whole `.md` files, or edit the files by hand.
 - Drafts that save themselves, scheduled posts, earlier versions, tags, search, RSS and a trash that gives things back.
 - Your own colours, icon, menus, hero picture and CSS, with a preview before you save.
-- Two-step sign-in, backup and restore, and page views counted without cookies.
+- Two-step sign-in, automatic backups, restore, and page views counted without cookies.
 - [Posts by email](#posts-by-email), if you want them.
 
 It is made for one author. There are no members, newsletters or comments.
@@ -352,12 +352,20 @@ The key, the password and the secret word are only in `.env`. Git leaves that fi
 | Admin addresses | `src/admin.js` |
 | Sign-in and passwords | `src/auth.js` |
 | Authenticator and recovery codes | `src/mfa.js` |
-| Backup and restore | `src/restore.js` |
+| Backup and restore, automatic backups | `src/restore.js`, `src/backup.js` |
+| Automatic backups, and those made before a restore | `data/backups/` |
 | Posts by email, and the checks | `src/mail.js`, `src/resend.js`, `src/mail-check.js`, and `cloudflare/` for the Worker |
 
 `data/` is made at the first start and is not part of the repository, so your posts and sign-in stay on your computer. Web addresses such as `/content/images/…` don't depend on where the folder is.
 
 To back up or move everything, stop the blog and copy the one folder `data/`, and the file `.env` if you made one. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, `.env`, page views or earlier versions. That file can hold up to 65,000 files and 4 GB; for more, copy the folder.
+
+**Automatic backups** are on from the start: one every night at 03:00 by the clock of the blog's time zone, and the last 7 are kept. Under Settings, Backup and restore you choose every day, every week or never, the hour, and how many to keep. Each can be downloaded or restored there, and Back up now makes one right away.
+
+- They hold the same as the backup button: posts, pages, media and settings.
+- No new file is made when nothing has changed. A backup that was missed while the blog was off is made when it runs again.
+- Each one is read back before it counts. If something goes wrong, the panel says what, and the blog tries again an hour later.
+- **They are in `data/backups/`, on the same disk as the blog.** They help after a mistake, not when the disk fails. Let your NAS or another program copy that folder to a second place too.
 
 To bring a blog back, or move it to another computer, use Restore a backup under Settings, Backup and restore. It shows what is in the file before it replaces anything, and saves the blog of now to `data/backups/` first. The sign-in stays as it is.
 

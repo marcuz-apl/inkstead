@@ -1,4 +1,4 @@
-// Brings a blog back from its backup file. The blog of this moment is saved to a backup of its own first.
+// Makes the backup files, and brings a blog back from one. The blog of this moment is saved to a backup of its own first.
 import { closeSync, createWriteStream, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { dirname, join, relative, sep } from "node:path";
@@ -11,7 +11,7 @@ import { checkSettings, defaults, getSettings, saveSettings } from "./settings.j
 import { zip } from "./zip.js";
 
 const folders = ["posts", "pages", "images", "files"];
-const backups = join(config.dataDir, "backups"); // made before each restore
+export const backups = join(config.dataDir, "backups"); // made before each restore, and by the schedule in src/backup.js
 const uploads = join(config.dataDir, "restore"); // sent here, waiting for a yes
 const keptBackups = 5;
 const largestFile = Math.max(config.maxUploadBytes, 100 * 1024 * 1024), largestTotal = 20 * 1024 ** 3;
@@ -127,10 +127,12 @@ export async function receive(req) {
 export const countNow = () => ({ posts: entries("post").length, pages: entries("page").length });
 export const forget = (id) => { if (/^[0-9a-f]{24}$/.test(id)) rmSync(join(uploads, `${id}.zip`), { force: true }); };
 
-const savedName = /^inkstead-before-restore-[\d-]+\.zip$/;
-export function savedBackups() {
-  if (!existsSync(backups)) return [];
-  return readdirSync(backups).filter((n) => savedName.test(n)).sort().reverse().map((name) => { const s = statSync(join(backups, name)); return { name, size: s.size, at: s.mtimeMs }; });
+// "before-restore": made before a restore. "auto": made by the schedule.
+const savedName = /^inkstead-(before-restore|auto)-[\d-]+\.zip$/;
+export function savedBackups(kind = "before-restore") {
+  let names;
+  try { names = readdirSync(backups); } catch { return []; } // none made yet, or the settings page says what is wrong
+  return names.filter((n) => n.match(savedName)?.[1] === kind).sort().reverse().map((name) => { const s = statSync(join(backups, name)); return { name, size: s.size, at: s.mtimeMs }; });
 }
 export function savedBackup(name) {
   const path = join(backups, name);
@@ -140,23 +142,23 @@ export function savedBackup(name) {
 
 // ---- The restore ----------------------------------------------------------
 
-const fingerprint = () => JSON.stringify([getSettings(), ...folders.flatMap((f) => readdirSync(join(config.contentDir, f), { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => { const p = join(x.parentPath, x.name), s = statSync(p); return [p, s.size, s.mtimeMs]; }))]);
+export const fingerprint = () => JSON.stringify([getSettings(), ...folders.flatMap((f) => readdirSync(join(config.contentDir, f), { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => { const p = join(x.parentPath, x.name), s = statSync(p); return [p, s.size, s.mtimeMs]; }))]);
 
-async function saveCurrent() {
+export async function saveCurrent(kind = "before-restore") {
   mkdirSync(backups, { recursive: true });
-  const stamp = new Date().toISOString().replace(/[T:.]/g, "-").replace("Z", ""), path = join(backups, `inkstead-before-restore-${stamp}.zip`);
+  const stamp = new Date().toISOString().replace(/[T:.]/g, "-").replace("Z", ""), path = join(backups, `inkstead-${kind}-${stamp}.zip`);
   const list = [...backupFiles()], out = createWriteStream(`${path}.part`);
   try {
     const done = finished(out);
     done.catch(() => {});
     await zip(list, out);
     await done;
-    // Read back before anything is replaced: a backup that can't be used is no backup.
+    // Read back before it counts: a backup that can't be used is no backup.
     const b = openBackup(`${path}.part`);
     try {
       const there = new Set(b.files.map((f) => f.name));
       for (const f of b.files) { f.read(); await rest(); }
-      for (const { name } of list) if (/^content\/(?:(?:posts|pages)\/.+\.md|(?:images|files)\/.+)$/.test(name) && !there.has(name)) throw new UserError("The blog of now could not be saved completely, so nothing was restored. Try again.", 409);
+      for (const { name } of list) if (/^content\/(?:(?:posts|pages)\/.+\.md|(?:images|files)\/.+)$/.test(name) && !there.has(name)) throw new UserError(`Something in the blog was deleted while the backup was made${kind === "auto" ? "." : ", so nothing was restored. Try again."}`, 409);
     } finally { b.close(); }
     renameSync(`${path}.part`, path);
   } catch (e) { out.destroy(); rmSync(`${path}.part`, { force: true }); throw e; }
@@ -173,13 +175,17 @@ function move(from, to) {
   }
 }
 
-let busy = false;
+let busy = false, making;
+// A restore waits for a backup that is being made, and no backup is begun during a restore.
+export const isBusy = () => busy;
+export const whileMaking = (work) => (making = work);
 export async function restoreBlog(path) {
   if (busy) throw new UserError("A restore is already running.", 409);
   busy = true;
   const mark = randomBytes(6).toString("hex"), fresh = join(config.contentDir, `.new-${mark}`), old = join(config.contentDir, `.old-${mark}`);
   let backup;
   try {
+    await making?.catch(() => {});
     backup = openBackup(path);
     // 1. Unpack everything beside the blog. A damaged file is found here, while nothing has changed yet.
     for (const f of folders) mkdirSync(join(fresh, f), { recursive: true });

@@ -157,11 +157,17 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .narrow section.sheet textarea.mono { background: var(--paper); }
 .narrow .sheet > h2 + .hint { color: var(--ink); }
 #email h3 { margin: 2rem 0 .3rem; }
-#email .row, #email .more { border-top: 0; }
+#email .row, :is(#email, #backup) .more { border-top: 0; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem 1.25rem; margin-top: 1.25rem; }
+.choices label { margin: 0; }
+.choices + .hint { margin-top: .75rem; }
+#backup .mail-state { margin-top: 0; }
+#backup .mail-state button { flex: none; }
+#backup .more { margin: .75rem 0 0; }
 .mail-state { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.25rem; padding: .8rem 1rem; background: var(--paper); border: 1px solid var(--card-line); border-radius: 10px; }
 .mail-state p { margin: 0; }
 #email .more { margin: 1.5rem 0; }
-#email .more summary { cursor: pointer; font-weight: 600; }
+:is(#email, #backup) .more summary { cursor: pointer; font-weight: 600; }
 .mail-state ul { margin: .3rem 0 0; padding-left: 1.2rem; }
 #email .actions.after { margin-top: 1.25rem; }
 #email .hint.after { margin-top: .75rem; }

@@ -1,6 +1,7 @@
 // Everything under /admin.
 import { join } from "node:path";
 import * as auth from "./auth.js";
+import { backUpNow, backupState, saveBackupChoices } from "./backup.js";
 import { appVersion, config } from "./config.js";
 import { render } from "./markdown.js";
 import { saveMadeIcons } from "./icon.js";
@@ -41,7 +42,7 @@ const settingsMenu = [
     { id: "mfa", name: "Two-step sign-in", icon: "shield", words: "mfa authenticator qr code recovery" },
     { id: "devices", name: "Signed-in devices", icon: "device", words: "sessions sign out" }] },
   { id: "advanced", name: "Advanced", url: "/admin/settings/advanced", items: [
-    { id: "backup", name: "Backup and restore", icon: "download", words: "zip export import" },
+    { id: "backup", name: "Backup and restore", icon: "download", words: "zip export import automatic schedule every day night week" },
     { id: "email", name: "Email posting", icon: "mail", words: "resend gmail cloudflare worker env app password imap mailbox post by mail secret sender publish automatically schedule check interval" },
     { id: "code", name: "Added code", icon: "code", words: "head script html injection" }] },
 ];
@@ -49,6 +50,7 @@ const settingsMenu = [
 const messages = {
   "moved-file": "The file is in the other group now. Its address stays the same.",
   "restored-blog": "The blog is back as it was in the backup. The blog from before is kept under Backup and restore.",
+  backups: "Automatic backups are saved.",
   settings: "Settings saved.", email: "Email posting is saved.", "email-looked": "The blog looked for new emails.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
   "mfa-off": "Two-step sign-in is off.", revoked: "The phone was unlinked and other devices were signed out. Link your new phone here.", required: "Two-step sign-in is now required for everyone.", optional: "Two-step sign-in is now optional.",
   recovered: "You signed in with a recovery code, which no longer works. If your phone is lost, revoke it below.",
@@ -351,6 +353,12 @@ export const adminRoutes = [
   })],
   ["POST", /^\/admin\/settings\/email\/check$/, page(async (ctx) => { await checkMail(); go(ctx, "/admin/settings/advanced?done=email-looked#email"); })],
   ["POST", /^\/admin\/api\/email\/test$/, api(() => testMail())],
+  ["POST", /^\/admin\/settings\/backup$/, page(async (ctx) => {
+    saveBackupChoices(await readForm(ctx.req));
+    go(ctx, "/admin/settings/advanced?done=backups#backup");
+  })],
+  // How it went is on the page
+  ["POST", /^\/admin\/settings\/backup\/now$/, page(async (ctx) => { await backUpNow(); go(ctx, "/admin/settings/advanced#backup"); })],
   ["GET", /^\/admin\/settings\/([a-z]+)$/, page((ctx, group) => settingsPage(ctx, group))],
   ["POST", /^\/admin\/settings\/([a-z]+)$/, page(async (ctx, group) => {
     const all = await readForm(ctx.req);
@@ -432,5 +440,5 @@ const settingsGroups = {
 function settingsPage(ctx, group, form = {}, error) {
   if (!Object.hasOwn(settingsGroups, group)) throw new UserError("There is no such page in the admin panel.", 404);
   show(ctx, group === "design" ? "design.njk" : "settings.njk", { title: settingsMenu.find((g) => g.id === group)?.name || "Design", section: "settings", group, form: { ...getSettings(), ...form },
-    ...(group === "advanced" && { saved: savedBackups(), now: countNow(), mail: mailState() }), error: error?.message }, error?.status || 200);
+    ...(group === "advanced" && { saved: savedBackups(), auto: backupState(), now: countNow(), mail: mailState() }), error: error?.message }, error?.status || 200);
 }
