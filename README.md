@@ -43,7 +43,7 @@ npm start
 
 `Dockerfile` makes the image and `docker-compose.yml` runs it. Your posts and keys never get into the image.
 
-**On the machine where you build,** in the Inkstead folder:
+**On the machine where you build,** in the Inkstead folder. Copy `.env.example` to `.env` first, unless you have one already:
 
 ```
 docker build -t inkstead .

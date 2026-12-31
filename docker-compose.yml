@@ -10,9 +10,9 @@ services:
       # The blog without https. If the tunnel runs on this same machine outside Docker, use "127.0.0.1:4080:4080".
       # If it runs in a container on the same Docker network, take these lines away and point it at http://inkstead:4080
       - "4080:4080"
+    # The file must be there, even if it is empty
     env_file:
-      - path: .env
-        required: false
+      - .env
     environment:
       HOST: 0.0.0.0
       PORT: "4080"
