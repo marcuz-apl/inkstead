@@ -66,6 +66,7 @@
           {{ item("/admin/pages", "Pages", "file", section == "pages") }}
           <a class="add" href="/admin/pages/new" aria-label="New page" title="New page">{{ ui.icon("plus") }}</a>
         </div>
+        <a href="/admin/comments"{% if section == "comments" %} aria-current="page"{% endif %}>{{ ui.icon("chat") }}Comments{% if waiting %} <span class="n waiting">{{ waiting }}<span class="unseen"> waiting</span></span>{% endif %}</a>
         {{ item("/admin/tags", "Tags", "tag", section == "tags") }}
         <a href="/admin/members"{% if section == "members" %} aria-current="page"{% endif %}>{{ ui.icon("people") }}Members <span class="n">Later</span></a>
         {{ item("/admin/media", "Media", "image", section == "media") }}

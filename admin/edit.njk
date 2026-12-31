@@ -74,6 +74,7 @@
     <label>Summary <textarea id="description" rows="3" placeholder="Shown on the home page and in search results. Empty: the first lines are used."></textarea></label>
     {%- if kind == "post" %}
     <label class="check"><input type="checkbox" id="featured"> Feature this post at the top of the home page</label>
+    <label class="check"><input type="checkbox" id="commentsOff"> No comments on this post</label>
     {%- else %}
     <label class="check"><input type="checkbox" id="hideHeader"> Hide the title and main image</label>
     {%- endif %}

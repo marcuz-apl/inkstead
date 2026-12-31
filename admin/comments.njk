@@ -1,0 +1,37 @@
+{% extends "base.njk" %}
+{% import "parts.njk" as ui %}
+{% macro act(c, action, label, class, ask) %}<form method="post" action="/admin/comments/{{ c.id }}/{{ action }}"{% if ask %} data-confirm="{{ ask }}"{% endif %}><input type="hidden" name="state" value="{{ state }}"><button class="{{ class }}">{{ label }}</button></form>{% endmacro %}
+{% block content %}
+<div class="head"><div><h1>Comments</h1><p class="hint">A comment is on the blog only after you approve it. The switches for likes and comments are in the <a href="/admin/settings/general#talk">settings</a>.</p></div></div>
+<nav class="tabs always" aria-label="Comments">
+  <a href="/admin/comments?state=waiting"{% if state == "waiting" %} aria-current="page"{% endif %}>Waiting ({{ count.waiting }})</a>
+  <a href="/admin/comments?state=shown"{% if state == "shown" %} aria-current="page"{% endif %}>On the blog ({{ count.shown }})</a>
+</nav>
+<ul class="rows sheet talk">
+  {%- for c in items %}
+  <li>
+    <div class="grow">
+      <p class="talk-head"><strong>{{ c.name }}</strong> <span class="hint">{{ c.at | dateTime }} · {% if c.post %}<a href="{{ c.post.url }}{% if state == 'shown' %}#comments{% endif %}" target="_blank">{{ c.post.title }}</a>{% else %}{{ c.slug }}{% endif %}</span></p>
+      <p class="talk-text">{{ c.text }}</p>
+      {%- for r in c.replies %}
+      <div class="talk-reply"><p class="talk-head"><strong>{{ site.authorName }}</strong> <span class="hint">{{ r.at | dateTime }}</span></p><p class="talk-text">{{ r.text }}</p>{{ act(r, "delete", "Delete answer", "quiet-button danger", "Delete your answer for good?") }}</div>
+      {%- endfor %}
+      <div class="actions">
+        {{ act(c, "approve", "Approve", "main") if state == "waiting" else act(c, "hide", "Take off the blog", "quiet-button") }}
+        {{ act(c, "delete", "Delete", "quiet-button danger", "Delete this comment by " + c.name + " for good?" + (" Your answers to it go too." if c.replies.length else "")) }}
+      </div>
+      <details class="talk-answer"><summary>Answer</summary>
+        <form method="post" action="/admin/comments/{{ c.id }}/reply"><input type="hidden" name="state" value="{{ state }}">
+          <textarea name="text" rows="3" maxlength="3000" required aria-label="Your answer to {{ c.name }}"></textarea>
+          <button class="main">{{ "Approve and answer" if state == "waiting" else "Answer" }}</button></form>
+      </details>
+    </div>
+  </li>
+  {%- else %}<li class="empty">{{ "No comments are waiting." if state == "waiting" else "No comments on the blog yet." }}</li>
+  {%- endfor %}
+</ul>
+{%- if state == "waiting" and items.length > 1 %}
+<form method="post" action="/admin/comments/clear" data-confirm="Delete all {{ count.waiting }} waiting comments for good?"><input type="hidden" name="upTo" value="{{ items[0].id }}"><button class="danger quiet-button">Delete all that are waiting</button></form>
+{%- endif %}
+{%- if count[state] > items.length %}<p class="hint">The newest {{ items.length }} are shown.</p>{% endif %}
+{% endblock %}

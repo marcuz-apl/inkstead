@@ -39,7 +39,7 @@
       <p class="status-line">Published</p>
       <div class="actions"><button type="button" class="main" data-copy="{{ site.url }}{{ latest.url }}">Copy link</button><a class="button" href="{{ latest.url }}" target="_blank">{{ ui.icon("open") }} View post</a></div>
     </div>
-    <dl class="kpis"><div><dt>{{ ui.icon("eye") }}Page views</dt><dd>{{ latest.views }}</dd></div></dl>
+    <dl class="kpis"><div><dt>{{ ui.icon("eye") }}Page views</dt><dd>{{ latest.views }}</dd></div>{% if latest.talk.likes %}<div><dt>{{ ui.icon("heart") }}Likes</dt><dd>{{ latest.talk.likes.n }}</dd></div>{% endif %}{% if latest.talk.comments %}<div><dt>{{ ui.icon("chat") }}Comments</dt><dd>{{ latest.talk.commentCount }}</dd></div>{% endif %}</dl>
   </div>
 </section>
 {%- endif %}

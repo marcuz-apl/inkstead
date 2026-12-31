@@ -1,0 +1,29 @@
+{#- Below a post: likes and comments of guests. See src/comments.js. -#}
+{%- if likes %}
+<p class="like" data-like="{{ entry.slug }}"><button type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20 4.700 12.600a4.600 4.600 0 0 1 6.500-6.500l.8.8.8-.8a4.600 4.600 0 0 1 6.500 6.500z"/></svg>Like</button> <span><b>{{ likes.n }}</b> <span>{{ "like" if likes.n == 1 else "likes" }}</span></span> <span role="status"></span></p>
+{%- endif %}
+{%- if comments %}
+<section class="talk" id="comments" aria-labelledby="comments-title">
+  <h2 id="comments-title">{{ commentCount ~ (" comment" if commentCount == 1 else " comments") if commentCount else "Comments" }}</h2>
+  {%- for c in comments %}
+  <div class="said"><p class="who"><strong>{{ c.name }}</strong> <time datetime="{{ c.at | isoDate }}">{{ c.at | date }}</time></p><p class="words">{{ c.text }}</p>
+    {%- for r in c.replies %}
+    <div class="said answer"><p class="who"><strong>{{ site.authorName }}</strong> <em>Author</em> <time datetime="{{ r.at | isoDate }}">{{ r.at | date }}</time></p><p class="words">{{ r.text }}</p></div>
+    {%- endfor %}
+  </div>
+  {%- endfor %}
+  {%- if sent %}
+  <p class="note" role="status">Thank you! Your comment was sent. It appears here once it has been approved.</p>
+  {%- else %}
+  <form method="post" action="/api/comment/{{ entry.slug | urlencode }}#comments">
+    <h3>Write a comment</h3>
+    {%- if talkError %}<p class="note bad" role="alert">{{ talkError }}</p>{% endif %}
+    <label>Name <input name="name" value="{{ written.name }}" maxlength="60" autocomplete="name" required></label>
+    <label>Comment <textarea name="text" rows="5" maxlength="3000" required>{{ written.text }}</textarea></label>
+    <label class="skip" aria-hidden="true">Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label>
+    <p class="hint">Your name and comment are public once they have been approved.</p>
+    <button>Send</button>
+  </form>
+  {%- endif %}
+</section>
+{%- endif %}

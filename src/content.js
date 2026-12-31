@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { isMap, parseDocument } from "yaml";
+import { moveTalk, removeTalk } from "./comments.js";
 import { config } from "./config.js";
 import { all, get, run, transaction } from "./db.js";
 import { UserError } from "./errors.js";
@@ -15,7 +16,7 @@ const full = (path) => join(config.contentDir, path);
 const pathOf = (kind, slug) => get("SELECT path FROM entries WHERE kind = ? AND slug = ?", kind, slug)?.path;
 const monthOf = (ms) => new Date(ms).toISOString().slice(0, 7).replace("-", "/"); // as in the date line of the file, which is in UTC
 // Optional lines at the top of a file, beyond the basic ones. yes/no lines are left out when they are no.
-const moreText = ["imageCaption", "seoTitle", "seoDescription", "canonical"], moreYesNo = ["featured", "hideHeader"];
+const moreText = ["imageCaption", "seoTitle", "seoDescription", "canonical"], moreYesNo = ["featured", "hideHeader", "commentsOff"];
 // A post that came by email has the line "html: false". Its HTML is shown as text, until the owner allows it.
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 
@@ -350,6 +351,7 @@ export function save(kind, input, { copyOf } = {}) {
   transaction(() => {
     if (old) keepVersion(kind, oldSlug, old);
     if (oldSlug && slug !== oldSlug) {
+      moveTalk(oldSlug, slug);
       run("DELETE FROM versions WHERE kind = ? AND slug = ?", kind, slug);
       run("UPDATE versions SET slug = ? WHERE kind = ? AND slug = ?", slug, kind, oldSlug);
       if (wasLive) {
@@ -483,6 +485,7 @@ export function trashEntry(kind, slug) {
   const e = Object.hasOwn(kinds, kind) && entry(kind, slug);
   if (!e) throw new UserError("That no longer exists.", 404);
   const id = toTrash(full(e.path), e.title);
+  if (kind === "post") moveTalk(slug, `/trash/${id}`); // its comments and likes wait there with it
   dropEmpty(e.path);
   sync(true);
   return id;
@@ -522,6 +525,7 @@ export function restore(id) {
   mkdirSync(dirname(path), { recursive: true });
   renameSync(join(config.contentDir, ".trash", t.stored), path);
   run("DELETE FROM trash WHERE id = ?", id);
+  if (t.path.startsWith("posts/")) moveTalk(`/trash/${id}`, basename(t.path, ".md"));
   tidy();
 }
 export function deleteForever(id) {
@@ -529,6 +533,7 @@ export function deleteForever(id) {
   if (!t) return;
   if (!t.path.startsWith("tag/")) rmSync(join(config.contentDir, ".trash", t.stored), { force: true });
   run("DELETE FROM trash WHERE id = ?", id);
+  removeTalk(`/trash/${id}`);
   const found = t.path.match(/^(posts|pages)\/(?:.*\/)?([^/]+)\.md$/);
   if (found) run("DELETE FROM versions WHERE kind = ? AND slug = ? AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.kind = versions.kind AND e.slug = versions.slug)", found[1].slice(0, -1), found[2]);
 }

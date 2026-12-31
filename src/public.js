@@ -2,8 +2,10 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { appVersion, config } from "./config.js";
+import { addComment, like, talkOf, talkVersion } from "./comments.js";
 import { contentVersion, entries, liveEntry, livePosts, mediaPath, redirectFor, search, slugify, tagsOf } from "./content.js";
-import { looserHeaders, publicHeaders, redirect, send, sendFile } from "./http.js";
+import { UserError } from "./errors.js";
+import { clientOf, fromOwnPage, looserHeaders, publicHeaders, readForm, readJson, redirect, send, sendFile } from "./http.js";
 import { escapeHtml, minutes, sections } from "./markdown.js";
 import { appIcon, favicon, iconSvg, lighter, manifest } from "./icon.js";
 import { getSettings, settingsVersion, tagInfo } from "./settings.js";
@@ -21,7 +23,7 @@ const feed = (name, data) => theme(name, data).replace(/[\x00-\x08\x0b\x0c\x0e-\
 const kept = new Map();
 let keptFor = "";
 function keep(key, build) {
-  const now = [contentVersion.n, settingsVersion.n, ...["style.css", "site.js", "base.njk", "post.njk", "list.njk", "page.njk", "card.njk"].map((f) => { try { return statSync(join(config.themeDir, f)).mtimeMs; } catch { return 0; } })].join();
+  const now = [contentVersion.n, settingsVersion.n, talkVersion.n, ...["style.css", "site.js", "base.njk", "post.njk", "talk.njk", "list.njk", "page.njk", "card.njk"].map((f) => { try { return statSync(join(config.themeDir, f)).mtimeMs; } catch { return 0; } })].join();
   if (now !== keptFor || kept.size > 500) { kept.clear(); keptFor = now; }
   const found = kept.get(key);
   if (found && found.until > Date.now()) return found.text;
@@ -42,7 +44,7 @@ export function postPage(e, extra = {}) {
     image: full(e.image), url: s.url + e.url, author: { "@type": "Person", name: s.authorName }, keywords: e.tags.join(", ") || undefined };
   return page(e.kind === "post" ? "post.njk" : "page.njk", {
     title: e.title, seoTitle: e.seoTitle, path: e.url, canonical: e.canonical, description: e.seoDescription || e.about, image: e.image, ogType: e.kind === "post" ? "article" : "website",
-    entry: e, minutes: minutes(e.html), sections: sections(e.html), facts, newer: at > 0 ? posts[at - 1] : null, older: at >= 0 ? posts[at + 1] : null, ...extra });
+    entry: e, minutes: minutes(e.html), sections: sections(e.html), facts, newer: at > 0 ? posts[at - 1] : null, older: at >= 0 ? posts[at + 1] : null, ...talkOf(e), ...extra });
 }
 
 export function notFound(ctx) {
@@ -72,6 +74,13 @@ export function sitePreview(what) {
 
 // A size that was never made: the picture itself has to do.
 const sendIcon = (ctx, type, bytes) => (bytes ? send(ctx, 200, type, bytes, fresh()) : redirect(ctx, getSettings().icon, 302, { "cache-control": "no-cache" }));
+
+function guest(ctx, slug) {
+  if (!fromOwnPage(ctx.req, getSettings().url)) throw new UserError("This request came from another site, so it was refused.", 403);
+  const e = liveEntry(slug);
+  if (!e) throw new UserError("This post no longer exists.", 404);
+  return e;
+}
 
 export const publicRoutes = [
   ["GET", /^\/$/, (ctx) => {
@@ -120,9 +129,25 @@ export const publicRoutes = [
     const path = mediaPath(ctx.url.pathname);
     if (!path || !sendFile(ctx, path, { cache: "public, max-age=604800" })) notFound(ctx);
   }],
+  ["POST", /^\/api\/like\/([^/]+)$/, async (ctx, slug) => {
+    const json = (status, value) => send(ctx, status, "application/json", JSON.stringify(value), { ...headers(), "cache-control": "no-store" });
+    try { json(200, like(guest(ctx, slug), await readJson(ctx.req), clientOf(ctx.req))); }
+    catch (e) { if (!(e instanceof UserError)) throw e; json(e.status, { error: e.message }); }
+  }],
+  // Works without any script: after a mistake the page comes back with what was written.
+  ["POST", /^\/api\/comment\/([^/]+)$/, async (ctx, slug) => {
+    const e = guest(ctx, slug), form = await readForm(ctx.req);
+    try { addComment(e, form, clientOf(ctx.req)); }
+    catch (error) {
+      if (!(error instanceof UserError)) throw error;
+      return send(ctx, error.status, html, postPage(e, { talkError: error.message, written: form }), { ...headers(), "cache-control": "no-store" });
+    }
+    redirect(ctx, `${e.url}?sent=1#comments`, 303, { "cache-control": "no-store" });
+  }],
   ["GET", /^\/page\/\d+\/$/, (ctx) => redirect(ctx, "/", 301)], // the old blog split its list into pages
   ["GET", /^\/([^/]+)\/$/, (ctx, slug) => {
     const e = liveEntry(slug);
+    if (e && ctx.url.searchParams.has("sent")) return send(ctx, 200, html, postPage(e, { sent: true }), { ...headers(), "cache-control": "no-store" });
     if (e) { countView(ctx.req, e.slug); return send(ctx, 200, html, keep(e.url, () => postPage(e)), fresh()); }
     const to = redirectFor(slug);
     if (to && liveEntry(to)) return redirect(ctx, `/${encodeURIComponent(to)}/`, 301);

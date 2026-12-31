@@ -33,6 +33,8 @@ export const defaults = {
   codeHead: "",
   codeFoot: "",
   countViews: "yes", // "no": page views are not counted
+  comments: "yes", // "no": guests can't comment, and no comments are shown
+  likes: "yes", // the same for likes
   requireMfa: "", // "yes": nobody gets in without two-step sign-in
   mediaGroups: "{}", // files moved by hand on the Media page: address -> "system" or "own" (the group of its kind), as JSON
   tagInfo: "{}", // names, descriptions and images of tags, as JSON; a tag listed here stays when no post has it

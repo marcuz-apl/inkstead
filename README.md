@@ -6,9 +6,10 @@ A small blog. Posts are Markdown files, SQLite holds the rest, and `/admin` is t
 - Drafts that save themselves, scheduled posts, earlier versions, tags, search, RSS and a trash that gives things back.
 - Your own colours, icon, menus, hero picture and CSS, with a preview before you save.
 - Two-step sign-in, automatic backups, restore, and page views counted without cookies.
+- [Likes and comments](#likes-and-comments) without accounts. A comment is shown after you approve it.
 - [Posts by email](#posts-by-email), if you want them.
 
-It is made for one author. There are no members, newsletters or comments.
+It is made for one author. There are no members or newsletters.
 
 ## Start
 
@@ -116,6 +117,7 @@ imageCaption: Text under the main image
 seoTitle: Another title for search engines
 seoDescription: Another description for search engines
 canonical: https://example.org/first    # where the text first appeared
+commentsOff: true               # posts only: no comments
 hideHeader: true                # pages only: no title or main image
 ---
 
@@ -139,6 +141,19 @@ Only `title` is needed. A quote that starts with `[!NOTE]`, `[!TIP]` or `[!WARNI
 - Settings, Site design, Customize shows the blog beside the options while you change them. Nothing reaches the blog until you press Save.
 - History shows how each earlier version looked before you bring it back.
 - Analytics counts page views per day without cookies, for the last 7, 30 or 90 days or 12 months. Known bots are left out.
+
+## Likes and comments
+
+Under each post, guests can press Like and write a comment with their name. They need no account.
+
+- **You approve first.** A new comment waits under Comments in the panel, where the menu shows how many are waiting. Nothing is sent to you, so look there now and then.
+- **You can answer,** take a comment off the blog again, or delete it. An answer to a waiting comment approves it too. Answers show the name of the author from your profile.
+- **Switch them off** for the whole blog under Settings, General settings, Likes and comments, or for one post in the editor, No comments on this post (`commentsOff: true` in the file). They are hidden then, not deleted.
+- **Against spam:** a field that only programs fill in, at most two links, 3 comments in 10 minutes and 15 a day from one visitor, and from one connection 60 likes an hour, at most 10 of them for the same post in a day. Text is always shown as text, never as HTML or links.
+- **What is stored:** the name, the text and the time of a comment. For likes, the browser of the guest keeps a random mark, and the blog keeps a fingerprint of it. No email address and no IP address is stored. The limits are only in memory.
+- **They belong to their post.** They follow it to a new address, into the trash and back, and they are in the backups. Restoring a backup from before version 0.8.0 leaves the comments of now.
+
+A like is not a vote: someone who clears their browser can like again.
 
 ## Posts by email
 
@@ -345,13 +360,14 @@ The key, the password and the secret word are only in `.env`. Git leaves that fi
 | What | Where |
 | --- | --- |
 | Posts, pages, images, files, trash | `data/content/` |
-| Sign-in, settings, tag descriptions, page views, earlier versions, list of latest emails, search index | `data/inkstead.db` (SQLite) |
+| Sign-in, settings, comments, likes, tag descriptions, page views, earlier versions, list of latest emails, search index | `data/inkstead.db` (SQLite) |
 | Key or password for posts by email, other options | `.env` |
 | Look of the blog: HTML and CSS | `theme/` (shows at the next page load) |
 | Look of the admin panel | `admin/` |
 | Markdown, code colours, boxes | `src/markdown.js` |
 | Public addresses | `src/public.js` |
 | Admin addresses | `src/admin.js` |
+| Likes and comments | `src/comments.js`, `theme/talk.njk` |
 | Sign-in and passwords | `src/auth.js` |
 | Authenticator and recovery codes | `src/mfa.js` |
 | Backup and restore, automatic backups | `src/restore.js`, `src/backup.js` |
@@ -360,11 +376,11 @@ The key, the password and the secret word are only in `.env`. Git leaves that fi
 
 `data/` is made at the first start and is not part of the repository, so your posts and sign-in stay on your computer. Web addresses such as `/content/images/…` don't depend on where the folder is.
 
-To back up or move everything, stop the blog and copy the one folder `data/`, and the file `.env` if you made one. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media and settings, but not the sign-in, `.env`, page views or earlier versions. That file can hold up to 65,000 files and 4 GB; for more, copy the folder.
+To back up or move everything, stop the blog and copy the one folder `data/`, and the file `.env` if you made one. Stop it first: while it runs, a copy can miss the last changes. The backup button in the panel holds the posts, pages, media, comments, likes and settings, but not the sign-in, `.env`, page views or earlier versions. That file can hold up to 65,000 files and 4 GB; for more, copy the folder.
 
 **Automatic backups** are on from the start: one every night at 03:00 by the clock of the blog's time zone, and the last 7 are kept. Under Settings, Backup and restore you choose every day, every week or never, the hour, and how many to keep. Each can be downloaded or restored there, and Back up now makes one right away.
 
-- They hold the same as the backup button: posts, pages, media and settings.
+- They hold the same as the backup button: posts, pages, media, comments, likes and settings.
 - No new file is made when nothing has changed. A backup that was missed while the blog was off is made when it runs again.
 - Each one is read back before it counts. If something goes wrong, the panel says what, and the blog tries again an hour later.
 - **They are in `data/backups/`, on the same disk as the blog.** They help after a mistake, not when the disk fails. Let your NAS or another program copy that folder to a second place too.

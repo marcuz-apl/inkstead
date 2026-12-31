@@ -3,7 +3,7 @@ const state = JSON.parse($("start").textContent);
 const section = `${state.kind}s`;
 const text = $("body");
 const site = JSON.parse($("about-site").textContent);
-const fields = ["title", "slug", "tags", "imageAlt", "imageCaption", "description", "seoTitle", "seoDescription", "canonical", "body"], checks = ["featured", "hideHeader"];
+const fields = ["title", "slug", "tags", "imageAlt", "imageCaption", "description", "seoTitle", "seoDescription", "canonical", "body"], checks = ["featured", "hideHeader", "commentsOff"];
 let autoSlug = state.autoSlug; // the address follows the title until someone types one or publishes
 
 // ---- Filling and reading the form -----------------------------------------

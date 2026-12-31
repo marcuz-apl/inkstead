@@ -98,7 +98,8 @@ function network(address) {
 }
 
 // Who is asking? Behind a proxy or tunnel every visit comes from a private address, so use the
-// address the proxy passes on. Only used to slow down password guesses.
+// address the proxy passes on. Only used to slow down password guesses,
+// and to limit how many comments and likes come from one place.
 export function clientOf(req) {
   const direct = (req.socket.remoteAddress || "").replace(/^::ffff:/, "");
   if (!/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i.test(direct)) return network(direct);

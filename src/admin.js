@@ -2,6 +2,7 @@
 import { join } from "node:path";
 import * as auth from "./auth.js";
 import { backUpNow, backupState, saveBackupChoices } from "./backup.js";
+import * as talk from "./comments.js";
 import { appVersion, config } from "./config.js";
 import { render } from "./markdown.js";
 import { saveMadeIcons } from "./icon.js";
@@ -19,7 +20,7 @@ import { zip } from "./zip.js";
 
 const started = Date.now().toString(36);
 const show = (ctx, name, data = {}, status = 200) =>
-  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, settingsMenu, mfa: ctx.session?.mfa, counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
+  send(ctx, status, "text/html; charset=utf-8", adminPage(name, { user: ctx.session?.username, version: started, appVersion, done: messages[ctx.url.searchParams.get("done")], undo: /^\d+(-\d+)*$/.test(ctx.url.searchParams.get("undo") || "") && ctx.url.searchParams.get("undo"), place: ctx.url.pathname, settingsMenu, mfa: ctx.session?.mfa, waiting: ctx.session && talk.waitingComments(), counts: ctx.session && countStates(content.entries("post")), status: ctx.url.searchParams.get("status"), ...data }), adminHeaders);
 const json = (ctx, value, status = 200) => send(ctx, status, "application/json", JSON.stringify(value), adminHeaders);
 const go = (ctx, to, headers = {}) => redirect(ctx, to, 303, { ...adminHeaders, ...headers });
 
@@ -31,7 +32,8 @@ const settingsMenu = [
     { id: "time", name: "Language and time zone", icon: "clock", words: "date" },
     { id: "sharing", name: "Meta data", icon: "layers", words: "seo search sharing image description preview" },
     { id: "socialLinks", name: "Social accounts", icon: "link", words: "links email linkedin x" },
-    { id: "counting", name: "Analytics", icon: "trend", words: "page views count statistics privacy" }] },
+    { id: "counting", name: "Analytics", icon: "trend", words: "page views count statistics privacy" },
+    { id: "talk", name: "Likes and comments", icon: "chat", words: "guests reply approve spam off" }] },
   { id: "site", name: "Site design", url: "/admin/settings/site", items: [
     { id: "design", name: "Design and branding", icon: "brush", words: "home page hero cover picture list cards logo icon colour accent header announcement footer text copyright" },
     { id: "menu", name: "Main menu", icon: "menu", words: "navigation links header" },
@@ -50,7 +52,7 @@ const settingsMenu = [
 const messages = {
   "moved-file": "The file is in the other group now. Its address stays the same.",
   "restored-blog": "The blog is back as it was in the backup. The blog from before is kept under Backup and restore.",
-  backups: "Automatic backups are saved.",
+  backups: "Automatic backups are saved.", approved: "The comment is on the blog now.", hidden: "The comment is off the blog, and waits here again.", replied: "Your answer is on the blog.", "comment-deleted": "Deleted.",
   settings: "Settings saved.", email: "Email posting is saved.", "email-looked": "The blog looked for new emails.", password: "Password changed. Other devices were signed out.", devices: "Other devices were signed out.", device: "That device was signed out.",
   "mfa-off": "Two-step sign-in is off.", revoked: "The phone was unlinked and other devices were signed out. Link your new phone here.", required: "Two-step sign-in is now required for everyone.", optional: "Two-step sign-in is now optional.",
   recovered: "You signed in with a recovery code, which no longer works. If your phone is lost, revoke it below.",
@@ -155,7 +157,7 @@ function overviewPage(ctx) {
   show(ctx, "overview.njk", { title: "Analytics", section: "overview", report,
     drafts: every.filter((e) => e.draft).sort((a, b) => b.mtime - a.mtime).slice(0, 5), scheduled: every.filter((e) => e.scheduled).sort((a, b) => a.date - b.date),
     broken: every.filter((e) => e.error), doubles: content.doubles, periods: Object.entries(periods), author: getSettings().authorName,
-    latest: latest && { ...latest, views: views.get(latest.slug) || 0 } });
+    latest: latest && { ...latest, talk: talk.talkOf(latest), views: views.get(latest.slug) || 0 } });
 }
 
 const sorts = { newest: "Newest first", oldest: "Oldest first", changed: "Recently changed", title: "Title", views: "Most viewed" };
@@ -183,10 +185,10 @@ function editPage(ctx, kind, slug) {
   if (slug && !e) throw new UserError(`This ${kind} no longer exists.`, 404);
   const state = e
     ? { kind, slug: e.slug, hash: e.hash, title: e.title === e.slug && e.error ? "" : e.title, date: e.dated ? e.date : null, tags: e.tags, image: e.image, imageAlt: e.imageAlt, description: e.description, draft: e.draft, body: e.body,
-      noHtml: !!e.noHtml, featured: e.featured, hideHeader: e.hideHeader, imageCaption: e.imageCaption, seoTitle: e.seoTitle, seoDescription: e.seoDescription, canonical: e.canonical,
+      noHtml: !!e.noHtml, featured: e.featured, hideHeader: e.hideHeader, commentsOff: e.commentsOff, imageCaption: e.imageCaption, seoTitle: e.seoTitle, seoDescription: e.seoDescription, canonical: e.canonical,
       autoSlug: e.draft && e.slug === content.slugify(e.title) }
     : { kind, slug: "", hash: "", title: "", date: null, tags: [], image: "", imageAlt: "", description: "", draft: true, body: "",
-      featured: false, hideHeader: false, imageCaption: "", seoTitle: "", seoDescription: "", canonical: "", autoSlug: true };
+      featured: false, hideHeader: false, commentsOff: false, imageCaption: "", seoTitle: "", seoDescription: "", canonical: "", autoSlug: true };
   if (e?.error && !e.body) state.body = content.readSource(kind, slug) || "";
   show(ctx, "edit.njk", { title: e ? e.title : `New ${kind}`, section: content.kinds[kind], kind, fileError: e?.error, state, tagNames: allTags().map((t) => t.name) });
 }
@@ -341,6 +343,21 @@ export const adminRoutes = [
   })],
   ["POST", /^\/admin\/trash\/delete\/(\d+)$/, page((ctx, id) => { content.deleteForever(Number(id)); go(ctx, "/admin/trash?done=deleted"); })],
 
+  // Comments
+  ["GET", /^\/admin\/comments$/, page((ctx) => {
+    const count = talk.countComments(), asked = ctx.url.searchParams.get("state"), state = ["waiting", "shown"].includes(asked) ? asked : count.waiting || !count.shown ? "waiting" : "shown";
+    show(ctx, "comments.njk", { title: "Comments", section: "comments", count, state, items: talk.listComments(state).map((c) => ({ ...c, post: content.entry("post", c.slug) })) });
+  })],
+  ["POST", /^\/admin\/comments\/clear$/, page(async (ctx) => { talk.removeWaiting(Number((await readForm(ctx.req)).upTo) || 0); go(ctx, "/admin/comments?done=comment-deleted"); })],
+  ["POST", /^\/admin\/comments\/(\d+)\/(approve|hide|delete|reply)$/, page(async (ctx, id, action) => {
+    const form = await readForm(ctx.req), back = form.state === "shown" ? "shown" : "waiting";
+    if (action === "approve") talk.approve(Number(id));
+    else if (action === "hide") talk.hide(Number(id));
+    else if (action === "delete") talk.removeComment(Number(id));
+    else talk.reply(Number(id), form.text);
+    go(ctx, `/admin/comments?state=${back}&done=${{ approve: "approved", hide: "hidden", delete: "comment-deleted", reply: "replied" }[action]}`);
+  })],
+
   // Settings, account and backup
   ["GET", /^\/admin\/settings\/?$/, page((ctx) => go(ctx, "/admin/settings/general"))],
   // Where these were until version 0.5.0. A browser keeps the part after # by itself.
@@ -432,7 +449,7 @@ function mfaPage(ctx, error) {
 
 // What each settings page saves. The Design window belongs to Site design.
 const settingsGroups = {
-  general: ["title", "description", "url", "language", "timeZone", "seoTitle", "seoDescription", "shareImage", "socialLinks", "countViews"],
+  general: ["title", "description", "url", "language", "timeZone", "seoTitle", "seoDescription", "shareImage", "socialLinks", "countViews", "likes", "comments"],
   site: ["menu", "footerMenu"],
   design: ["headerName", "iconColor", "home", "heroImage", "heroText", "accent", "logo", "icon", "announcement", "footer", "customCss"],
   advanced: ["codeHead", "codeFoot"],

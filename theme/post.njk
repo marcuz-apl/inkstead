@@ -22,6 +22,7 @@
   <div class="prose">
     {{ entry.html | safe }}
   </div>
+  {%- if not preview %}{% include "talk.njk" %}{% endif %}
   {%- if site.authorBio %}
   <aside class="author">
     {%- if site.authorImage %}<img src="{{ site.authorImage }}" alt="">{% endif %}

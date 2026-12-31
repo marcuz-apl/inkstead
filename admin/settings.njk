@@ -49,6 +49,12 @@
     <p class="hint">Decide what is counted on your blog.</p>
     <label class="switch"><span>Count page views<small class="hint" id="countViews-hint">One number per page and day. No cookies, and nothing about the visitor is kept.</small></span><input type="hidden" name="countViews" value="no"><input type="checkbox" name="countViews" value="yes"{% if form.countViews != "no" %} checked{% endif %} aria-describedby="countViews-hint"></label>
   </section>
+  <section class="sheet" id="talk">
+    <h2>Likes and comments</h2>
+    <p class="hint">What guests can do under a post. They need no account.</p>
+    <label class="switch"><span>Likes<small class="hint" id="likes-hint">One click, and a second one takes it back. Only the number is shown.</small></span><input type="hidden" name="likes" value="no"><input type="checkbox" name="likes" value="yes"{% if form.likes != "no" %} checked{% endif %} aria-describedby="likes-hint"></label>
+    <label class="switch"><span>Comments<small class="hint" id="comments-hint">Guests write a name and a comment. Nothing appears before you approve it under Comments. For a single post, switch them off in the editor. Off: they are hidden, and none is deleted.</small></span><input type="hidden" name="comments" value="no"><input type="checkbox" name="comments" value="yes"{% if form.comments != "no" %} checked{% endif %} aria-describedby="comments-hint"></label>
+  </section>
   {{ ui.saveBar("Save changes") }}
 </form>
 {%- elif group == "site" %}
@@ -78,7 +84,7 @@
 </form>
 {%- else %}
 <section class="sheet split" id="backup">
-  <div><h2>Backup and restore</h2><p class="hint">One .zip file with every post, page, image, file and the settings. It holds no passwords, page views or earlier versions of posts.</p></div>
+  <div><h2>Backup and restore</h2><p class="hint">One .zip file with every post, page, image, file, comment and like, and the settings. It holds no passwords, page views or earlier versions of posts.</p></div>
   <div>
     <div class="actions"><a class="button" href="/admin/backup">{{ ui.icon("download") }} Download backup</a><label class="button">{{ ui.icon("restore") }} Restore a backup<input type="file" id="restore-file" class="unseen" accept=".zip,application/zip"></label></div>
     <p class="hint after" id="restore-state" role="status">Restoring replaces the whole blog. You see what is in the file first, and your current blog is saved before anything changes.</p>

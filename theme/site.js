@@ -52,3 +52,29 @@ if (burger) {
   addEventListener("click", (e) => { if (!burger.contains(e.target)) burger.open = false; });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && burger.open) { burger.open = false; burger.querySelector("summary").focus(); } });
 }
+
+// Likes. The browser keeps a random mark for itself, and which posts it liked. Nothing is stored before the first like.
+const like = document.querySelector("[data-like]");
+if (like) {
+  const button = like.querySelector("button"), number = like.querySelector("b"), word = number.nextElementSibling, note = like.querySelector("[role=status]"), key = "inkstead-likes";
+  const load = () => { try { return { liked: [], ...JSON.parse(localStorage.getItem(key)) }; } catch { return { liked: [] }; } };
+  const show = () => button.setAttribute("aria-pressed", load().liked.includes(like.dataset.like));
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    const slug = like.dataset.like, mine = load(), on = !mine.liked.includes(slug);
+    mine.mark ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    button.disabled = true;
+    note.textContent = "";
+    try {
+      const answer = await fetch(`/api/like/${encodeURIComponent(slug)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mark: mine.mark, on }) }), result = await answer.json();
+      if (!answer.ok) throw new Error(result.error);
+      mine.liked = on ? [...mine.liked, slug] : mine.liked.filter((s) => s !== slug);
+      try { localStorage.setItem(key, JSON.stringify(mine)); } catch { /* a private window */ }
+      number.textContent = result.n;
+      word.textContent = result.n === 1 ? "like" : "likes";
+    } catch (e) { note.textContent = e instanceof TypeError || e instanceof SyntaxError ? "That didn't work. Try again later." : e.message; }
+    button.disabled = false;
+    show();
+  });
+  show();
+}

@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { dirname, join, relative, sep } from "node:path";
 import { finished } from "node:stream/promises";
 import { crc32, inflateRawSync } from "node:zlib";
+import { readTalk, replaceTalk, talkForBackup } from "./comments.js";
 import { config } from "./config.js";
 import { entries, tidy } from "./content.js";
 import { UserError } from "./errors.js";
@@ -21,12 +22,15 @@ const damaged = () => new UserError("This backup file is damaged or not complete
 
 // ---- Making a backup ------------------------------------------------------
 
+// Not a file of its own on the disk. It is below "content" because versions before 0.8.0 leave out unknown folders there.
+const talkName = "content/comments/comments.json";
 export function* backupFiles() {
   yield { name: "settings.json", read: () => Buffer.from(JSON.stringify(getSettings(), null, 2)) };
+  yield { name: talkName, read: () => Buffer.from(JSON.stringify(talkForBackup())) };
   for (const f of readdirSync(config.contentDir, { recursive: true, withFileTypes: true })) {
     const path = join(f.parentPath, f.name);
     const name = relative(config.contentDir, path).split(sep).join("/");
-    if (!f.isFile() || /(^|\/)\./.test(name)) continue; // the trash, and files such as .DS_Store
+    if (!f.isFile() || /(^|\/)\./.test(name) || name === "comments/comments.json") continue; // the trash, and files such as .DS_Store
     let at;
     try { at = statSync(path).mtime; } catch { continue; }
     yield { name: `content/${name}`, read: () => readFileSync(path), at };
@@ -63,7 +67,7 @@ function openBackup(path) {
       if (name.endsWith("/")) continue; // a folder, written by other programs
       if (flags & 1 || (method !== 0 && method !== 8) || raw > largestFile || (total += raw) > largestTotal) throw notOurs();
       const parts = name.split("/"), key = process.platform === "linux" ? name : name.toLowerCase();
-      if (name !== "settings.json") {
+      if (name !== "settings.json" && name !== talkName) {
         if (parts[0] !== "content" || parts.length < 2 || /\\|\0/.test(name) || parts.some((p) => !p || p === "." || p === "..")) throw notOurs();
         if (parts.some((p) => p.startsWith(".")) || parts.length < 3) continue;
         if (!folders.includes(parts[1])) continue; // put in the content folder by hand; the blog doesn't use it
@@ -91,7 +95,10 @@ function openBackup(path) {
     // Whether two-step sign-in is required belongs to the sign-in, which a backup doesn't hold.
     settings = Object.fromEntries(Object.entries(settings).filter(([k, v]) => k in defaults && k !== "requireMfa" && typeof v === "string"));
     checkSettings(settings);
-    return { settings, files: files.filter((f) => f !== first), at: first.at, close: () => closeSync(fd) };
+    // A backup from before 0.8.0 has no comments. Those of now stay then.
+    const talkFile = files.find((f) => f.name === talkName), talk = talkFile && readTalk(talkFile.read().toString("utf8"));
+    if (talkFile && !talk) throw damaged();
+    return { settings, talk, files: files.filter((f) => f !== first && f !== talkFile), at: first.at, close: () => closeSync(fd) };
   } catch (e) { closeSync(fd); throw e; }
 }
 
@@ -142,7 +149,7 @@ export function savedBackup(name) {
 
 // ---- The restore ----------------------------------------------------------
 
-export const fingerprint = () => JSON.stringify([getSettings(), ...folders.flatMap((f) => readdirSync(join(config.contentDir, f), { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => { const p = join(x.parentPath, x.name), s = statSync(p); return [p, s.size, s.mtimeMs]; }))]);
+export const fingerprint = () => JSON.stringify([getSettings(), talkForBackup(), ...folders.flatMap((f) => readdirSync(join(config.contentDir, f), { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => { const p = join(x.parentPath, x.name), s = statSync(p); return [p, s.size, s.mtimeMs]; }))]);
 
 export async function saveCurrent(kind = "before-restore") {
   mkdirSync(backups, { recursive: true });
@@ -214,6 +221,7 @@ export async function restoreBlog(path) {
         move(join(fresh, f), join(config.contentDir, f)); moved.push([join(config.contentDir, f), join(fresh, f)]);
       }
       saveSettings(backup.settings);
+      if (backup.talk) replaceTalk(backup.talk);
     } catch (e) {
       for (const [from, to] of moved.reverse()) move(from, to);
       throw e;

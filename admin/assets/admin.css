@@ -293,6 +293,16 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .back a { display: inline-flex; align-items: center; gap: .4rem; font-weight: 550; text-decoration: none; }
 .back .i { width: 1.1rem; height: 1.1rem; }
 
+/* Comments */
+.tabs.always { display: flex; }
+.talk-head, .talk-text { margin: 0; overflow-wrap: anywhere; }
+.talk-text { max-width: 46rem; margin: .25rem 0 .75rem; white-space: pre-line; }
+.talk-reply { margin: 0 0 .9rem; padding-left: .9rem; border-left: 3px solid var(--line); }
+.talk-answer { margin-top: .6rem; }
+.talk-answer summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.talk-answer form { display: grid; justify-items: start; gap: .6rem; max-width: 46rem; margin-top: .5rem; }
+.n.waiting { min-width: 1.3rem; padding: .05rem .4rem; color: #fff; font-weight: 600; text-align: center; background: light-dark(#1f4e8c, #3a6fb5); border-radius: 1rem; }
+
 /* Rows of a list */
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li { display: flex; align-items: center; gap: .9rem; padding: .75rem 0; border-top: 1px solid var(--line); }
