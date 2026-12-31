@@ -21,6 +21,7 @@ after(() => blog.stop());
 test("shows posts and pages, escapes titles", async () => {
   const home = await (await blog.get("/")).text();
   assert.match(home, /First &lt;post&gt;/);
+  assert.match(home, /Inkstead <small class="version">\d\.\d\.\d<\/small>\s*<\/a>/); // the version, after the name in the header
   const page = await (await blog.get("/first/")).text();
   assert.match(page, /<h2 id="part-one">/);
   assert.match(page, /callout note/);

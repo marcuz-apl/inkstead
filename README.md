@@ -389,6 +389,8 @@ The blog never redirects between http and https and never needs to know which on
 
 ## Versions
 
+The version of a running blog is in the header of every page, after the name, and at the bottom of the menu in the panel. To take it off the public pages, remove `<small class="version">…</small>` from `theme/base.njk`.
+
 Versions are `m.n.p`, starting at 0.1.0. Each new feature or fix raises the last number by one. `n` and `p` are single digits, so 0.1.9 is followed by 0.2.0, and 0.9.9 by 1.0.0. Each commit message starts with the version. Tested versions are under [Releases](https://github.com/marcuz-apl/inkstead/releases).
 
 ## Tests

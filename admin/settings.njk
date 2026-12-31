@@ -88,7 +88,7 @@
       <button type="submit" form="backup-now">Back up now</button>
     </div>
     <form method="post" action="/admin/settings/backup">
-      <div class="choices">
+      <div class="schedule">
         <label>Make a backup <select name="every">{% for id, name in auto.rhythms %}<option value="{{ id }}"{% if id == auto.every %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
         <label>At <select name="at">{% for h in auto.hours %}<option value="{{ loop.index0 }}"{% if loop.index0 == auto.at %} selected{% endif %}>{{ h }}</option>{% endfor %}</select></label>
         <label>Keep the last <select name="keep">{% for n in auto.keeps %}<option{% if n == auto.keep %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>

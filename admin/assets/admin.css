@@ -158,9 +158,9 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .narrow .sheet > h2 + .hint { color: var(--ink); }
 #email h3 { margin: 2rem 0 .3rem; }
 #email .row, :is(#email, #backup) .more { border-top: 0; }
-.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem 1.25rem; margin-top: 1.25rem; }
-.choices label { margin: 0; }
-.choices + .hint { margin-top: .75rem; }
+.schedule { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem 1.25rem; margin-top: 1.25rem; }
+.schedule label { margin: 0; }
+.schedule + .hint { margin-top: .75rem; }
 #backup .mail-state { margin-top: 0; }
 #backup .mail-state button { flex: none; }
 #backup .more { margin: .75rem 0 0; }
@@ -255,7 +255,7 @@ kbd { margin-left: auto; font: inherit; font-size: .75rem; color: var(--quiet); 
 .profile .rows li:last-child { padding-bottom: 0; }
 .face { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; font-size: .875rem; font-weight: 650; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 50%; object-fit: cover; }
 .who-name { margin: 0; padding: .4rem .65rem .5rem; overflow: hidden; text-overflow: ellipsis; font-size: .8125rem; font-weight: 600; }
-.version { margin: .5rem 0 0; padding: 0 .75rem; font-size: .75rem; color: var(--quiet); }
+.version { margin: .5rem 0 0; padding: 0 .75rem; font-size: .8125rem; font-weight: 550; }
 .menu-button:is(button) { display: none; }
 
 /* Parts of a page */

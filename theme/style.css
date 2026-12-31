@@ -68,6 +68,7 @@ html:not([data-js]) .look-button { display: none; }
 nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
 nav a { color: var(--quiet); text-decoration: none; }
 nav a:hover, nav a[aria-current] { color: var(--accent); }
+.site-title .version { margin: .35em 0 0 -.15rem; color: var(--quiet); font-weight: 500; font-size: .8125rem; letter-spacing: 0; }
 .site-title img { display: block; width: 2rem; height: 2rem; object-fit: contain; }
 .site-title .mark { fill: var(--icon); }
 .site-title .logo { width: auto; height: auto; max-height: 2.75rem; max-width: 14rem; }

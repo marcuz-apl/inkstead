@@ -1,7 +1,7 @@
 // The pages everyone can see.
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import { config } from "./config.js";
+import { appVersion, config } from "./config.js";
 import { contentVersion, entries, liveEntry, livePosts, mediaPath, redirectFor, search, slugify, tagsOf } from "./content.js";
 import { looserHeaders, publicHeaders, redirect, send, sendFile } from "./http.js";
 import { escapeHtml, minutes, sections } from "./markdown.js";
@@ -32,7 +32,7 @@ function keep(key, build) {
 
 const assets = () => { let v = settingsVersion.n; try { v += "-" + Math.trunc(statSync(join(config.themeDir, "style.css")).mtimeMs).toString(36); } catch {} return v; };
 const started = Date.now().toString(36);
-export const page = (name, data) => theme(name, { version: `${started}-${assets()}`, ...data });
+export const page = (name, data) => theme(name, { appVersion, version: `${started}-${assets()}`, ...data });
 
 export function postPage(e, extra = {}) {
   const posts = e.kind === "post" ? livePosts() : [], at = posts.findIndex((p) => p.slug === e.slug); // newest first
