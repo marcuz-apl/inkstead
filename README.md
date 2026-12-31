@@ -235,6 +235,8 @@ Another mailbox works too if it has IMAP with a password. Fill in the two Gmail 
 Your email -> Cloudflare Email Routing -> a small Worker -> https://blog.example.org/api/email
 ```
 
+**[From a NAS to the first post, with Cloudflare](docs/cloudflare-setup.md)** goes through everything from the start: the container, the tunnel, the Worker, and the errors that can come up. In short:
+
 You need two things first:
 
 - **The blog on the internet with https.** With a Cloudflare Tunnel, make a public hostname such as `blog.example.org` that points to the blog: `http://inkstead:4080` if the tunnel is a container on the same Docker network, or else the address of the machine with port 4080.
